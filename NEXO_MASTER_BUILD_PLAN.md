@@ -3721,3 +3721,2393 @@ An exact-pattern scan across the 112 migration-history statements found no CREAT
 - Every rename reuses the original Git blob SHA; migration SQL bytes are unchanged. The 112-row order audit now reports **0 adjacent descents / 0 pairwise order disagreements**; all 114 tracked filenames have unique 14-digit prefixes.
 - **Important operational boundary:** this is a repository filename alignment only. It does not prove a clean replay or authorize `supabase db push`. A read-only `supabase migration list --remote` is expected to show 112 matching applied migrations plus the two tracked-only local files. Do not run `db push`, `migration repair`, `db reset --linked`, production DDL or replay until the posts-foundation provenance is resolved and an isolated non-production replay passes.
 - This alignment is one atomic Git commit on the existing `main` branch. No branch was created and no production database object, migration-ledger row, data, trigger or function was changed.
+
+
+# Source: docs/DESTINATION_MIGRATION_LEDGER_RECONCILIATION.md
+
+# Destination Supabase Migration Ledger Reconciliation
+
+**Audit date:** 2026-12-27  
+**Destination project:** `jkulhszqwgfuyqnqhnes` (NEXO)  
+**Scope:** read-only comparison of the live destination migration ledger against the tracked destination/transfer migration artifacts.
+
+## Current live ledger
+
+The live destination ledger contains **64 rows**. The latest row is:
+
+`20261227094157 / nexo_auth_registration_trigger_login_fix`
+
+The complete read-only snapshot is recorded in [DESTINATION_MIGRATION_LEDGER.csv](DESTINATION_MIGRATION_LEDGER.csv).
+
+### Result
+
+| Check | Result |
+|---|---:|
+| Live ledger rows | 64 |
+| Live ledger versions unique | Yes |
+| Live ledger order monotonic | Yes |
+| Tracked destination migration artifacts matching version + name | 63 |
+| Same-name tracked source with timestamp mismatch | 1 |
+| Missing destination artifact | 0 |
+| New forward migration created by this audit | 1, not applied |
+
+The single mismatch is now resolved as a provenance mapping (without changing either history):
+
+- Live ledger identity: `20261227094157_nexo_auth_registration_trigger_login_fix`
+- Tracked source: `supabase/migrations/20261227094200_nexo_auth_registration_trigger_login_fix.sql`
+- The authoritative live ledger row stores the applied SQL in `supabase_migrations.schema_migrations.statements[1]` and records `created_by=aropu2017@gmail.com`.
+- GitHub commit `8e47074143f1bff747d17226a0875ad19271649c` introduced the registration-trigger SQL at **2026-12-27 09:41:50Z**, seven seconds before the live migration version `20261227094157` was recorded. Its commit diff contains the registration-trigger SQL corresponding to the live ledger statement.
+- The repository's current filename uses `20261227094200`, so the mismatch is a **filename/timestamp rename after the applied deployment**, not evidence that a different migration body was deployed.
+- A normalized whole-statement comparison is intentionally not used as proof because the tracked file contains explanatory comments and the live ledger statement does not preserve those comments identically. The authoritative mapping is therefore commit provenance + live stored statement + ledger identity.
+- Do not rename, delete, edit, or add a duplicate migration merely to make the timestamps align.
+
+## Important distinction: source history vs destination history
+
+The existing `docs/MIGRATION_RECONCILIATION.csv` describes the earlier production/source migration history and the repository's transfer placeholders. It must not be interpreted as proof that all source migrations were replayed into the new destination.
+
+The current destination was established through the tracked transfer migration family, whose rows intentionally preserve migration history without copying historical production data or secrets into source control.
+
+The destination ledger therefore has its own reconciliation artifact: `docs/DESTINATION_MIGRATION_LEDGER.csv`.
+
+## Replay status
+
+A clean-room replay of the entire repository migration directory is **not yet proven**.
+
+Reasons:
+
+1. The repository contains historical source migrations that belong to the original production lineage.
+2. The destination ledger uses transfer/history placeholders for the cross-account migration.
+3. The original pre-history schema provenance is not equivalent to a fresh Supabase migration replay.
+4. The latest registration-trigger fix has an identity/timestamp mismatch between the live ledger and tracked source.
+5. The new SECURITY DEFINER hardening migration created by this task is intentionally **not applied** until it has passed isolated replay/acceptance and is added to the destination deployment sequence.
+
+## Deterministic reconciliation procedure
+
+1. Keep every applied migration SQL immutable.
+2. Treat the 64-row destination ledger snapshot as authoritative for destination migration identity.
+3. Treat `20261227094200_nexo_auth_registration_trigger_login_fix.sql` as a tracked source candidate, not as byte-exact proof of `20261227094157`.
+4. Before the next destination schema deployment, compare the stored `supabase_migrations.schema_migrations.statements[1]` for `20261227094157` against the tracked source after normalization and record the exact provenance result.
+5. Apply new schema changes only through new timestamped migrations after the destination migration sequence has been validated.
+6. Never repair the live migration ledger manually to make repository filenames appear aligned.
+7. For the new SECURITY DEFINER hardening migration, first execute the focused SQL fixture against the disposable Supabase project, then use the normal Supabase migration deployment path so the destination ledger records the new migration identity.
+
+## Verification checklist
+
+- [x] Read live destination migration ledger.
+- [x] Confirmed 64 live rows.
+- [x] Confirmed latest live version/name.
+- [x] Confirmed the login-fix live statement exists.
+- [x] Recorded all live destination identities in `DESTINATION_MIGRATION_LEDGER.csv`.
+- [x] Identified the single tracked/live identity mismatch.
+- [x] No applied migration was edited or deleted.
+- [x] No migration ledger row was modified.
+- [ ] Full clean-room replay from an empty Supabase platform.
+- [x] Provenance mapping for the 20261227094157 login-fix source established from the live stored statement, ledger metadata, and GitHub commit `8e47074143f1bff747d17226a0875ad19271649c`.
+- [x] Isolated replay of the new SECURITY DEFINER hardening migration.
+- [x] Production/destination application of the hardening migration through the normal migration mechanism.
+
+## Safety boundary
+
+No live destination DDL, data, Storage object, migration-ledger row, Edge Function deployment, or user data was changed by this reconciliation audit.
+
+# Source: docs/DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md
+
+# Disposable PostgreSQL execution evidence — 26 December 2026
+
+**Milestone:** Isolated Database Validation and Migration Readiness (OPEN)  
+**Environment:** Existing non-production Supabase project `NEXO-Isolated-DB-Validation`  
+**PostgreSQL:** 17.12  
+**Execution channel:** Direct SQL execution against the isolated project's PostgreSQL database  
+**Production:** Not accessed or modified
+
+## Why this execution route was used
+
+GitHub-hosted Actions jobs repeatedly failed before runner allocation (`runner_id=0`, no steps). The local environment did not provide a PostgreSQL server/client. The isolated Supabase project's PostgreSQL SQL execution endpoint was available even though its Data API remained quota-restricted.
+
+The existing focused test runners intentionally reject remote database URLs. Those protections were not weakened. Instead, the existing fixture SQL, migration/function source and assertion SQL were executed in temporary, dedicated schemas within the isolated project's PostgreSQL database.
+
+## Friend/group push integration
+
+Executed, in one transaction with explicit rollback:
+
+1. `ci/postgres/friend_group_push_fixture.sql`, namespace-isolated.
+2. The source-derived smallint and integer overloads of `nexo_notifications_record`.
+3. The source-derived `nexo_push_enqueue_to_active_devices` implementation, with the fixture's Vault and HTTP shims kept inside the isolated test schema.
+4. `supabase/migrations/20261207090000_nexo_friend_request_group_invitation_push.sql`.
+5. `ci/postgres/friend_group_push_assertions.sql`.
+
+All 12 assertion groups completed without a PostgreSQL exception. Coverage includes inbox/push fan-out, per-device idempotency, preferences, reciprocal blocks, inactive/self-event suppression, acceptance routing and deduplication, group-invitation grouping, trigger preservation/removal, helper ACL/security context, and no external HTTP dispatch.
+
+## Legacy-feed privacy integration
+
+1. `ci/postgres/legacy_feed_privacy_fixture.sql`, including a schema-local `uid()` shim driven by the same request-claim setting.
+2. The source-derived `nexo_profile_lock_blocks_view` helper.
+3. The source-derived `nexo_posts_can_view_post` helper with the same profile-lock guard insertion used by the checked-in loopback runner.
+4. `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+5. `ci/postgres/legacy_feed_privacy_assertions.sql`.
+
+All 8 assertion groups completed without a PostgreSQL exception. Coverage includes catalog signature/return contract, profile lock, reciprocal blocks, audience rules, recursive shared-source visibility, discovery redaction, profile-photo visibility, aggregates, owner visibility, inactive/deleted content and authenticated-only RPC grants.
+
+## Isolation and cleanup evidence
+
+- Each suite used a dedicated temporary schema; all `public`, Vault, network shim and Auth references were redirected into that schema.
+- Each suite was wrapped in an explicit transaction ending in `ROLLBACK`; no test rows, functions, triggers or schemas were retained.
+- One initial friend/group attempt correctly stopped on an assertion caused by a schema-name string not yet being redirected. The corrected rerun succeeded; the same schema could be recreated, proving the failed transaction left no schema behind.
+- A post-run catalog query on PostgreSQL 17.12 reported zero residual test schemas, 46 user tables (unchanged from the pre-run count), and zero tables in the production-style `public` schema.
+- The test fixture's Vault contained no credentials and the HTTP shim recorded no outbound dispatch call.
+
+## Evidence boundary and remaining work
+
+This is genuine PostgreSQL execution evidence for the focused SQL fixtures and assertions on the isolated Supabase PostgreSQL engine. It is **not** an execution of the original Python/psql loopback runners, a complete Supabase Auth/JWT/PostgREST/Storage/Realtime test, or a full historical migration replay. The schema qualification and isolated Auth shim are test harness adaptations; results must not be represented as proof of production equivalence.
+
+The GitHub Actions runner-allocation issue remains. The database-free Python source regression suite remains unexecuted. The full migration baseline and posts-foundation provenance remain unresolved. The Data API quota restriction still blocks end-to-end PostgREST/API validation.
+
+## Gate status
+
+- [x] Friend/group trigger, inbox and push-queue SQL acceptance executed against disposable PostgreSQL.
+- [x] Legacy-feed privacy SQL acceptance executed against disposable PostgreSQL.
+- [x] Successful transaction rollback and failed friend/group attempt cleanup checked.
+- [ ] Database-free Python source regression suite successfully executed.
+- [ ] Full ordered migration replay against an authoritative baseline.
+- [ ] Auth/JWT/PostgREST/Storage/Realtime platform integration acceptance.
+- [ ] Migration provenance and baseline blockers reconciled.
+
+**Milestone remains OPEN.** No production database changes, live data changes, billing/quota changes, APK build or release occurred.
+
+# Source: docs/DISPOSABLE_SUPABASE_PLATFORM_PREFLIGHT_20261226.md
+
+# Disposable Supabase Platform Preflight — 26 December 2026
+
+## Environment
+
+- Project: `NEXO-Isolated-DB-Validation`
+- Project ref: `bltdihxanlahiqbzquvc`
+- Region: `ap-south-1` (Mumbai)
+- PostgreSQL: `17.12.0.012`
+- Status at verification: `ACTIVE_HEALTHY`
+- Monthly project quote before creation: `$0`
+- Scope: read-only PostgreSQL catalog inspection only.
+
+This is a newly provisioned disposable project, separate from production NEXO. No production database connection/query/write/export was made. Disposable-only changes include extension installation, the exact MFA DDL compatibility probe, and the forward-only MFA internal-function hardening migration. No synthetic Auth user/factor records or secrets were inserted.
+
+## Expanded catalog preflight
+
+The initial expanded SELECT completed successfully and returned **29 probes: 20 available, 9 unavailable**. The two missing extensions were then installed in the disposable project, and a follow-up catalog query confirmed **27 available, 2 unavailable**.
+
+| Probe | Available | Evidence |
+|---|---:|---|
+| role: anon | Yes | `pg_roles.rolname` |
+| role: authenticated | Yes | `pg_roles.rolname` |
+| role: service_role | Yes | `pg_roles.rolname` |
+| role: authenticator | Yes | `pg_roles.rolname` |
+| schema: auth | Yes | `pg_namespace.nspname` |
+| relation: auth.users | Yes | `to_regclass` |
+| function: auth.uid() | Yes | `to_regprocedure` |
+| function: auth.jwt() | Yes | `to_regprocedure` |
+| function: auth.role() | Yes | `to_regprocedure` |
+| relation: auth.mfa_factors | Yes | `to_regclass` |
+| relation: auth.sessions | Yes | `to_regclass` |
+| schema: storage | Yes | `pg_namespace.nspname` |
+| relation: storage.objects | Yes | `to_regclass` |
+| relation: storage.buckets | Yes | `to_regclass` |
+| function: storage.foldername(text) | Yes | `to_regprocedure` |
+| schema: realtime | Yes | `pg_namespace.nspname` |
+| schema: cron | Yes after isolated extension install (initially absent) | `pg_namespace.nspname` |
+| relation: cron.job | Yes after isolated extension install (initially absent) | `to_regclass` |
+| function: cron.schedule | Yes after isolated extension install (initially absent) | `pg_proc.proname` |
+| schema: net | Yes after isolated extension install (initially absent) | `pg_namespace.nspname` |
+| function: net.http_post | Yes after isolated extension install (initially absent) | `pg_proc.proname` |
+| publication: supabase_realtime | Yes | `pg_publication.pubname` |
+| schema: vault | Yes | `pg_namespace.nspname` |
+| relation: vault.decrypted_secrets | Yes | `to_regclass` |
+| extension: pg_net | Yes after isolated extension install (initially absent) | `pg_extension.extname` |
+| extension: pg_cron | Yes after isolated extension install (initially absent) | `pg_extension.extname` |
+| extension: supabase_vault | Yes | `pg_extension.extname` |
+| PostgREST pre-request setting | No | `current_setting(..., true)` |
+| authenticator role pgrst.db_pre_request config | No | `pg_db_role_setting.setconfig` |
+
+Additional catalog observations:
+
+- The `authenticator` role has `statement_timeout`, `lock_timeout`, and preload-library settings, but no `pgrst.db_pre_request` entry.
+- `pg_available_extensions` confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available. Both were installed successfully in the disposable project using a dedicated migration named `enable_isolated_pg_cron_and_pg_net`. Follow-up catalog checks confirmed the `cron` and `net` schemas, `cron.job`, `cron.schedule` / `cron.unschedule`, `net.http_request_queue`, and `net.http_post` now exist.
+- No cron job was scheduled and no `net.http_post` request was submitted by this work. Installing the extensions is not evidence of scheduler execution or HTTP delivery.
+- The Supabase issue scan initially flagged `pg_net` in `public`. After the schema-placement correction, a fresh issue scan returned zero findings and complete security/performance/health check statuses.
+- The `supabase_realtime` publication exists with `puballtables=false`; migration-specific table membership and actual Realtime delivery remain to be tested.
+- Auth and Storage relations are owned by the Supabase platform. They must not be replaced with locally fabricated relations in this Supabase-compatible environment.
+- The Vault schema/relation and extension exist. No Vault secret values were read or inserted by this work.
+- `pg_net` is registered in the `extensions` schema (version 0.20.4); its API objects remain in `net`. The first install briefly registered it in `public`, but after verifying both request and response queues were empty, it was dropped and recreated in `extensions` per current Supabase guidance.
+
+## Migration dependency implications
+
+1. **Auth:** keep real platform roles, Auth relations and helper functions. Add synthetic test identities/factors/sessions only through a disposable Auth path. Validate signed JWT claims, role mapping, MFA and session revocation via actual Auth/PostgREST requests. A hand-written `auth.uid()` function or request-claim GUC is only a narrow SQL fixture.
+2. **Storage:** retain real `storage.objects`, `storage.buckets` and helper functions. Use synthetic buckets and objects through the Storage service. Validate policies, ownership, uploads, deletes and cleanup with service requests. Empty fake tables are not an acceptable replacement.
+3. **Realtime:** retain the real publication/schema; assert the required NEXO tables are members after migrations, then validate authorization and delivery through the Realtime service. Publication existence alone is not proof.
+4. **Vault:** retain the platform Vault relation but keep it empty. Tests that need worker configuration should use an isolated no-secret stub or inert synthetic values. Never copy production secrets.
+5. **Cron and pg_net:** initially absent but available and now installed in this disposable project (`pg_cron` 1.6.4 and `pg_net` 0.20.4). Use the real extensions for catalog/DDL compatibility. Keep worker URLs and Vault secrets unset; test scheduling with inert commands and HTTP through a local-only capture path. Actual scheduled execution and outbound delivery remain untested. Do not permit external network calls.
+6. **PostgREST pre-request:** absent from both current setting and authenticator role configuration. Test actual PostgREST role configuration and hook execution in an isolated environment. Direct invocation of the NEXO hook does not prove the request hook is wired.
+
+Source migration groupings:
+
+- Auth identity: 83 direct `auth.uid()` hits; Auth user relation: 14 files.
+- MFA/AAL: `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql`.
+- Session lifecycle/revocation: `20261204065511_nexo_per_session_management_and_revocation.sql`.
+- Cron scheduling: `20261201170824`, `20261202052806`, `20261202064310`, `20261202094527`, `20261203080308`.
+- Realtime publication/authorization: call and notification migration paths documented in the per-file matrix.
+- Storage: posts/media, messaging, stories, conversation albums, broadcast, profile albums, app-update and comment-media paths.
+- Vault/HTTP: message-expiry, story expiry, call-provider cleanup and push-dispatch paths.
+
+## Verification boundary and next actions
+
+- The expanded catalog SELECT was executed successfully against the disposable project's PostgreSQL database before and after extension installation (20/29, then 27/29 probes available). The extension installation itself completed successfully through Supabase's migration operation.
+- The SELECT body was run through Supabase's SQL execution interface; psql-only `\\pset` client directives were omitted.
+- The Python source guard, psql runner, focused friend/group and legacy-feed PostgreSQL suites, migration replay, rollback, teardown/recovery, Auth API/PostgREST request flow, Storage API, Realtime delivery, cron execution and pg_net delivery remain unexecuted.
+- The full ordered migration replay remains blocked by the missing authoritative pre-history schema baseline and the unresolved provenance of the tracked-only posts foundation. Do not fabricate bootstrap DDL or migration-ledger rows.
+- Keep **Isolated Database Validation and Migration Readiness OPEN**.
+
+## 26 December 2026 — Disposable extension enablement follow-up
+
+- Read-only `pg_available_extensions` inspection showed `pg_cron` 1.6.4 and `pg_net` 0.20.4 were available to the disposable project but not installed.
+- Installed both extensions only in `NEXO-Isolated-DB-Validation` using the disposable migration `enable_isolated_pg_cron_and_pg_net`. Supabase reported success.
+- Follow-up catalog verification confirmed `cron` and `net` schemas, `cron.job`, `cron.schedule(text,text,text)`, `cron.unschedule`, `net.http_request_queue`, and `net.http_post`. The expanded preflight now reports **27/29 probes available**; the only missing probes are the current-session PostgREST setting and the authenticator role-level `pgrst.db_pre_request` configuration.
+- No cron job was scheduled and no HTTP request was dispatched. No NEXO application migration was replayed. No production resource was touched.
+
+## 26 December 2026 — pg_net schema placement and advisor recheck
+
+- The first isolated `pg_net` installation registered the non-relocatable extension in `public`, and the Supabase issue scan surfaced one `extension_in_public` warning.
+- Before correction, read-only checks confirmed both `net.http_request_queue` and `net._http_response` were empty. No project migration depended on pg_net yet and no worker requests had been submitted.
+- Following current Supabase guidance, dropped and recreated `pg_net` with `SCHEMA extensions`. Verification confirmed `pg_net` 0.20.4 is registered in `extensions`, while its API remains in the `net` schema. `pg_cron` 1.6.4 and `supabase_vault` 0.3.2 remain installed.
+- Re-ran the targeted catalog check: pg_cron, pg_net, `cron.job`, `cron.schedule`, and `net.http_post` are present; the authenticator `pgrst.db_pre_request` role setting remains absent.
+- Re-ran Supabase project issues after the correction: **zero findings**; security, performance and health checks each report complete.
+- No cron jobs or HTTP requests were started. The operation changed only the disposable project's extension registration. Production NEXO remains untouched.
+
+## 26 December 2026 — MFA/PostgREST migration-specific platform probe
+
+- Applied the exact tracked migration `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` to the disposable project under the isolated test migration name `isolated_mfa_pre_request_platform_probe`. Supabase reported success.
+- Read-only catalog verification confirmed `authenticator` now has `pgrst.db_pre_request=public.nexo_mfa_pre_request`; the restrictive `storage.objects` policy `nexo_require_aal2_for_enrolled_users` exists for `authenticated`; both NEXO MFA functions exist as SECURITY DEFINER functions with empty search_path.
+- The platform pre-request role-setting probe is now present. The current-session `current_setting('pgrst.db_pre_request')` probe remains absent because the catalog query runs as the administrative database session, not as the PostgREST authenticator role. Overall: **28/29 probes available**, with that session-scoped probe not applicable to the administrative connection.
+- A post-migration Supabase issue scan returned three warning findings: direct RPC execution of `public.nexo_mfa_pre_request()` by anon/authenticated and `public.nexo_mfa_access_allowed()` by authenticated. These are produced by the tracked migration's grants. They require a security/API exposure review; this validation did not modify the source migration or revoke grants because the hook and RLS policy depend on the intended execution context.
+- **Boundary:** successful DDL/catalog compatibility only. No signed Auth JWT was sent through PostgREST, no MFA factor was enrolled, no request-hook execution or session enforcement was tested end-to-end, and no Storage upload or Realtime delivery was attempted. This isolated migration probe is not full ordered replay.
+
+## 26 December 2026 — MFA internal-function exposure hardening
+
+### Root cause
+
+The tracked MFA migration placed two `SECURITY DEFINER` functions in the exposed `public` schema:
+
+- `nexo_mfa_pre_request()` must be executable by `anon`, `authenticated`, and `service_role` so PostgREST can run the hook under request roles.
+- `nexo_mfa_access_allowed()` must be executable by `authenticated` and `service_role` because the restrictive RLS policies invoke it.
+
+Their direct grants were intentional for those execution contexts, but keeping them in `public` also exposed them as direct RPC endpoints. Supabase's security advisor correctly flagged one anonymous and two authenticated SECURITY DEFINER RPC surfaces.
+
+### Forward-only correction
+
+Added `supabase/migrations/20261226100000_nexo_mfa_internal_function_hardening.sql`. It:
+
+- Creates/restricts the `private` schema and grants only the schema usage required by request/RLS roles.
+- Moves both existing functions from `public` to `private` without changing their function bodies or SECURITY DEFINER/search_path properties.
+- Restricts `nexo_mfa_access_allowed()` execution to authenticated/service_role.
+- Keeps `nexo_mfa_pre_request()` executable by anon/authenticated/service_role for internal PostgREST pre-request invocation.
+- Repoints the existing NEXO restrictive MFA policies (including Storage objects) to the private helper.
+- Changes the authenticator setting to `private.nexo_mfa_pre_request` and reloads PostgREST configuration.
+
+The historical migration `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` was not modified.
+
+### Disposable-project execution evidence
+
+Applied the exact new migration to `NEXO-Isolated-DB-Validation`; Supabase returned success. Follow-up PostgreSQL catalog and role checks verified:
+
+- Both functions now reside in `private`, remain SECURITY DEFINER with owner `postgres`, and retain empty search_path.
+- `anon` no longer has EXECUTE on the policy helper; authenticated/service_role retain it.
+- The pre-request function remains executable by anon/authenticated/service_role.
+- `authenticator` now points to `private.nexo_mfa_pre_request`.
+- The Storage restrictive MFA policy now calls `private.nexo_mfa_access_allowed()`.
+- Direct SQL role-context smoke calls to the pre-request function as anon and authenticated both returned normally; the policy helper returned `true` for a session without a user identity, as designed.
+
+The Supabase security issue scan now returns **zero security findings** with the security check complete.
+
+### Remaining verification limits
+
+This is DDL, ACL, policy-catalog and SQL role-context evidence, not an end-to-end API proof. No signed JWT was sent through PostgREST; no actual API request verified that the private-schema pre-request hook runs after configuration reload. No synthetic Auth user/factor was enrolled, so the AAL2 rejection path remains untested. Storage upload and Realtime behavior remain untested. No production project was accessed or changed.
+
+## 26 December 2026 — CI runner allocation recheck after MFA hardening
+
+- Push-triggered runs for the new migration both failed before runner allocation:
+  - Isolated DB validation: `51896178889`
+  - Friend/group PostgreSQL integration: `51896178902`
+- Both job records show `runner_id=0`, an empty runner name and `steps=[]`. No Python tests, psql runner, fixture, or PostgreSQL service ran.
+- The successful disposable Supabase migration/catalog/ACL checks are independent database evidence; they do not substitute for the blocked focused CI suites or signed-JWT PostgREST verification.
+
+## 26 December 2026 — PostgREST request probe blocked by project service restriction
+
+### Request path and evidence
+
+- Confirmed the disposable project remained `ACTIVE_HEALTHY` for database access and PostgreSQL 17.12.0.012. The `authenticator` role retained `pgrst.db_pre_request=private.nexo_mfa_pre_request`.
+- Confirmed `pg_net` 0.20.4 is installed in `extensions` and its `net` HTTP worker is available. Submitted a read-only GET to the project's Data API through `net.http_get` using the disposable project's legacy anon JWT. This was a real outbound request from the disposable database, not a direct SQL invocation of the hook.
+- A first GET to the PostgREST root returned HTTP 401 with `Invalid API key` and a hint that only a service-role key is accepted for that root endpoint. This response is endpoint-specific and does not establish hook behavior.
+- A second GET targeted `/rest/v1/profiles?select=id&limit=0` with the anon JWT. The gateway returned HTTP **402**: `Service for this project is restricted ... exceed_storage_size_quota`. The response was stored as pg_net request ID 2. This means the Data API request was rejected by the platform restriction before a usable PostgREST response could be observed; the hook's execution is therefore **not verified**.
+- A read-only aggregate query of `storage.objects` returned 0 objects and 0 bytes from object metadata. This does not explain the platform quota flag or prove that all storage accounting is empty; no deletion, quota reset, plan change, or spend-cap change was attempted.
+- PostgREST logs in the inspected 15-minute window contained configuration reload/schema-cache messages but no request record attributable to the two pg_net probes. No signed user JWT or MFA-enrolled identity was used.
+
+### Interpretation and next action
+
+The database connection and SQL execution path remain available, but the project's Data API is currently blocked by the reported storage quota restriction. Do not attempt to bypass the platform restriction with Appwrite, an alternate endpoint, or service-role credentials. Do not upgrade the plan, remove spend caps, delete objects, or otherwise alter quota settings autonomously.
+
+The next prerequisite is owner/platform resolution of the disposable project's `exceed_storage_size_quota` restriction through Supabase project usage/support controls. After the Data API is restored without changing production, repeat the GET using the anon JWT and inspect PostgREST request evidence; then create synthetic Auth user/factor state and verify AAL1 rejection and AAL2 acceptance. Keep all tests in the disposable project.
+
+**Status:** MFA catalog/ACL hardening remains verified; actual PostgREST hook execution and signed-JWT/AAL2 behavior remain blocked and unverified. Milestone remains OPEN. Production was not accessed or modified. No APK build/release occurred.
+
+# Source: docs/E2EE_ARCHITECTURE.md
+
+# NEXO End-to-End Encryption (E2EE) — Architecture and Audit
+
+**Status:** Architecture proposal / audit only. **No E2EE implementation is enabled. No production schema, message behavior, key records, or UI claims were changed by this document.**  
+**Audit date:** 5 December 2026  
+**Android package:** `com.nexo.community`  
+**Supabase project:** NEXO production project (read-only metadata/schema inspection for this audit)
+
+> **Security claim policy:** NEXO must not describe messages, attachments, or calls as end-to-end encrypted until a complete client-side protocol implementation has passed interoperability, authorization, lifecycle, recovery, abuse and independent security review. Account MFA, HTTPS/TLS, Android Keystore session encryption, private Storage buckets and RLS are valuable controls, but none by itself provides E2EE.
+
+## 1. Executive finding
+
+The current app sends ordinary message text to the Supabase message RPC and stores attachment objects in the existing private message-media bucket. The `messages` table has a plaintext-capable `body` column; the `message_attachments` table records ordinary Storage bucket/path and media metadata. The Android `MessagingRepository` and `ChatScreen` contain no message encryption/decryption or protocol-state handling, and `app/build.gradle.kts` has no dedicated messaging cryptography/protocol dependency.
+
+The app does have `NexoKeystoreCrypto`, which uses AES-GCM with an Android Keystore key. It is used by `NexoEncryptedSessionManager` to encrypt Supabase Auth access/refresh session data at rest in local SharedPreferences. This protects local session storage; it does **not** encrypt messages before they reach Supabase, and it is not an E2EE message protocol.
+
+### Live Supabase audit
+
+Read-only inspection of the live project found the following:
+
+| Object | Live schema | Current state | Interpretation |
+|---|---|---|---|
+| `user_encryption_keys` | `user_id`, `device_id`, `key_id`, `public_key`, `algorithm` (default `X25519`), `key_version`, `revoked_at` | 0 rows | Public-key registry shape exists; no user's device key has been registered |
+| `conversation_encryption_settings` | `conversation_id`, `encryption_enabled` (default false), `protocol` (default `NEXO-E2EE`), `key_version`, audit fields | 0 rows | No conversation is configured as encrypted; a protocol label is not an implementation |
+| `conversation_key_envelopes` | `conversation_id`, `user_id`, `device_id`, `key_version`, `encrypted_key_material` | 0 rows | No conversation key envelope has been created |
+| `messages` | `body text` remains present | 23 rows with non-null body at audit time | Existing text is not client-side encrypted by NEXO |
+| `message_attachments` | Storage bucket/path, file name, MIME type, size and media metadata | 5 rows at audit time | The attachment record does not carry an E2EE ciphertext/protocol/key reference |
+
+The three encryption tables have RLS enabled. At audit time there were no policies on these tables and neither `anon` nor `authenticated` had direct table SELECT/INSERT/UPDATE privileges. This is a **default-deny** state; do not add broad table policies or grants just to make the Android client access them. The intended access path needs a reviewed, least-privilege RPC/API contract.
+
+Six live `SECURITY DEFINER` RPCs exist. Their current privilege check showed `anon_execute = false` and `authenticated_execute = true`:
+
+| RPC | Existing check/behavior observed | Outstanding protocol gap |
+|---|---|---|
+| `nexo_encryption_register_public_key` | Requires an active device belonging to `auth.uid()`; validates key ID, public-key string and algorithm lengths; registers a public key | Algorithm is only length-checked (not allow-listed); no identity-key signature, proof of possession, protocol key-package/prekey or key-transparency verification |
+| `nexo_encryption_get_conversation_public_keys` | Requires active conversation membership; returns active members' non-revoked public keys for active devices | No signed identity binding or verified-key status is returned |
+| `nexo_encryption_get_my_key_envelopes` | Requires active conversation membership; returns envelopes for `auth.uid()` in that conversation | No client protocol state, envelope authentication or device recovery semantics |
+| `nexo_encryption_set_conversation` | Requires active membership; only group admins can change a group's encryption setting; increments key version on update | Can set a flag/version but cannot create or validate a protocol session, ensure key coverage or guarantee rekeying |
+| `nexo_encryption_store_key_envelope` | Requires active encrypted-conversation membership; requires an active recipient device with a non-revoked public key; checks current key version; stores opaque envelope bytes as text | Server cannot prove the envelope is cryptographically correct; there is no sender signature/key-package binding or post-membership-change epoch workflow |
+| `nexo_encryption_revoke_public_key` | Revokes a key belonging to `auth.uid()` | Does not itself invalidate old envelopes, create new sessions or force all affected conversations to rotate keys |
+
+All six functions use an empty `search_path` and check the authenticated user/membership/device context in the function body. This is a positive baseline, not a completed security audit. Any future changes must re-check function owners, grants, nested SECURITY DEFINER calls, active-session/AAL enforcement, RLS and storage boundaries.
+
+### Project-wide Supabase Security Advisor context
+
+A read-only Security Advisor snapshot taken on 5 December 2026 also reported:
+
+- 40 project tables with RLS enabled but no policies (INFO). The three E2EE tables are among them. For those three, a separate privilege query confirmed that `anon` and `authenticated` have no direct SELECT/INSERT/UPDATE privileges, so this is currently a closed/default-deny configuration rather than evidence of public table exposure. Other tables require their own grants/RPC audit; do not generalize this result.
+- 195 authenticated-callable `SECURITY DEFINER` functions (WARN). This is a generic linter signal, not proof that each function is unsafe. NEXO deliberately exposes several RPCs to authenticated users; each must be audited for identity, ownership, membership, active-session/AAL, fixed search path and least-privilege grants. The six E2EE RPCs were inspected individually for their main user/device/membership guards, but still require adversarial SQL tests and security review.
+- Supabase Auth leaked-password protection was reported disabled (WARN). This is a separate account-security backlog item; it was not changed during the E2EE audit because enabling it affects signup/password-update acceptance and needs its own configuration and regression test plan.
+
+No corresponding encryption migration files or Android call sites for these RPCs were found in the current tracked `main` tree. Treat the live schema/functions as **database-side groundwork that has not been reconciled into the repository migration source of truth**. Export/reconcile them through the normal migration workflow before modifying them; do not hand-edit production objects.
+
+## 2. Security goals and trust boundaries
+
+### Goals
+
+1. Only the intended, currently authorized participant devices can recover plaintext message content and attachment contents.
+2. The delivery service, database, object storage, push service and routine operators receive ciphertext, not message plaintext or attachment keys.
+3. Support asynchronous delivery, multiple devices per user, offline recipients, out-of-order/duplicate delivery and safe state recovery.
+4. Provide authenticated identity/key changes, user-verifiable safety numbers or QR fingerprints, and clear alerts when a contact's identity key changes.
+5. Provide forward secrecy and a defined post-compromise recovery story through an established ratcheting/group protocol.
+6. Remove a departed, blocked or revoked device from future key epochs; do not retroactively claim that a recipient who already received plaintext can be made to forget it.
+7. Keep authorization, account status, blocks, restrictions, group membership, message requests and rate limits enforced on the server independently of message encryption.
+
+### Explicit non-goals / residual metadata
+
+E2EE does not automatically hide who communicates with whom, conversation membership, timestamps, delivery/read events, attachment sizes, network addresses or message frequency. Those remain metadata unless a separate, reviewed privacy design reduces them.
+
+E2EE cannot protect content after a participant's device is compromised, unlocked and controlled by an attacker, or after a participant deliberately exports, screenshots or forwards plaintext. Server-side backups of plaintext must not exist in an E2EE mode. Push notification bodies must be generic and must never include plaintext messages.
+
+Calling encryption is a separate design. The existing Cloudflare RealtimeKit/SFU call path must not be described as E2EE unless media-frame encryption and key distribution are separately implemented and independently validated end to end.
+
+## 3. Protocol selection — decision still open
+
+**Do not implement a home-grown handshake, ratchet, key derivation scheme, group-key distribution or serialization format.** Select an established protocol and a maintained implementation with a documented security model, interoperable test vectors, reproducible builds, licensing clarity, Android support and a support/upgrade path.
+
+Candidates to evaluate in a contained proof of concept:
+
+- **One-to-one asynchronous messaging:** the Signal design family uses an asynchronous initial key agreement (PQXDH in the current published specification) followed by the Double Ratchet. The ratchet derives new message keys and is intended to provide forward secrecy and recovery properties. The official `libsignal` repository exposes Java APIs backed by Rust and publishes an Android artifact, but its maintainers explicitly say external use is unsupported and APIs/implementations may change. That makes it a candidate for technical study, **not an automatic production dependency**.
+- **Group conversations:** IETF MLS (RFC 9420) specifies asynchronous group key establishment, group membership epochs, forward secrecy and post-compromise security. RFC 9750 describes the architecture for deploying MLS. A maintained, compatible Android/Kotlin implementation must be identified and validated before selecting it.
+- **Unified protocol option:** evaluate whether a suitable MLS implementation can safely and efficiently serve both direct conversations (two-member MLS groups) and larger group conversations. Compare it with a hybrid pairwise/MLS design; do not choose two protocol families without an explicit migration/interoperability plan.
+
+### Library qualification gate
+
+Before adding a dependency, produce a written comparison covering:
+
+- Maintainer, release cadence, security response process, supported protocol revision and known advisories.
+- Android Java/Kotlin API stability, Rust/JNI/native requirements, ABI coverage for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, minimum SDK 26, JDK/NDK toolchain compatibility and release APK size impact.
+- License and redistribution requirements; supported use outside the library maintainer's own application.
+- Persistent protocol-state format, database migration/versioning, crash-safe transactions, concurrent sending/receiving and multi-device operation.
+- Cross-implementation test vectors and independent review history.
+- Recovery, key transparency, identity verification and account/device revocation support.
+- No release dependency may be added until a small isolated prototype compiles for all four ABIs and its interoperability tests pass.
+
+## 4. Proposed key and device model
+
+Keep account identity, device identity, protocol session state and message/attachment keys separate.
+
+1. **Account identity root:** an account-level signing identity used to authenticate devices. Its private material must not be stored on the NEXO server. The exact algorithm/format is selected by the qualified protocol implementation.
+2. **Device identity:** each registered device gets a distinct protocol identity and a signing binding to the account identity. A device public key must be authenticated as belonging to that account; an arbitrary public-key upload is not sufficient.
+3. **Protocol key material:** one-time/rotating prekeys or MLS KeyPackages are generated and consumed/rotated according to the selected protocol. Public material can be stored server-side; private protocol state must remain on participant devices.
+4. **Local protection:** use Android Keystore for non-exportable wrapping/signing keys where supported and for encrypting persisted protocol state. If the protocol requires software-managed private keys, encrypt them at rest with a Keystore-protected wrapping key. Do not assume every protocol curve/key type is hardware-backed on every supported Android device; detect actual security level/capability and fail safely.
+5. **Conversation state:** maintain a protocol/session identifier and version, ratchet or MLS epoch state, replay/duplicate protection, and a clear mapping between conversation membership and cryptographic participants.
+6. **Message key lifecycle:** derive a fresh per-message key from the protocol state, use an authenticated-encryption mode, and securely discard no-longer-needed message/chain keys in accordance with the protocol. Do not persist a single permanent conversation AES key and reuse it indefinitely.
+
+### Device inventory and verification
+
+- A new device must publish a protocol key package only after authenticating its account identity.
+- Existing trusted devices should approve or securely transfer trust to a new device; a server-side session login alone must not make a device silently trusted for E2EE.
+- Contacts need a safety-number/QR comparison or an equally strong verification path.
+- Identity-key changes, reinstallation, lost devices, restored backups and new devices must trigger clear UI and security events.
+- Device removal/revocation must update the protocol state and rotate conversation keys for remaining participants.
+
+## 5. Direct and group conversation lifecycle
+
+### Direct messages
+
+1. Fetch the recipient's authenticated, active device key packages using a scoped API.
+2. Verify the recipient identity binding and any key-transparency proof before establishing a session.
+3. Establish the asynchronous session using the selected audited protocol.
+4. Encrypt plaintext and authenticated metadata on the sender device. Store only protocol ciphertext/header and essential delivery metadata.
+5. Recipient devices decrypt locally and update protocol state atomically with successful processing.
+6. Handle replay, out-of-order messages, skipped-key limits, duplicate delivery, device offline state and protocol-state rollback according to the protocol specification.
+
+### Group messages
+
+Use an authenticated group protocol with explicit membership epochs. Adding/removing a participant, losing a device, revoking a device, changing a member's key or detecting compromise must create and distribute a new group epoch. New epoch keys must not be available to removed members. Define whether a newly added member can read any historical messages; default to **no historical access** unless the group explicitly and securely chooses otherwise.
+
+### Message transport/database representation
+
+For an E2EE-enabled conversation, the server must never receive plaintext in `messages.body`. The implementation will need a versioned payload contract (exact field names deferred until library/protocol selection) for protocol identifier/version, ciphertext, authenticated protocol headers, sender-device identity and required non-secret metadata.
+
+- Existing unencrypted conversations remain clearly marked unencrypted. Do not silently label old plaintext rows as encrypted.
+- When encryption is enabled, all clients participating in that conversation must advertise protocol support and complete key establishment before sending an encrypted-mode message.
+- Prevent mixed plaintext/ciphertext fallbacks that silently downgrade a protected conversation. A downgrade or unsupported-device state must be explicit and block secure-mode sending rather than falling back invisibly.
+- Search, previews, message forwarding, edit/delete, reply, reactions, receipts, pin/star, disappearing messages and moderation/reporting require explicit E2EE-compatible designs. Server-side search and content moderation cannot inspect ciphertext; use client-side search and abuse-report flows where the user deliberately submits decrypted evidence.
+
+## 6. Attachment and voice-message encryption
+
+1. Generate a fresh random data-encryption key per attachment (or per bounded encrypted chunk set) on the sender device.
+2. Encrypt the file locally using the selected protocol's reviewed AEAD construction; bind conversation ID, attachment ID, content type, size, and chunk index/version as authenticated associated data where appropriate.
+3. Encrypt filenames, captions, MIME details, thumbnails and duration metadata when those fields would reveal sensitive content. Do not leave plaintext thumbnail previews or audio waveforms in object storage.
+4. Wrap the attachment data key to the recipient devices using the conversation protocol; never upload the data key itself.
+5. Upload ciphertext only to the existing private Storage bucket. The server may store ciphertext size/hash and non-sensitive routing metadata.
+6. Recipients download ciphertext using normal membership-authorized short-lived URLs and decrypt locally after authenticating the envelope.
+7. Support resumable encrypted chunk uploads/downloads, tamper detection, retry and signed-URL refresh without reusing an AEAD nonce/key pair.
+8. Treat voice notes, video thumbnails, shared albums, forwarded attachments and media in notifications as part of the same encryption boundary.
+
+## 7. Recovery, backup and compromise response
+
+Recovery is an explicit product/security decision, not a server-side password reset.
+
+- **Preferred baseline:** secure device-to-device transfer from an already trusted device, authenticated by the account identity and an explicit user approval ceremony.
+- **Optional user-controlled recovery:** a high-entropy recovery secret or passphrase-derived wrapping key can protect an encrypted backup. The server stores only the encrypted backup; the server must never hold the recovery secret or plaintext account/message keys. Recovery must be designed against offline guessing and include rate limiting where a server-mediated attempt exists.
+- **Recovery loss:** users must be told that loss of all trusted devices and the recovery secret may make historical E2EE content unrecoverable. Do not imply that a normal email/password reset restores encryption keys.
+- **Device compromise/revocation:** revoke device identity and server sessions; reject its future key packages; advance every affected direct/group session or MLS epoch; show affected contacts a key-change warning; audit completion.
+- **Algorithm compromise/version change:** specify a protocol-version migration and force fresh sessions/epochs. Do not mutate serialized state in place without a reversible migration and compatibility matrix.
+
+## 8. Server-side authorization and Supabase requirements
+
+The existing encryption tables are currently default-denied and the six current RPCs are authenticated-only. Preserve that posture until a full API contract has been threat-modeled.
+
+For future changes:
+
+- Keep direct table privileges revoked for `anon` and `authenticated` unless a documented use case requires a narrowly scoped policy. Prefer narrowly scoped RPCs or service-internal functions with strong `auth.uid()`, active-session, AAL and membership checks.
+- Keep every SECURITY DEFINER function's search path fixed/empty, schema-qualify objects, audit its owner and every callable nested function, and explicitly grant only the required roles.
+- Enforce sender/recipient device membership, active-device state, current protocol epoch/version, group membership and revoked key status on every key-envelope operation.
+- Verify key packages/signatures/identity bindings on clients. Server-side storage of an uploaded `public_key` string is not proof that it belongs to the claimed person.
+- Add rate limits and abuse controls for registration, key retrieval, envelope distribution and epoch changes.
+- Trigger rekey on group membership changes, block/removal where required, device revocation and account compromise. Ensure a stale envelope cannot restore access to a previous epoch.
+- Keep the key/envelope schema and functions represented in checked-in, ordered SQL migrations. Current live DB objects were not found in the tracked migration files; reconcile this drift before extending the schema.
+- Never place private keys, recovery secrets or plaintext message data in Edge Function logs, diagnostics, crash reports, analytics, push payloads or support traces.
+
+## 9. Implementation phases and acceptance gates
+
+| Stage | Deliverable | Exit criteria |
+|---|---|---|
+| 0 — Audit and threat model | Current-state inventory, explicit security goals, metadata analysis and misuse cases | Security reviewer signs off threat model; current plaintext/E2EE boundaries documented |
+| 1 — Protocol/library spike | Minimal isolated Android prototype for direct and group protocol candidates | Supported license/API, reproducible four-ABI build, cross-implementation test vectors, persistence/restart and offline tests pass |
+| 2 — Device/key foundation | Authenticated device identities, public key packages, verification UI, protected local protocol state, restricted server APIs | Multi-device registration, key replacement/revocation, RLS/RPC grants and negative authorization tests pass |
+| 3 — One-to-one encrypted text | Client encrypt/decrypt, ratchet state, ciphertext transport, explicit E2EE UI | Database/Storage contain no plaintext for protected test chats; two-account/multi-device tamper/replay/offline tests pass |
+| 4 — Media and voice | Per-attachment keys, encrypted media, thumbnails and voice payloads | Storage only contains ciphertext; tampering, retry/resume and signed-URL paths cannot reveal plaintext |
+| 5 — Group E2EE | Authenticated group protocol/epochs, joins/leaves/removal and key rotation | Removed members cannot decrypt new-epoch messages; newly added members get only the chosen history policy |
+| 6 — Recovery and operational hardening | Trusted-device transfer, optional user-held recovery, alerts and migration | Loss/revoke/restore scenarios pass; security and privacy review complete |
+| 7 — Limited rollout | Clearly labeled opt-in E2EE test cohort with rollback and no downgrade | Independent penetration/protocol review; privacy review; production incident/rollback plan; two-account and multi-device device acceptance |
+
+**Release gate:** Do not mark E2EE complete or display a lock/“end-to-end encrypted” claim until Stages 0–7, including independent review, pass. Transport TLS, account MFA, local session encryption, RLS, or the existence of the current schema/RPCs do not satisfy this gate.
+
+## 10. Required security test matrix
+
+- Direct two-account setup; identity key/fingerprint verification; wrong-key substitution; key change warning.
+- Three or more participants; add, remove, leave, block, restrict and device revocation; new epoch behavior.
+- Offline recipient; duplicate, replayed, delayed and out-of-order ciphertext; skipped-key limit; concurrent sends on two devices.
+- App crash/process death during encrypt/decrypt and state persistence; app reinstall; multi-account switch; secure device transfer.
+- Corrupt ciphertext, altered authenticated metadata, truncated payload, nonce misuse and old/revoked envelope rejection.
+- Attachment ciphertext-only Storage inspection; MIME/filename/thumbnail metadata privacy; tampered chunk and interrupted upload.
+- Server/RLS/Storage negative tests: non-member, removed member, blocked member, revoked device, AAL1, revoked session and anonymous requests.
+- Database/Edge Function/push/analytics/diagnostic/log inspection to prove plaintext and private key material are absent.
+- Protocol version migration, old-client handling and downgrade attempts.
+- Independent cryptographic implementation/protocol review and documented residual risks.
+
+## 11. Source and standards references
+
+- [RFC 9420 — The Messaging Layer Security (MLS) Protocol](https://www.rfc-editor.org/rfc/rfc9420.html): group key establishment, membership epochs, forward secrecy and post-compromise security.
+- [RFC 9750 — The Messaging Layer Security Architecture](https://www.rfc-editor.org/rfc/rfc9750.html): architecture and deployment considerations for MLS.
+- [Signal Double Ratchet specification](https://signal.org/docs/specifications/doubleratchet/): asynchronous one-to-one ratcheting and per-message key derivation.
+- [Signal PQXDH specification](https://signal.org/docs/specifications/pqxdh/): asynchronous initial key agreement.
+- [Signal libsignal repository](https://github.com/signalapp/libsignal): Java/Android distribution information and explicit external-use/API stability limitations.
+- [Android Keystore system](https://developer.android.com/privacy-and-security/keystore): local key protection and non-exportable key capabilities.
+
+## 12. Current conclusion
+
+NEXO has **E2EE schema/API groundwork only**, not an end-to-end encrypted messaging implementation. The live key tables are empty and default-denied; the current app sends plaintext-capable message bodies and does not invoke the key RPCs. The next safe step is protocol/library qualification and migration reconciliation, not flipping `encryption_enabled`, granting direct table access, or changing the current messaging UI.
+
+# Source: docs/EDGE_FUNCTION_SOURCE_AUDIT.md
+
+# NEXO Edge Function source and deployment reconciliation
+
+**Audit date:** 7 December 2026  
+**Project:** Connected NEXO Supabase project  
+**Purpose:** Compare active Edge Function deployment metadata and source with the current `main` branch. Read-only audit; no function was deployed or reconfigured.
+
+## Deployment inventory
+
+| Edge Function | Active version | Gateway JWT verification | Source comparison at audit |
+|---|---:|---:|---|
+| `nexo-call-session` | 12 | Enabled | Both deployed files match `main` byte-for-byte |
+| `nexo-call-cleanup-worker` | 2 | Enabled | Matches `main` byte-for-byte |
+| `nexo-message-expiry-worker` | 9 | Enabled | Matches `main` byte-for-byte |
+| `nexo-stories-expiry-worker` | 1 | Enabled | Matches `main` byte-for-byte |
+| `nexo-realtimekit-webhook` | 2 | Disabled | Matches `main`; validates the `rtk-signature` using the provider's published RSA public key |
+| `nexo-app-update-publisher` | 7 | Disabled | **Does not match `main`**: deployed version 7 still accepts one `universal` APK and concatenates signed URLs; tracked `main` now requires four ABI variants, normalizes signed URLs and preserves all historical APK artifacts. Deployment pending CI. |
+| `nexo-registration-check` | 4 | Disabled | Original deployed source was restored to `main`; tracked source now contains a pending rate-limit IP hardening change not yet deployed |
+| `nexo-push-worker` | 9 | Enabled | Live deployment differs from `main`; see below |
+
+Three functions have Gateway JWT verification disabled because they implement their own public-endpoint controls: RealtimeKit signature verification, the pre-auth registration availability key/rate-limit contract, and GitHub token/build validation. This does not make the static app publishable key a user identity credential. The remaining five functions require a valid Supabase JWT at the gateway; the push worker also checks for the `service_role` role in the verified bearer JWT.
+
+## Registration availability recovery and follow-up
+
+- Active deployed function: `nexo-registration-check` version 4; deployment verification setting is `verify_jwt=false`.
+- Recovered deployed `index.ts` from the live Supabase function source and committed it as `supabase/functions/nexo-registration-check/index.ts`. The initial restored file was byte-identical to deployed version 4.
+- The endpoint validates the app's public Supabase API key, validates email/mobile input, hashes a request IP and calls `nexo_check_registration_availability` using the service-role client. The database function has `SECURITY DEFINER`, an empty search path and EXECUTE granted only to `service_role`; `anon` and `authenticated` cannot execute it directly.
+- Live table `public.nexo_registration_check_limits` has `ip_hash` as its primary key, RLS enabled, no policies and no direct `anon` or `authenticated` table privileges. The RPC permits 12 checks per IP-hash window per minute.
+- The deployed function originally trusted the first `X-Forwarded-For` element before `CF-Connecting-IP`. Cloudflare documents `CF-Connecting-IP` as the consistent origin-facing visitor-IP header and warns that `X-Forwarded-For` can contain multiple proxy-provided values; the first value is not a safe trust anchor when callers can supply an initial header. See [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) and [Supabase Edge Function logging](https://supabase.com/docs/guides/functions/logging).
+- Updated the tracked function to use only `CF-Connecting-IP` for the IP hash and return 503 when it is absent or malformed. It does not fall back to `X-Forwarded-For` or `X-Real-IP`.
+- Hardened `supabase/functions/_shared/nexo_registration_client_ip.ts` to validate dotted-decimal IPv4, reject hostnames/shorthand/octal-looking/out-of-range addresses, validate IPv6 including IPv4-mapped IPv6, and canonicalize IPv6 before hashing so equivalent textual addresses share one rate-limit bucket.
+- Expanded the Deno test file to seven test groups covering trusted-header precedence, no fallback, missing/empty/multi-value rejection, malformed IPv4/hostnames, IPv6 normalization, embedded IPv4 tails, zero-run tie-breaking, malformed group counts and ambiguous compression. The CI workflow already invokes this test file.
+- Final source provenance: helper commit `c52618e547ed8bb53efe6d62de07f5195bd502f8` (blob `b28f4f2b12d36ae472c365d81cea0854a65b022c`); test commit `59b9fcd02712b633e3614e8a8f58440de18e4f9f` (blob `e5cb223a5cdfed6c845b26c3045cae6838169fea`). Earlier helper revisions were superseded.
+- A standalone Node 22 harness using a source-equivalent copy of the helper logic passed 19/19 IPv4/IPv6 vectors (7 valid, 12 invalid); this is not a Deno test run or an Edge Function runtime test. GitHub Actions runner allocation has repeatedly failed before steps, so the Codespaces builder is now also wired to install checksum-pinned Deno 2.9.8 and run the four pure local test suites (24 current test cases) before Gradle. This runner change is source-present and shell-syntax checked; the actual Deno run remains pending the next Codespaces build.
+- **Pending deployment:** Active version 4 has not been updated. The tracked change is not live until a reviewed deployment is performed and verified. No Edge Function was deployed as part of this audit.
+- **Missing database source:** No registration-named SQL migration or matching registration RPC/table source was found in the tracked migration inventory/repository code search. The live table/RPC are not yet represented by a reproducible, ordered migration source. Do not invent a migration timestamp or apply a reconstructed migration before linked CLI history/local replay reconciliation.
+
+### Registration database function — partial historical source recovered (8 December 2026)
+
+A prior-session Library artifact, `Pasted text(3).txt`, contains a complete catalog-exported definition for `public.nexo_check_registration_availability(text,text,text)`. The saved 2,777-character definition was compared with a fresh live `pg_get_functiondef` result; after newline normalization, the definitions match exactly.
+
+A read-only live catalog snapshot confirms:
+
+- Table `public.nexo_registration_check_limits` has exactly three columns: `ip_hash text NOT NULL` (primary key), `window_started_at timestamptz NOT NULL DEFAULT now()`, and `request_count integer NOT NULL DEFAULT 0`.
+- RLS is enabled, RLS is not forced, and there are no policies.
+- The only index/constraint is the primary key on `ip_hash`.
+- Table ACLs expose privileges only to `postgres` and `service_role`; no direct `anon` or `authenticated` table privileges are present.
+- The RPC is `SECURITY DEFINER`, has an empty `search_path`, and its EXECUTE ACL contains only `postgres` and `service_role`; no `anon`, `authenticated` or PUBLIC execution grant exists.
+- The table currently has one generic `nexo_diagnostic_audit_trigger` AFTER INSERT/UPDATE/DELETE. Its audit function records column names/operation for authenticated actors and deliberately returns without writing a user-attributed audit row when `auth.uid()` is NULL, as is the case for service-role/background writes. This is a later diagnostics overlay, not evidence that it belonged to the original registration table creation.
+
+The saved function body itself validates non-null/maximum-length email, mobile and IP-hash values; enforces 12 requests per IP hash per minute; checks email in `auth.users`; and checks mobile in both Auth metadata and `member_private`. The live definition matches the saved artifact exactly after newline normalization.
+
+**What remains unrecovered:** the original SQL migration or deployment artifact that created the table/function, its exact historical version/name, the source sequence in which RLS/grants were configured, and any other DDL/data side effects from that deployment. The saved artifact is a definition export, not the original migration file. This is partial source recovery only; do not invent a migration timestamp, add it to `supabase/migrations`, or replay/apply reconstructed SQL before the complete migration-history and local replay gates are cleared.
+- **Cleanup gap (read-only recheck, 8 December 2026):** No registration-specific `cron.job` entry exists. `public.nexo_registration_check_limits` currently contains 2 rows; both are older than seven days and both windows expired more than one minute ago (oldest `2026-11-28 09:18:15.003261+00`, newest `2026-11-28 10:40:36.876669+00`). The table has only its `ip_hash` primary-key index. Each new IP hash can add another row; stale rows are not globally deleted by the RPC. Add a bounded retention cleanup only through a reviewed migration after migration history is reconciled; do not manually delete production rows as part of this audit.
+
+## Push worker deployment drift
+
+- Active deployed function: `nexo-push-worker` version 9; Gateway JWT verification is enabled.
+- The deployed v9 source still contains an FCM `notification` block and its older payload allowlist/display-text logic.
+- Current `main` instead imports `supabase/functions/_shared/nexo_push_payload.ts` and sends a data-only FCM request, with an allowlist of notification/event/target fields, generic text for direct/group messages, high priority and a 90-second TTL only for incoming-call notifications.
+- The current shared payload builder has five Deno tests. The Android `NexoFirebaseMessagingService` reads title/body and routing metadata from the FCM data map and constructs the local notification.
+- The source change is a deliberate notification-delivery and privacy update, not a safe reason to overwrite the tracked source with the older deployment. However, current deployed behavior remains stale until a tested deployment is performed.
+- Do not deploy the push worker until the pure Deno payload/privacy suite runs successfully, a dedicated non-production integration project is available, and push delivery is verified with two test accounts/devices. The pure 24-test Codespaces Deno runner is source-wired but not yet executed; it does not replace the live two-account delivery suite.
+
+## Milestone 0 follow-up
+
+- [x] Compare all eight active Edge Function deployments with current `main`.
+- [x] Recover the original deployed registration-check source to the repository.
+- [x] Add a source-tested Cloudflare client-IP extraction helper and CI step; IPv4/IPv6 canonicalization source and seven Deno test groups are present, but actual Deno execution remains pending.
+- [x] Identify the deployed push-worker drift from the tracked data-only implementation.
+- [ ] Execute registration IP and push-payload Deno tests on a working runner.
+- [ ] Reconcile/recover the registration RPC and rate-limit table migration source through the linked Supabase CLI workflow.
+- [ ] Add and verify a retention-cleanup migration for stale registration IP hashes.
+- [ ] Deploy and verify the registration IP fix only after the source tests pass.
+- [ ] Deploy and verify the push data-only payload update only after isolated integration and notification-device acceptance pass.
+
+**Status: audit complete; deployment and test acceptance remain open.**
+
+### 10 December 2026 — Registration RPC/table provenance refresh
+
+The Library artifact `Pasted text(3).txt` remains available. Its `nexo_check_registration_availability(text,text,text)` function definition (2,777 characters) was read and compared with a fresh live `pg_get_functiondef`; exact equality holds after newline normalization.
+
+A fresh read-only catalog query confirms:
+- `public.nexo_registration_check_limits` has only three columns: `ip_hash text NOT NULL` (primary key), `window_started_at timestamptz NOT NULL DEFAULT now()`, and `request_count integer NOT NULL DEFAULT 0`.
+- RLS enabled, not forced; zero policies; only the primary-key index; no direct anon/authenticated table privileges.
+- `nexo_check_registration_availability(text,text,text)` is `SECURITY DEFINER`, `search_path=''`, EXECUTE granted to postgres/service_role only, denied to authenticated/anon/PUBLIC.
+- Exact-pattern scan across all 112 stored migration statements finds zero CREATE TABLE definitions for `public.nexo_registration_check_limits` and zero CREATE OR REPLACE FUNCTION definitions for the RPC.
+- No registration cleanup cron job exists. The table contains two rows; both windows are older than one day and expired. No IP hashes or row-level data were returned.
+
+This is verified RPC-definition source recovery, not a recovered original migration. The table's original CREATE TABLE statement, migration identity/order and any other deployment side effects remain unknown. Do not create a guessed migration timestamp, add reconstructed SQL under `supabase/migrations`, execute DDL or manually delete the two stale rows.
+
+**Next safe step:** after the linked CLI migration-fetch/order reconciliation and isolated replay are available, create a reviewed forward migration for a bounded retention cleanup (for example, bounded deletion of old expired IP-hash windows) with SQL tests for active-window preservation, batch limits and repeated-run idempotency. Test on a disposable non-production project before deployment.
+
+## APK publisher reconciliation — 29 December 2026
+
+- Live Supabase reports `nexo-app-update-publisher` version 7 with `verify_jwt=false`.
+- Retrieved live source shows a one-universal-APK contract, while the tracked `main` workflow and function source use four ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). This contract drift explains why release publication cannot be assumed to work even when APK compilation succeeds.
+- The live and tracked code both build signed upload URLs by concatenating `SUPABASE_URL` and the SDK's `signedUrl`; this is invalid if the SDK returns an absolute URL. Tracked source now uses `absoluteSignedUrl()` to handle absolute and relative SDK responses.
+- Tracked cleanup is explicitly a no-op. No previously published APK/update object is eligible for automatic deletion, in accordance with the project's preservation requirement.
+- Added `ci/test_nexo_app_update_publisher.py` and wired it into `android-debug.yml` to assert four-ABI parity, URL normalization and no APK deletion.
+- **Pending:** CI run #2670, followed by deployment of the reviewed `main` function source and a live prepare/publish contract check. The production function has not yet been changed.
+
+# Source: docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md
+
+# Facebook-inspired Home and Profile — Acceptance Checklist
+
+Updated: 9 December 2026 — profile, gallery and Reels pagination hardening (source; fresh build pending)  
+Repository: `djashiq94/NEXO-Android`  
+Branch: `main`
+
+This checklist separates source implementation, CI compilation, backend authorization review and physical-device acceptance. A green Android build is not evidence that a user workflow or a two-account privacy boundary has passed on a device.
+
+## Status key
+
+- **Implemented** — source/UI or backend work exists in `main`.
+- **CI verified** — included in a successful Android workflow build.
+- **Backend reviewed** — relevant live RPC grants, RLS, audience checks or Storage authorization were inspected or queried.
+- **Device pending** — must still be exercised on physical devices; not inferred from CI.
+
+## Feature acceptance matrix
+
+| Area | Source implementation | CI baseline | Backend review | Device acceptance |
+|---|---|---|---|---|
+| Own profile header, cover/avatar, introduction and counts | Implemented | #693 baseline | Profile-count and profile visibility RPCs reviewed earlier | Pending |
+| Other-member profile, relationship actions and privacy-filtered sections | Implemented | #693 baseline | Member-profile RPC and block/audience checks reviewed earlier | Pending |
+| Profile Posts timeline, pagination and shared post card | Implemented; server-row offset and overlapping-page de-duplication added with JVM/Compose regression sources | #693 baseline (new pagination change not yet built) | Existing post audience and block checks in profile RPC; unchanged | Pending |
+| Profile Photos gallery | Implemented; thumbnail loading/error fallback plus server-row offset and attachment-ID de-duplication added | #693 baseline (new pagination change not yet built) | Member-media RPC authorizes before signing URLs; unchanged | Pending |
+| Standalone profile Albums | Implemented | #667+ CI history | Private bucket, RLS and audience RPCs reviewed | Pending |
+| Curated Featured profile items | Implemented | #654+ CI history | Source-item audience and block checks reviewed | Pending |
+| Home For You / Latest / Friends / Following / Favorites | Implemented | #699 CI verified | Live feed RPCs checked; filtered pagination scans additional source batches; page 1/2 query returned no overlap in current small dataset | Pending |
+| Feed Favorites / Show more / Show less / Hide / 30-day Snooze / Reset | Implemented | #699 CI verified | RLS on preference tables; no direct API table grants; authenticated-only RPCs | Pending |
+| Recommendation explanations and chronological alternatives | Implemented | #670+ CI history | Authenticated-only RPC, active-profile and post-visibility checks | Pending |
+| Text/photo/video posts, audiences and edit/delete | Implemented | #667+ CI history | Existing post authorization helpers and media URL checks | Pending |
+| Seven reactions and comments | Implemented | #667+ CI history | Authenticated RPCs and post audience checks | Pending |
+| Share to conversation and attributed repost | Implemented | #627+ CI history | Original audience remains authoritative; repost interactions use recursive authorization | Pending |
+| Unified image/video viewer | Implemented; retry, image loading state, bounded pan and zoom refinements in latest source | #698 pending | Signed URLs supplied only after post/media authorization | Pending |
+| Multi-image feed grid and image placeholders | Implemented | #698 pending | Reuses existing post-media authorization | Pending |
+| Stories and notification-to-post navigation | Implemented | #596+ CI history | Existing audience and notification checks | Pending |
+| Short-video vertical feed and reporting | Implemented; server-row offset and video-attachment-ID de-duplication added | #667+ CI history (new pagination change not yet built) | Scoped feed and authenticated report submission/review; unchanged | Pending |
+
+## Two-account device test plan
+
+Use two ordinary test accounts on separate devices. Do not use platform-admin privileges for ordinary-user checks.
+
+### Profiles and relationships
+
+- [ ] Open own profile; edit profile details and cover/avatar; confirm changes persist after app restart.
+- [ ] Open the other account's profile; test friend request send, accept, reject, cancel, unfriend, follow/unfollow and message navigation.
+- [ ] Load multiple pages on own and other-member timelines; verify pinned-post ordering, overlapping-page de-duplication, retry at the same offset, and no gaps/duplicates across more than 20 posts.
+- [ ] Load overlapping pages in profile Photos/Videos and Reels; confirm server offsets advance by rows returned, media/attachment IDs are unique, and a failed page retries at the same offset.
+- [ ] Test Public, Friends and Only me profile visibility.
+- [ ] Test friend-list and follower/following-list visibility settings.
+- [ ] Test discovery/name/username visibility settings.
+- [ ] Block in both directions; confirm profile, post and media access follows the block rules. Unblock and confirm the allowed content returns.
+- [ ] Test restricted-member behavior separately from blocking.
+
+### Home feed and post privacy
+
+- [ ] Publish text-only, one-photo, multi-photo and MP4 posts using each supported audience: Public, Friends, Followers and Only me.
+- [ ] Confirm the second account sees only posts it is authorized to see.
+- [ ] Confirm Latest is chronological; Friends and Following contain only the intended relationship scope; Favorites contains only favorited authors' visible posts.
+- [ ] Add/remove a member from Favorites and confirm the feed updates immediately and persists after restart.
+- [ ] Hide a post; confirm it disappears from all feed scopes.
+- [ ] Select Show more and Show less; confirm the preference persists and is reflected in the explanation/ranking.
+- [ ] Snooze a member; confirm their posts disappear from all feed scopes and return after expiry or reset.
+- [ ] Reset feed preferences; confirm only Favorites, feedback and snoozes are cleared, without changing posts, friendships or follows.
+- [ ] Test pagination with more than 50 eligible posts and with hidden/snoozed posts mixed into the source timeline; confirm no duplicates or missing eligible posts between pages.
+- [ ] Test all seven reactions, comment add/edit/delete permissions, post edit/delete ownership and refresh.
+
+### Media, sharing and short videos
+
+- [ ] Open images from Home and profile Photos; test loading, retry, pinch zoom, pan, reset-to-fit and close/reopen.
+- [ ] Open videos; test playback controls, pause/resume, retry, close/reopen and lifecycle interruption.
+- [ ] Test slow/interrupted networks and expired signed media URLs.
+- [ ] Share a post to a direct chat and group chat; open the original post from the preview.
+- [ ] Repost with and without commentary; confirm attribution and duplicate prevention.
+- [ ] Change the original post audience or block the source author; confirm repost previews and media stop exposing inaccessible content.
+- [ ] Test Albums create/edit/audience/cover/upload/reorder/remove and Featured add/remove/reorder with two accounts.
+- [ ] Test the vertical Reels feed: active-page playback, mute, scroll cleanup, reactions, comments, share, repost and report.
+
+### Visual, navigation and accessibility
+
+- [ ] Test small and large phone screens, portrait/landscape and system font scaling.
+- [ ] Test light and dark themes.
+- [ ] Check tap targets, screen-reader labels, focus order, loading/error/empty states and overflow menus.
+- [ ] Open a post from a notification; verify correct deep link, scroll target and return navigation.
+- [ ] Verify app state after background/foreground, process recreation and sign-out/sign-in.
+
+## Backend and security review notes
+
+- Feed preference tables `feed_member_favorites`, `feed_post_feedback` and `feed_member_snoozes` have RLS enabled and no direct anon/authenticated table privileges. Client actions use authenticated RPCs.
+- Feed RPCs and their internal base RPCs use SECURITY DEFINER with an empty search path. Internal base functions are not executable by anon/authenticated roles; exposed feed RPCs are authenticated-only.
+- The diagnostic audit trigger function `nexo_capture_diagnostic_audit()` is no longer executable by PUBLIC, anon or authenticated roles. Its existing row triggers remain enabled; a rollback-only transaction verified that a profile update still writes the metadata audit row.
+- The Supabase Security Advisor no longer reports the anon-executable diagnostic trigger function. It still reports leaked-password protection disabled and many authenticated SECURITY DEFINER functions; those are mostly intentional API RPCs but require per-function authorization review rather than blanket revocation.
+- Forty RLS-enabled tables have no policies. A live privilege query returned no anon/authenticated SELECT/INSERT/UPDATE/DELETE grants on those no-policy tables, so they remain inaccessible through direct table API access.
+- Performance Advisor still reports RLS init-plan opportunities, one duplicate index and unindexed foreign keys. Avoid adding indexes or changing policies without checking actual query plans and table usage.
+
+## Known external/configuration follow-up
+
+Supabase Auth's leaked-password protection is disabled in the project-level Auth configuration. The available project tools do not expose that setting; it must be enabled in the Supabase Dashboard's Auth password/security settings. This is separate from the Android password-strength validation.
+
+## Verification boundary
+
+No physical-device or two-account runtime test has been performed by this implementation pass. The user plans to test after the planned source/backend work is finished. Keep every device-pending item unchecked until actually exercised and recorded.
+
+# Source: docs/FEATURE_SCHEMA_GAPS.md
+
+# NEXO Social Feature Backend Gaps
+
+**Audit date:** 7 December 2026  
+**Environment:** Read-only inspection of the active NEXO Supabase project and checked-in Android repository.  
+**Purpose:** Keep planned Facebook-style social features tied to real database contracts. This is an audit/design record; it does not deploy schema changes or add fake client-only controls.
+
+## Existing capabilities confirmed
+
+- Posts support text content, audience visibility, drafts, publish/discard, edit/delete, repost attribution and photo/video attachments.
+- The feed supports For You/recommended, Latest, Friends and Following scopes; Favorites, hide/show-more/show-less, snooze and preference reset are already wired.
+- Reactions are stored in `post_reactions`; post comments are stored in `post_comments` and support create, edit and delete.
+- Stories support text/image/video creation, audience visibility, expiry, feed retrieval, view tracking and original-post reference sharing. `post_share` rows store the source post ID only; story feed authorization rechecks current source-post visibility and returns preview fields only to viewers who still qualify.
+- Reels are currently modeled as eligible published posts with MP4 attachments in the private `nexo-post-media` bucket. The existing profile Reels query selects active, privacy-authorized video attachments. The new Create Reel dialog uses this supported path rather than inventing a separate Reel row.
+- Chat messages support text/media attachments; the app already has local emoji stickers sent as ordinary text message bodies. A categorized, keyword-searchable local sticker catalogue has been added. This is not an external GIF provider or a downloadable sticker-pack service.
+
+## Live schema findings and missing contracts
+
+| Planned feature | Current database support observed | What is still required before a real implementation |
+|---|---|---|
+| Composer text backgrounds | `posts.content` is text; no background/style field | Versioned style metadata and server validation; client must preserve original text and accessibility |
+| Feelings / activities | No corresponding post field/table/RPC found | Structured activity type/catalogue, optional entity reference, privacy and moderation |
+| Tag people | No post-tag/mention table or RPC found | Authorized user tagging, notification rules, removal/edit behavior and privacy filtering |
+| Check-ins / locations | No post location/check-in table or RPC found | Explicit location permission, safe place lookup, location visibility controls and deletion |
+| Scheduled posts | No `scheduled_posts` table or schedule/publish worker RPC found | Schedule state/timezone, edit/cancel RPCs, idempotent worker and privacy validation at publish time |
+| Nested comments/replies | `post_comments.parent_comment_id` supports one-level replies; `nexo_posts_get_comments_threaded_cursor` pages root threads by `(created_at,id)` and returns active replies for selected roots | Live pagination acceptance, abuse/rate controls and admin dashboard UI remain open |
+| Comment reactions | `post_comment_reactions` has one row per member/comment; authenticated-only toggle/summary RPCs enforce post visibility, serialize toggles, return aggregate counts plus the viewer's own reaction, and clean up rows after soft deletion; feed and Reels expose reactions | Live two-account execution and UI/device acceptance remain pending |
+| Home feed pagination | Authenticated `nexo_posts_get_feed_cursor` provides timestamp/ID keysets for chronological scopes and favorite/feedback/relevance/timestamp/ID ordering plus a fixed ranking snapshot for Recommended; explicit has-more and next cursor are returned | Live two-account execution, interaction-change paging acceptance and current Android build/tests remain pending |
+| Comment moderation reports | `content_reports.comment_id` links a report to a comment; authenticated report/withdraw RPCs enforce visibility, active content, no self-report and one report per member/comment; platform-admin-only listing/review RPCs are used by a Settings moderation panel that appears only after the server admin check | Live test execution and two-account/device report review acceptance remain open |
+| Comment photo/video/GIF attachments | Private `nexo-comment-media` bucket, `post_comment_attachments` metadata table, authenticated registration/read RPCs, author/post visibility checks, Storage RLS, short-lived signed URLs and deletion cleanup queue; the existing five-minute service-role worker is deployed at v9. Android uses resumable chunked upload, bounded retry for transient I/O and retryable HTTP failures across posts/comments, Stories, Messenger attachments and conversation albums, and checks JPEG/PNG/WebP/GIF/MP4 file signatures before transfer | Live two-account/device acceptance, worker execution evidence and server-side content inspection remain open; Android supports up to four ordered attachments per comment, with a 25 MiB combined client selection budget |
+| Story post sharing | `stories.shared_post_id` references the original post with `ON DELETE CASCADE`; `nexo_stories_create_post_share` validates source access, and `nexo_stories_can_view`/`nexo_stories_feed` recheck original visibility, blocks and profile/privacy rules before returning a preview | Two-account live acceptance and current Android build verification remain pending |
+| Story reactions/replies | `story_reactions` stores one allowlisted reaction per member/story; `story_replies` stores private text replies. Authenticated RPCs re-check live story audience/block/expiry rules; only the owner and each sender can read replies. Reactions/replies notify the owner through `nexo_notifications_record` | Live two-account/notification delivery acceptance and current Android build remain pending; reply moderation and media replies remain open. Owner-only viewer-list access is implemented and tracked separately |
+| Story Highlights | No dedicated Highlight collection/item tables or RPCs exist. A design contract specifies independent media copies, audience intersection, cover/order controls and retryable cleanup; see [STORY_HIGHLIGHTS_DESIGN.md](STORY_HIGHLIGHTS_DESIGN.md) | Blocked until migration-history drift is reconciled and the CLI-generated migration can be reviewed/replayed |
+| Story viewer list | `nexo_stories_get_viewers` returns paginated viewer identities only to the authenticated story owner, after rechecking story visibility/expiry; the viewer dialog is owner-only | Backend RPC and two-account test source are implemented, including a one-row page-limit/offset assertion and non-owner denial; live two-account execution and current Android build remain pending. The viewer dialog has retryable initial/pagination states, retained-row recovery and non-owner UI suppression tests; UI execution remains pending CI/emulator availability |
+| Story stickers/text overlays/media editing | Photo text/sticker overlays, center-crop presets, 90° rotation, EXIF normalization and Monochrome/Invert filters are rendered into a validated private JPEG derivative before upload; original picker file is unchanged. Video trim, centered aspect-ratio crop presets, Monochrome/Invert filters, Warm/Cool RGB channel-balance looks and brightness/contrast adjustments are exported through Media3 Transformer to a validated private MP4 derivative; original picker file is unchanged. Story strips and the viewer now show transient poster frames and in-app Media3 playback using the existing signed-media authorization; no editable overlay metadata or persistent thumbnail is stored on the server. | Photo editing, the listed video editing controls, client-side poster previews and in-app playback are implemented in source. Persistent server-side thumbnail/transcode processing and further creative effects remain open; current build and live upload/expiry acceptance are pending. |
+| Group-chat polls | No poll, poll-option or vote table/RPC found | Group membership/role authorization, unique votes, close/edit rules and Realtime updates |
+| Location sharing in chat | No conversation location-pin table/RPC found | Time-limited location payloads, user-controlled precision/expiry and safe map previews |
+| Advanced Reels creator | Existing MP4 post path supports Create Reel, captions/audience, owner edit/delete and Media3 Transformer trim/crop/effect export with validated MP4 upload. The creator shows a local picker-URI preview; Reels playback uses the shared lifecycle-aware Media3 Compose player and waits for a rendered frame. | Persistent/custom server-generated thumbnails, licensed audio catalog/tracks, richer draft management, creator-side moderation/appeals and creator insights remain open. The current draft RPC surface is create/publish/discard only; `public.posts` direct privileges are revoked and there is no owner-scoped list/get/update-draft RPC, so the client must not query drafts directly. Current build and device playback acceptance are pending |
+
+Client-side resumable uploads now use a shared bounded retry policy for transient network I/O and retryable HTTP responses (408, 429 and 5xx). Retries retain the same private object path and local file across attempts; permanent failures and coroutine cancellation are not retried. The same policy is used for the idempotent FCM device-registration upsert, which is keyed by the unchanged device token. This is transfer/registration resilience only, not a guarantee of server-side media scanning or automatic thumbnail/transcode generation.
+
+Client-side video preview/playback is now unified without schema changes: `MediaMetadataRetriever` extracts best-effort transient poster frames from local content URIs and authorized short-lived signed URLs on the I/O dispatcher, with thumbnail dimensions capped at a 720-pixel longest edge; Media3 ExoPlayer renders through `media3-ui-compose` `ContentFrame` using a Compose `TextureView` surface, first-frame readiness, player error callbacks, lifecycle-aware pause/resume, mute/repeat and seek controls. Home post cards, profile media grids, Story strips/viewer/creator, Reels feed/creator/comments, Messenger attachments/shared media and conversation albums use these shared preview/player paths. Private object paths, signed URL policies and media upload contracts are unchanged. These in-memory posters are not persisted server thumbnails, so server-side thumbnail generation/transcoding remains open.
+
+The current audit confirms `post_comment_reactions`, `post_comment_attachments` and `post_comment_media_cleanup_queue` now exist, and the private `nexo-comment-media` bucket is configured. The remaining table-name audit for `poll`, `story_reaction`, `story_reply`, `scheduled_post`, `checkin`, `location`, `mention`, `hashtag` and `post_tag` returned no matching public tables in the connected project. No production data or message content was read to establish that absence.
+
+## Implementation order after migration tooling is available
+
+1. **Post composition:** schema for activities, mentions, check-ins and scheduled publishing; then write/read RPCs, notifications, scheduling worker and privacy tests.
+2. **Comments:** one-level parent/reply relationship, seven-reaction backend/client flow, private photo/video/GIF attachment lifecycle, root-thread cursor pagination, comment reporting and a platform-admin-only Settings moderation panel are implemented. The Android composer now supports up to four attachments per comment; the client caps their combined prepared size at 25 MiB to bound memory, while the server independently enforces the per-file 25 MiB limit and four-row maximum. Remaining work is abuse/rate controls and live acceptance.
+3. **Stories:** post-share reference, reactions/replies, response notifications and owner-only viewer-list RPC are implemented in source/backend. Photo editing and video trim/crop are implemented in the Android source; remaining items are Story Highlights, richer media effects and live acceptance. Highlights design is documented; do not apply schema changes until migration-history reconciliation is complete.
+4. **Chat extras:** group polls and location pins with clear expiry, member permissions and Realtime lifecycle.
+5. **Reels:** keep the current MP4-post compatibility path; add custom thumbnails, licensed audio/media processing, richer drafts and moderation only after their schema/provider dependencies are designed.
+
+## Security and migration guardrails
+
+- Do not create a client-only button that claims to persist a feature that the server cannot store.
+- Do not add broad table privileges or weaken RLS to expose new rows. Define least-privilege RPCs with active-account, active-session/AAL, audience, block/restrict and membership checks.
+- Do not let a scheduled worker publish content without re-checking the author's status, audience and current privacy restrictions at execution time.
+- Story viewer identities and location content are sensitive: keep viewer lists owner-only and location sharing explicit, time-limited and revocable.
+- Use the required Supabase migration-generation workflow before any schema change. The live Supabase project already contains objects that are not reconciled into tracked migration files; resolve that migration-history drift before extending social schema.
+- Test every new contract with owner, friend, non-friend, blocked, restricted, removed group member and expired/deleted-content cases where relevant.
+
+## Current source work that can proceed without schema changes
+
+The following Home feed capabilities are already present in Android source and are not outstanding implementation tasks:
+
+- Home-feed optimistic reactions and comments, with per-post in-flight guards, conditional rollback that preserves newer server state, authoritative reaction counts from the RPC, and server-confirmed comment-count retention. Pure-state regression coverage is in `NexoFeedOptimisticStateTest.kt`.
+- Visible “Why this post?” explanation using the existing recommendation-reason field and feed-preference actions in `LiveFeedScreen.kt`.
+
+Remaining no-schema implementation/acceptance work:
+
+- Story media authorization/loading runs independently of best-effort view tracking; verify media load/retry and view-recording behavior on device.
+- Searchable local sticker collections using the current text-message transport; complete device acceptance.
+- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs; complete device acceptance.
+
+Profile timeline, Photos/Videos gallery and Reels pagination were also hardened on 9 December 2026: client page offsets now advance by raw server rows while stable IDs de-duplicate overlapping cards. This reused existing authorized RPCs and did not alter backend contracts or privacy rules. JVM and Compose regression sources are present; run them against the current source before marking the implementation CI-verified.
+
+## Story Highlights design and migration gate
+
+The first-release design is documented in [STORY_HIGHLIGHTS_DESIGN.md](STORY_HIGHLIGHTS_DESIGN.md). It preserves 24-hour Story expiry by copying eligible media into independent private Highlight objects, retains the source Story audience as a second authorization boundary, and queues removed Highlight media for retryable cleanup. No Story Highlights schema or Android UI has been implemented yet.
+
+On 5 December 2026, the connected project and repository each reported 110 migration entries. A normalized feature-name comparison maps 109 live records to tracked SQL sources; one tracked file (posts_foundation) has no live-name match and one live record (nexo_call_lifecycle_reliability, version 20261202052806) has no tracked source. Only 35 entries match both the exact 14-digit version and migration name; 74 mapped migrations have version/name timestamp drift. The inbox-summary source was recovered as supabase/migrations/20261201175904_nexo_messaging_inbox_summaries.sql. See [MIGRATION_RECONCILIATION.csv](MIGRATION_RECONCILIATION.csv) for the per-file mapping. Reconcile this history before extending the social schema.
+
+## 7 December 2026 — live schema and migration-history refresh
+
+- Read-only column inspection of `post_attachments`, `stories` and `posts` confirms there is no thumbnail path, thumbnail metadata or thumbnail relationship field. A separate public table with `thumbnail` in its name was not found.
+- The existing `nexo-post-media` and `nexo-story-media` Storage buckets remain private. The bucket audit found no dedicated media-thumbnail bucket; no bucket, policy, row or object was created or changed.
+- Migration ledger: 112 live rows, compared with 113 checked-in SQL files. 111 live rows map to tracked source by canonical migration name (35 exact version/name matches; 76 version-drift matches). One live-only `nexo_call_lifecycle_reliability` row has no tracked source file. The tracked `20261201120000_posts_foundation.sql` has no live ledger row. `20261207090000_nexo_friend_request_group_invitation_push.sql` is present in Git but not applied to the live ledger.
+- The social-feed/profile-media migration is mapped by its canonical name even though the live ledger stores its timestamp at the end of the migration name and uses a different version. The CSV records the actual live name/version rather than treating the filename timestamp as proof of an exact match.
+- **No schema migration or Storage change was deployed.** New server-side thumbnail metadata, storage policies, or server inspection work remains blocked until the call-lifecycle source and posts-foundation status are reconciled and the pending migration is tested in a non-production environment.
+
+- Home-feed optimistic reactions/comments with conditional rollback and authoritative server reconciliation.
+- Visible “Why this post?” explanation using the existing recommendation-reason field and preference controls.
+- Story media authorization/loading is independent of best-effort view tracking (with regression coverage in `NexoStoriesUiTest.kt`); device acceptance remains open.
+- Searchable local sticker collections using the current text-message transport.
+- Basic Create Reel flow using an MP4 post attachment, selected audience and the existing draft/publish RPCs.
+
+## 7 December 2026 — Reel creator roadmap dependency audit
+
+- Confirmed the supported Reel draft RPC surface in `20261201160600_nexo_posts_media_attachments.sql` and `PostsRepository.kt`: `nexo_posts_create_draft`, `nexo_posts_publish_draft` and `nexo_posts_discard_draft`. No authenticated owner-scoped draft list/get/update RPC is present in the tracked migration set.
+- The same posts-foundation migration revokes direct `public.posts` table privileges from `anon` and `authenticated`. The app must not discover draft rows through a direct PostgREST table query. A richer saved-draft manager needs a reviewed SECURITY DEFINER RPC that returns only the current owner's drafts and an explicit update/resume contract, after the migration-history reconciliation gate is cleared.
+- Confirmed the media gap audit still finds no persistent thumbnail path/metadata contract on `posts` or `post_attachments`. Server-generated/custom thumbnails need an owner/viewer-authorized private-media contract and retention rules before implementation.
+- Licensed audio tracks require a real provider contract and cleared usage rights; no local placeholder catalog or unlicensed media was added. Creator-side moderation/appeal is distinct from the existing platform-admin content-report queue and needs an authenticated author-scoped decision contract.
+- No source/schema/Storage changes were made in this audit. The README and `FEATURE_SCHEMA_GAPS.md` now record the exact dependencies.
+
+## 8 December 2026 — Discover search support boundary
+
+- Expanded the Android Discover screen to switch between member search and public broadcast-channel search. Member results continue to use `nexo_discover_members`; public channels use the existing `nexo_channels_discover` RPC from `20261202104816_nexo_broadcast_channels.sql`.
+- The channel RPC already enforces authenticated active-account access, only returns rows where `broadcast_channel_settings.is_public=true`, and excludes channels whose active publishers are blocked by the viewer. Discover does not query channel tables directly and does not surface private groups or subscriber identities.
+- Added channel pagination through the RPC's existing `p_limit`/`p_offset` parameters, stable conversation-ID de-duplication, follow through `nexo_channels_join`, and open through the existing channel conversation UI. No backend change or new privilege was required.
+- Posts, groups, Pages, Reels, Events, listings and hashtags remain outside unified Discover search: no matching viewer-authorized cross-entity search RPC was found in the tracked source audit. Do not substitute direct client table queries or loosen RLS. Revisit each only after migration reconciliation and an explicit per-content authorization contract.
+- Current batch is source/test only. Gradle, JVM, Compose and two-account channel visibility tests remain pending in the owner's Codespaces/device environment.
+
+### 27 December 2026 — Persistent post-thumbnail metadata foundation (draft)
+- Extended the draft-only `post_attachments` contract with nullable thumbnail bucket/path/MIME/size/dimensions. The consistency constraint requires the private `nexo-post-media` bucket, an author/post-scoped `thumb_*` path, image MIME allowlisting, a 5 MiB maximum and bounded dimensions. A partial unique index prevents duplicate thumbnail object paths.
+- Added `nexo_posts_get_attachment_thumbnails(uuid)`, a SECURITY DEFINER read RPC with an empty search path. It returns only populated thumbnail metadata for attachments whose parent post currently passes `nexo_posts_can_view_post`; EXECUTE is granted only to authenticated users.
+- Added CI source guards for the metadata constraints, RPC visibility predicate and ACL. A transaction-local Supabase SQL preflight created the columns/index/function and checked the ACL, then rolled back.
+- **Not deployed / no thumbnail objects generated.** The next implementation milestone is a trusted thumbnail generation/upload path plus client consumption using signed URLs. Existing private media access remains unchanged. The SQL preflight does not prove Storage object authorization or two-account PostgREST behavior.
+
+### 27 December 2026 — Android post-thumbnail consumption (source checkpoint)
+- Extended `NexoPostAttachment` with transient thumbnail URL/type/dimension fields and added a typed DTO for the visibility-gated `nexo_posts_get_attachment_thumbnails` RPC.
+- `PostsRepository.loadPostAttachments` now loads and signs original media first, then requests thumbnail metadata, and signs only validated derivative rows returned by that authorized RPC. Thumbnail RPC/signing failures preserve the original signed media path; coroutine cancellation is still propagated.
+- Added JVM tests for valid metadata mapping, missing metadata, wrong bucket, missing signed URL, mismatched attachment IDs, oversized derivatives and invalid dimensions.
+- The RPC/migration is still draft-only and unapplied. Until deployed, its lookup fails closed to original media. This is client consumption/source work only; no thumbnail generation, Storage object creation, or runtime acceptance is claimed.
+- Repository inspection found no existing image-processing runtime or dependency in Supabase Edge Functions. Do not describe Android-generated files as trusted server-generated derivatives. The server-side generation mechanism remains the next design/implementation gate.
+
+### 27 December 2026 — Trusted post-thumbnail processor (draft, not deployed)
+- Added `supabase/functions/nexo-post-thumbnail/index.ts` using the Supabase-documented WebAssembly `@imagemagick/magick-wasm` runtime (pinned to 0.0.47). The endpoint requires a valid JWT, verifies the current user and active session, requires an active account, and loads only an image attachment owned by that user and its active post.
+- Processing is deliberately bounded to source files at or below 5 MiB, dimensions no larger than 8192 per edge and 8 million source pixels; generated JPEG output is capped at 480 px per edge and 5 MiB. Larger source files are skipped with a non-error response so original media remains usable.
+- Added service-role-only `nexo_posts_register_attachment_thumbnail` in draft migration `20261227114000`. It derives author/post identity from the attachment row, accepts only active posts and registered JPEG derivatives, verifies the private Storage object exists, and denies PUBLIC/anon/authenticated EXECUTE.
+- Updated the deleted-post cleanup worker to remove derivative objects before deleting attachment metadata, and added Python/Deno CI guards for the registration ACL, processing limits, fixed author/post path, cleanup linkage and helper bounds.
+- A transaction-local SQL preflight applied all three draft thumbnail migrations in one transaction and rolled back. The observed ACL was service_role EXECUTE=true, authenticated=false, anon=false, PUBLIC=false; the six metadata columns and read RPC existed inside the transaction. This is not an isolated replay, Edge Function runtime test, or production deployment.
+- **Not deployed / no production migration or Storage object changed.** The Edge Function still needs a real Edge Runtime/WASM execution test, and deployment must wait until the forward migrations are isolated-replay validated. The Android client currently preserves original-media fallback; no automatic generation invocation is wired until the server function and migrations are deployed.
+
+### 27 December 2026 — Feed thumbnail rendering
+- Both Home feed photo layouts now prefer `thumbnailSignedUrl` when the visibility-gated thumbnail RPC returns a valid derivative; they fall back to the existing original signed URL otherwise.
+- Opening a photo still requires and uses the original signed URL, so the full-resolution viewer path is unchanged. Video poster/playback behavior is unchanged.
+- The thumbnail read RPC is still unapplied, so production currently displays original media. This source path becomes active only after the metadata/read migrations and server processor are deployed.
+
+### 27 December 2026 — Thumbnail Storage authorization and cleanup dependency
+- Read-only inspection of the live Storage policy showed `Members view permitted post media` delegates to `private.nexo_posts_can_view_media(name)`, and the helper originally matched only `post_attachments.storage_path`. The new client-side thumbnail signing flow would therefore have failed Storage SELECT authorization even though the metadata RPC returned an authorized path.
+- Added draft migration `20261227115000_nexo_posts_thumbnail_storage_visibility.sql` to extend that same private SECURITY DEFINER helper to match either the original path or the registered thumbnail path, while applying the unchanged `public.nexo_posts_can_view_post(a.post_id)` visibility gate. The existing Storage policy, schema grants and helper ACL are not replaced or broadened.
+- A transaction-local preflight ran all four thumbnail migrations in order and rolled back. It confirmed service_role-only registration EXECUTE, authenticated access to the private helper required by the existing Storage policy, private-schema USAGE, thumbnail path matching in the helper and the visibility-gated read RPC. This is SQL preflight evidence, not isolated replay or Storage API/two-account runtime acceptance.
+- Deleted-post cleanup now removes both original and thumbnail object paths before attachment metadata deletion. All four migrations remain unapplied and no Storage policy/object or production schema was changed.
+
+### 27 December 2026 — Thumbnail processing memory hardening
+- Reduced the maximum decoded source budget from 16 to 8 megapixels while retaining the 8192-pixel per-edge ceiling and 5 MiB compressed-source cap.
+- The Edge Function now calls Supabase Storage `info(path)` before downloading the original, checks the authoritative object size against both the 5 MiB processing cap and registered attachment size, then verifies the downloaded Blob size matches. Existing-thumbnail detection also uses `info` rather than downloading the derivative.
+- This prevents a client-supplied attachment size from causing an oversized object download before the processing cap is enforced. A CI ImageMagick WASM runtime smoke test is now required before deployment; no deployment is claimed.
+
+### 27 December 2026 — Compose build blocker found and fixed
+- CI `#2375` passed the new Edge Function `deno check`, thumbnail bounds tests, existing Edge Function tests, destructive-test safety and live Supabase security/two-account integration steps.
+- Android Kotlin compilation then failed at the pre-existing reaction-menu `AnimatedVisibility` call nested in a `Row`/ `Box` scope. Changed it to the explicit `this@Row.AnimatedVisibility` receiver, matching the compiler's DSL-scope diagnostic. The fix awaits a fresh Android compile/CI run.
+
+# Source: docs/FULL_APP_DB_RECONCILIATION_20261229.md
+
+# NEXO Full App ↔ Database Reconciliation
+
+**Audit date:** 29 December 2026  
+**Repository:** `djashiq94/NEXO-Android` (`main`)  
+**Live Supabase project:** `jkulhszqwgfuyqnqhnes`
+
+## Scope
+
+Read-only reconciliation of the Android source, tracked Supabase migrations, live migration ledger, public schema, RPC surface, RLS policies, triggers and Storage buckets. No production schema/data changes were made by this audit.
+
+## Current inventory
+
+| Surface | Live / source count | Interpretation |
+|---|---:|---|
+| Tracked migration SQL files | 196 | Includes historical, recovered, draft and intentionally unapplied migrations |
+| Live migration-ledger rows | 77 | Current production migration history |
+| Public tables | 71 | Includes application and backend-support tables |
+| Public functions | 288 | Includes client RPCs, SECURITY DEFINER helpers and backend functions |
+| Public RLS policies | 61 | Direct table access remains constrained |
+| Public triggers | 84 | Includes notification, cleanup and synchronization infrastructure |
+| Storage buckets | 9 | Includes private application media and release/update storage |
+
+The 196-versus-77 migration count is **migration-history drift, not proof that 119 migrations should be applied**. Many tracked files are historical/recovered/draft work, and some production objects came through the large transfer migration set.
+
+## Live migration groups
+
+The current production ledger contains:
+
+- Initial post/comment foundations.
+- A large `nexo_transfer_*` sequence covering schema, constraints, functions, triggers, RLS, Storage and transferred application data.
+- App-release storage.
+- Marketplace foundation/media storage.
+- Security/auth hardening.
+- Privacy/messaging/profile-media hardening.
+- Notification/push hardening.
+- Messenger metadata/realtime/member-preference/global-search work.
+- Conversation deletion-for-me.
+- Messenger RPC ACL hardening.
+- R2 media/worker scheduling.
+- Push-worker cron fallback.
+
+The four post-thumbnail migrations and the thumbnail Edge Function remain source-side work unless separately confirmed in the live ledger; they must not be inferred as deployed from source presence alone.
+
+## Feature contract reconciliation
+
+### Green — implemented on both sides
+
+- Authentication/session management
+- Profiles and profile privacy
+- Friends/follows/restrictions/blocking
+- Posts/feed/reactions/comments
+- Stories
+- Messaging/conversations/message requests
+- Groups/group invitations
+- Broadcast channels
+- Notifications and notification preferences
+- FCM device registration/push delivery
+- Presence
+- Profile albums
+- Featured profile content
+- Pinned profile posts
+- Contact QR
+- Security/device management
+- MFA
+- Content moderation/reporting
+- Marketplace foundation/media
+- App update/release storage
+- Call-session backend and Cloudflare call orchestration
+
+These are architecture-level matches; device acceptance is tracked separately where applicable.
+
+### Yellow — source/backend contract exists but needs live acceptance or deeper contract verification
+
+- Story reactions/replies/viewer list
+- Story media editing/playback
+- Comment reactions and media attachments
+- Feed cursor pagination/ranking snapshots
+- Broadcast-channel discovery/pagination
+- Marketplace end-to-end UI
+- Messenger metadata/realtime/member preferences/global search
+- Call lifecycle/provider cleanup
+- Reels based on MP4 post attachments
+- Persistent post-thumbnail processing/consumption
+
+### Red / intentionally not implemented
+
+These are not permitted to be presented as fully persistent features until a reviewed backend contract exists:
+
+- Scheduled posts
+- Structured post mentions/tags
+- Post check-ins/location
+- Feelings/activities
+- Story Highlights
+- Group polls
+- Licensed Reel audio/catalogue
+- Rich saved Reel drafts
+- Persistent server-generated Reel/custom thumbnails
+- Creator-side Reel moderation/appeals
+- Rich server-side media processing beyond the currently deployed contracts
+
+The absence of these tables/RPCs is intentional according to the feature-gap audit; do not create client-only persistence.
+
+## Database-only objects that are not missing Android features
+
+The following classes of live objects are backend infrastructure and do not require direct Android screens:
+
+- push queues
+- cleanup queues
+- security/audit logs
+- registration rate-limit state
+- call-provider cleanup jobs
+- encryption/key envelopes
+- internal SECURITY DEFINER helpers
+- worker/cron support
+- server-side notification trigger functions
+
+## Android-only/client-side state
+
+Some Android functionality intentionally does not have a persistent database row:
+
+- local sticker catalogue
+- transient video poster frames
+- local media-editing previews
+- Compose/UI loading/filter state
+- playback state
+- local optimistic interaction state before server reconciliation
+
+These are not database gaps.
+
+## Migration-history blockers
+
+Do **not**:
+
+1. apply all GitHub-only migrations;
+2. mark unknown migrations as applied;
+3. edit an already-applied migration;
+4. replay `posts_foundation` simply because its source file exists;
+5. deploy the thumbnail schema/function solely because its source exists.
+
+The known legacy `nexo_posts_get_feed(integer,integer)` compatibility RPC remains a separate security-remediation item because current Home uses the protected cursor feed instead.
+
+## Contract verification executed in this audit
+
+A representative sweep of Android PostgREST usage found 26 explicit RPC calls, including groups, Stories, channels, profile albums/featured/pins, feed/reels, notifications, presence, restrictions and push-device management. **All 26 names were found in the live public function catalog.** `nexo_notifications_publish_system` has two live overloads and therefore remains a call-signature review item, but the function name itself exists.
+
+### Messenger location sharing — follow-up verification (29 Dec 2026)
+
+The previous red classification for chat location sharing is superseded by implementation and live verification:
+- Android has runtime location permission handling, current-location acquisition, the sendLocation RPC call, and a location-message renderer.
+- The message_locations table is in the production supabase_realtime publication.
+- The production migration ledger contains nexo_realtime_message_locations (live version verified independently of the repository filename prefix).
+- RLS is enabled. The authenticated SELECT policy only exposes non-expired rows for messages the active conversation member may view, and requires the message not be deleted.
+- Android subscribes to message_locations changes and refreshes the conversation.
+
+This is source/database verification, not physical-device acceptance. Test on two devices before claiming full end-to-end runtime acceptance.
+
+A direct Android table-query sweep found 17 table names:
+`conversation_members`, `call_sessions`, `profiles`, `post_attachments`, `push_notification_queue`, `notification_preferences`, `nexo_app_releases`, `stories`, `messages`, `message_attachments`, `conversations`, `member_private`, `marketplace_listing_images`, `nexo_diagnostic_audit`, `call_participants`, `user_notes`, and `profile_privacy`. **All 17 exist in the live public schema.**
+
+This is an important positive result: the sampled Android client is not currently pointing at obviously nonexistent production tables/RPCs.
+
+## Next execution order
+
+1. Build a canonical migration ledger reconciliation using live names/versions plus GitHub source provenance.
+2. Classify every GitHub-only migration as **historical/recovered**, **draft**, **superseded**, **intentionally unapplied**, or **candidate for deployment**.
+3. Map every Android repository/RPC call to a production RPC signature.
+4. Map every user-facing database capability to its Android consumer.
+5. Add CI checks so new Android calls cannot silently depend on unapplied migrations.
+6. Re-run live security/RLS checks after the reconciliation.
+7. Only then implement the next missing feature contract.
+
+## Safety
+
+This document records audit findings only. No production data, Storage objects, migration ledger rows, RLS policies or database functions were modified as part of the full-app reconciliation.
+
+# Source: docs/ISOLATED_DATABASE_VALIDATION_PLAN.md
+
+## 21 December 2026 — Native endpoint URL regression CI wiring
+
+The isolated database workflow now has an explicit step for `ci/test_validate_native_stack_database_url.py`; its six URL parser cases are no longer merely included in the path filter. The combined-runner static guard also checks that the regression command remains wired into the local runner.
+
+The GitHub Actions PostgreSQL service uses port 5432, which remains supported by the dedicated friend/group and legacy-feed URL guards. The native-stack URL validator is a separate contract for Supabase CLI native ports (54322 or 20000–32767).
+
+**Status:** source and workflow wiring committed. Awaiting exact local test execution and an actual hosted/Codespaces run; no PostgreSQL integration result is claimed.
+# NEXO — Isolated Database Validation and Migration Readiness
+
+**Status:** In progress  
+**Authorized scope:** Isolated, non-production validation only  
+**Production boundary:** No production database operations, live-data changes, or production-affecting actions.
+
+## Current baseline
+
+- \`main\` checkpoint at milestone start: \`d17cd6a445dd290c9e8e7cd6a2fd65256c811559\`.
+- The live migration ledger has 112 mapped migration identities. The repository contains 115 migration sources: 112 mapped and three held tracked-only candidates.
+- The held sources are \`20261201120000_posts_foundation.sql\`, \`20261207090000_nexo_friend_request_group_invitation_push.sql\`, and \`20261221100000_nexo_legacy_feed_privacy_hardening.sql\`.
+- The posts foundation's historical deployment provenance remains unresolved. Do not replay it as an ordinary timestamped migration or invent a ledger entry.
+- The friend/group push candidate has an owner-reported 13 December isolated PostgreSQL run with 12 assertion groups passing. A later repeated-accepted-status regression was added and needs a fresh runtime rerun.
+- The legacy-feed privacy candidate has 11/11 source-contract checks reported passing in a temporary fixture. PostgreSQL runtime and two-account acceptance remain pending.
+
+## Latest source hardening — 21 December 2026
+
+Both friend/group and legacy-feed disposable PostgreSQL runners convert malformed URL parsing failures into explicit fail-closed stops before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. These source guards remain unexecuted until a hosted or Codespaces runner is available.
+
+The friend/group disposable PostgreSQL runner now converts malformed URL parsing errors into an explicit fail-closed stop before connection attempts. Regression cases cover malformed bracketed IPv6 authorities and non-numeric ports. This source guard remains unexecuted until a hosted or Codespaces test runner is available.
+
+### Combined native endpoint URL guard — source prepared (21 December 2026)
+
+The combined native runner now delegates CLI-generated PostgreSQL URL validation to `ci/validate_native_stack_database_url.py`. It rejects malformed authorities/ports and requires the exact loopback host, approved native port, postgres user, admin database path, and no query or fragment before creating either test database. Direct unit regressions and a runner-order guard were added and wired into the local harness.
+
+**Status:** committed source only; the new tests have not executed in this session. PostgreSQL acceptance and teardown/recovery still require a real Codespaces or hosted runner.
+
+## Execution sequence
+
+1. Build isolated test coverage for held candidates. Keep narrow synthetic fixtures separate from a full historical migration replay. The legacy-feed fixture derives shared audience/block and profile-lock helper definitions from tracked migration sources, applies the candidate migration to a loopback-only database, and tests privacy and compatibility behavior.
+2. Run both focused PostgreSQL suites on a fresh disposable native stack or dedicated PostgreSQL service. Confirm results on the same source checkpoint.
+3. Resolve posts-foundation provenance using repository history and available deployment artifacts. Do not infer execution from filename timestamps. If no authoritative record exists, design a documented local bootstrap baseline without changing production.
+4. Validate full migration replay only after the baseline is understood. Replay in order in a fresh isolated environment, verify schema objects, grants, constraints, and data-integrity invariants, and test recovery by recreating the disposable environment.
+5. Publish evidence and readiness assessment. Record exact commit, PostgreSQL version, migration set, commands, test totals, output/exit codes, recovery result, and unresolved limitations. Update execution log and roadmap.
+
+## Validation boundary
+
+- Every database URL must pass a fail-closed loopback/database-name guard.
+- No production Supabase URL, production secret, live account, or live data is accepted by test runners.
+- Test fixtures use synthetic identities and are disposable.
+- Local HTTP/Vault helpers remain offline or intercepted; no FCM dispatch is part of PostgreSQL acceptance.
+- Failed runs are recovered by destroying/recreating the isolated stack, not by touching production.
+- A narrow fixture pass is not a full 112-migration replay and must not be described as one.
+
+## Exit evidence
+
+- Repeatable environment setup and teardown instructions.
+- Passing loopback target safety tests.
+- Verified PostgreSQL execution of both focused candidate migrations.
+- Schema, grant, privacy, notification-queue, and data-integrity assertions.
+- Verified recovery/recreation after a failed test run.
+- A documented finding on posts-foundation provenance and a separate decision on full-history replay feasibility.
+- Updated \`README.md\`, \`EXECUTION_LOG.md\`, migration reconciliation, provenance, and two-account acceptance records.
+
+## Explicit exclusions
+
+No APK rebuild or publishing; no production database changes; no production migration, repair, reset, or DDL; no modification of live user data; no feature development; no deployment or production configuration changes.
+
+## Native runner lifecycle safeguards
+
+The combined Codespaces runner is designed to create a fresh local native PostgreSQL stack under `/tmp`, validate the CLI-returned connection URL as loopback-only before creating two named disposable databases, and destroy the stack through an EXIT trap on success or failure. `ci/test_isolated_database_native_runner.py` statically checks these lifecycle and command-boundary safeguards. The static guard does not prove that stack startup, database execution, or teardown has succeeded; those outcomes require a real run and captured exit status.
+
+## Current execution blocker (21 December 2026)
+
+Five GitHub Actions executions/retries relevant to this gate (`50730159459`, `50730296884`, `50730331833` attempt 1, `50730331833` attempt 2, and `50731046112`) failed before runner allocation with `steps=null`. The friend/group workflow also failed before runner allocation (`50729992606` and `50731046086`). No validation command executed. The current assistant runtime also lacks PostgreSQL/Supabase CLI and container tooling and is not attached to the owner's Codespace. Runtime acceptance is therefore pending, not failed or passed. The next execution command in the owner's non-root Codespace is `bash ci/run_isolated_database_validation_native_postgres.sh`; capture output and exit status without sharing generated connection URLs or credentials.
+
+### Additional privacy regression coverage (source prepared; runtime pending)
+
+The legacy-feed fixture now explicitly exercises both directions of a block, positive visibility of a public post after profile unlock, redaction of a friends-only profile photo from a non-friend, and owner visibility of an only-me post. Matching source guards keep these assertions from being silently removed. These cases still require execution on isolated PostgreSQL before they count as runtime evidence.
+
+The expanded privacy assertions are committed at `027e46bb371e298842103f981722ae51c12b0dfa`. The push correctly triggered both database workflows, confirming the path filters; their jobs still failed before any step ran. No test result should be inferred from these failures.
+
+## Runtime catalog contract guard — source prepared (21 December 2026)
+
+The legacy-feed PostgreSQL acceptance assertions now inspect the installed `public.nexo_posts_get_feed(integer, integer)` entry in `pg_catalog.pg_proc`. They require the RPC to remain STABLE and SECURITY DEFINER, retain an empty `search_path`, preserve both default arguments, and expose the exact legacy eleven output names and PostgreSQL types. This complements the existing runtime ACL checks and source-level signature test. A matching Python source guard ensures the catalog assertions remain present.
+
+**Status:** committed source only. The SQL block and Python guard have not executed because hosted jobs still fail before runner allocation and no local PostgreSQL runtime is attached to this session. Do not count this as a passing test.
+
+## Catalog guard CI attempt (21 December 2026)
+
+The catalog SQL commit triggered both database workflows (runs `50731364922` and `50731364970`); the source-guard commit triggered isolated validation (`50731381217`). All three jobs failed before runner allocation with `steps=null`. The workflow path filters were verified to include `ci/postgres/**` and the legacy-feed guard files. No step or test ran, and the catalog SQL remains runtime-unverified.
+
+## 21 December 2026 — Legacy-feed guard import defect fixed
+
+- Source review found that `ci/test_legacy_feed_privacy_postgres_runner.py` referenced `ASSERTIONS` in multiple test methods without importing it from `test_legacy_feed_privacy_postgres.py`. Those methods would raise `NameError` when executed.
+- Imported the shared assertion-file path and added an explicit fixture-existence test. The corrected Python source passed a syntax compilation check in the available assistant runtime.
+- **Verification boundary:** syntax compilation is not execution of the full guard suite. The actual test methods remain unexecuted because GitHub Actions jobs have failed before runner allocation and no PostgreSQL/Codespaces runtime is attached here.
+
+## 21 December 2026 — Post-fix workflow result
+
+The guard-import fix at `9355c83445bfab2bd15e4a89e8e7dcec60a53778` triggered isolated database workflow run `50733888499`. Its job again failed before runner allocation with `steps=null`; no checkout or test step ran. The fix is source-reviewed and syntax-compiled, but the test suite remains unexecuted.
+
+## 21 December 2026 — Legacy-feed profile-photo regression expansion
+
+The synthetic legacy-feed PostgreSQL assertions now verify both redaction and allowed visibility: friends-only profile photos are hidden from non-friends; friends can see a friends-only photo; non-friends can see a public-profile photo; and owners can see their own photo. The Python runner guard requires these assertions to remain present.
+
+**Status:** source prepared and committed; PostgreSQL execution remains pending. This does not close the isolated acceptance gate.
+
+## 21 December 2026 — Current execution environment status
+
+The latest source checkpoint is `1bf062dfc8a435163448e5e08a7ad7613825a07e`. Source content review confirms the new profile-photo assertions and their static guard are present, but no test execution is claimed. A shallow clone attempt from the available execution container failed because GitHub DNS could not resolve. Codespaces is unavailable under the monthly free-usage limit, while hosted Actions jobs have failed before allocating a runner. The next meaningful gate remains actual execution of the database-free Python guards followed by both disposable PostgreSQL suites; do not close the milestone based on source inspection.
+
+## 21 December 2026 — Migration-history source audit checkpoint
+
+The latest read-only GitHub review reconfirmed the original `posts_foundation` introduction commit (`a5b0127273f1788e76589a774f78f5454b913650`) and its SQL contents. No associated deployment workflow or authoritative deployment artifact is recorded in the repository history reviewed. The 12:00 filename prefix remains only a plausible slot between the 10:26 comment-reader migration and the 16:06 posts-media ALTER; it is not evidence of execution. The source creates base tables with `IF NOT EXISTS` and replaces early RPC bodies, including the legacy offset feed, so blind late replay against an extended schema is unsafe.
+
+Current inventory remains **115 tracked sources / 112 mapped / 3 held candidates**. No provenance resolution or replay occurred in this checkpoint. Continue to keep the foundation out of replay until its origin is established or a separate, documented non-production bootstrap is designed and verified.
+
+## 21 December 2026 — Fresh replay bootstrap design
+
+### Dependency result
+
+The current 112-entry applied history is not independently replayable from an empty database using only its recorded SQL sequence. The first recorded posts-dependent migration is `20261201102602_nexo_posts_comments_read.sql`; it defines a comment-read function that references `public.posts` and `public.post_comments`. The base tables are supplied only by the tracked-only `20261201120000_posts_foundation.sql`, whose filename timestamp is later than that first dependent migration. The next recorded posts migration, `20261201160600_nexo_posts_media_attachments.sql`, alters `public.posts` and adds attachment infrastructure.
+
+A second dependency is function-level: `20261205100949_nexo_post_background_styles.sql` calls `public.nexo_posts_create(text,text)`, which is defined only in the held foundation source. Other early migrations wrap or replace foundation comment/reaction RPCs. Therefore a tables-only stub is not sufficient for a faithful replay; required foundation RPC dependencies must be present before the migrations that call them.
+
+### Safe disposable strategy (design only; not yet implemented)
+
+1. Start a fresh native Supabase PostgreSQL stack and create two isolated test databases. Keep the existing loopback-only URL validator and teardown trap. Do not use any remote URL or production credential.
+2. Verify the native stack's prerequisite platform objects before replay: required roles/extensions, `auth.users`, `auth.uid()`, and the minimum Auth-compatible environment. The current combined runner excludes the Auth service, so the bootstrap must explicitly validate which Auth schema objects are supplied by the database image. If missing, create only a clearly synthetic local Auth prerequisite in each disposable database; never connect this bootstrap to production.
+3. Provision the posts foundation as a **local bootstrap prerequisite**, not as an applied migration: create the base posts/reactions/comments schema and the specific foundation RPCs required by later migrations. Keep this bootstrap SQL in a clearly named `ci/postgres` file, record its source relationship to the held foundation migration, and make its intent explicit in comments. It must not insert a row into `supabase_migrations.schema_migrations` or modify the tracked migration timestamp/order.
+4. Apply the 112 ledger-mapped migration files in the reconciled live version order. Fail immediately on the first SQL error. Do not silently skip, reorder, repair, or mark any migration as applied without execution.
+5. Apply the two forward candidates only in separate, explicit acceptance phases after the 112-history replay: legacy-feed privacy hardening, then friend/group push. Keep their tests isolated so a failure identifies the candidate responsible. Do not treat either candidate as part of the 112 historical migrations.
+6. Run schema/catalog/ACL/constraint checks, source-specific security assertions and synthetic two-account scenarios. Verify that the final legacy feed is hardened and that no legacy push-only trigger remains. Confirm the exact migration ledger contains the 112 replayed identities and no fabricated posts-foundation row.
+7. Destroy the stack on both success and failure, then create a second fresh stack and repeat the full sequence. Capture exit codes, migration counts, assertion counts and teardown confirmation. A one-time success is not sufficient for reproducibility.
+
+### Safety and status
+
+- This is a proposed non-production bootstrap design, not an executed replay and not proof that all 112 migrations are currently replayable.
+- The original `posts_foundation` source remains held and must not be run as an ordinary timestamped migration or represented as a production-applied ledger entry. Any local bootstrap derivative must be reviewed against it and must be limited to disposable databases.
+- The existing friend/group and legacy-feed fixtures are narrow synthetic harnesses; they do not substitute for the full-history replay described above.
+- No production DB operation, migration repair, remote push, APK build or release is authorized by this design.
+
+### Implementation gate
+
+Before creating the bootstrap SQL or runner, complete a dependency inventory of all foundation objects consumed by the 112 migrations, verify the Auth prerequisite contract on the native stack, and add static guards proving that the bootstrap is local-only, is executed before the first dependent migration, and never writes to the migration ledger. Then obtain a working disposable PostgreSQL runner and validate each stage in order.
+
+## Posts foundation dependency inventory (21 December 2026)
+
+The source-level inventory is recorded in [POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md](POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md). It enumerates the base posts tables and five RPCs, the first mapped consumer's social-graph/profile/Auth dependencies, later schema overlays, and the local-only bootstrap safety boundary. Auth and Storage runtime prerequisites remain unverified until inspected on an actual disposable native stack. This document does not establish migration replayability.
+
+## 21 December 2026 — Pre-history baseline scope refinement
+
+The posts-specific inventory found that the foundation and first comments-reader consumer also require `profiles`, `friendships`, and `user_follows`. A code-search pass did not surface an authoritative mapped migration defining those base tables; this is not yet a complete proof of absence. Treat their origin as an additional baseline question. The local pre-history prerequisite may need to represent a minimal synthetic social/profile baseline as well as posts tables/RPCs, but must not claim to reproduce production history. Before implementation, scan the full 112-file mapped set and earlier schema history for the actual DDL and exact required columns. The native-stack Auth/roles/Storage/extensions contract remains unverified. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
+
+## 21 December 2026 — Full-replay baseline provenance blocker
+
+Repository-structure review confirms `supabase/` currently contains only `functions/`, `migrations/`, and `tests/`; no tracked `seed.sql`, `config.toml`, or schema-baseline directory was found. `docs/BACKEND_MIGRATION_PLAN.md` independently records that the original base DDL is absent from the tracked repository. The minimal profiles/friendships/follows definitions in `ci/postgres/legacy_feed_privacy_fixture.sql` are test-only synthetic objects and cannot stand in for the complete platform baseline or a full 112-migration replay.
+
+**Gate:** do not implement or claim a full-replay bootstrap until an authoritative schema-only baseline is recovered or a clearly scoped synthetic baseline is explicitly accepted as limited validation (not production-history replay). Keep the existing focused suites isolated. No production catalog/data access or changes are part of this task. See `POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md`.
+
+## 21 December 2026 — Baseline artifact cross-check
+
+The existing friend/group and legacy-feed SQL fixtures are intentionally narrow and are not production schema snapshots. The Appwrite profile JSON is also non-authoritative: its own source note says it was derived from Android models, the minimal push fixture, and repository audit notes; it models only the initial three-table profile slice. The database-access review is a catalog/security summary, not complete base DDL. None can be used as a faithful pre-history baseline. Do not derive full replay bootstrap SQL from these artifacts. An approved schema-only export or a clearly scoped synthetic baseline is still required; production export/access was not initiated.
+
+## 21 December 2026 — Repository backup/snapshot availability check
+
+A read-only GitHub repository inventory was performed against `main`:
+
+- Recursive Git tree contained 481 entries and was not truncated.
+- No tracked backup, database dump, schema snapshot, seed, or baseline SQL artifact was found. The only schema-named JSON files are the Appwrite target-provider profile/storage design snapshots; neither is a PostgreSQL source export.
+- GitHub Actions artifact listing returned zero artifacts.
+- GitHub Releases listing returned an empty collection.
+- Repository-wide source search found no `pg_dump` implementation or checked-in database backup workflow.
+
+This establishes only that no recoverable baseline is currently discoverable in the repository's tracked tree, current Actions artifacts, or Releases. It does **not** prove that no backup exists in an external backup provider, local secure archive, or Supabase-managed backup facility. No external storage was enumerated, no database export was requested, and no production database was accessed.
+
+**Next gate:** obtain an already-existing schema-only artifact from an approved non-production/backup source through its owner, or explicitly scope synthetic validation. Do not create a fresh production export as an autonomous step.
+
+# Source: docs/LEGACY_FEED_RPC_ACCEPTANCE.md
+
+# Legacy-feed RPC isolated acceptance plan
+
+**Status:** forward-only privacy candidates passed synthetic PostgreSQL 17 acceptance; production deployment remains gated  
+**Milestone:** Isolated Database Validation and Migration Readiness (OPEN)  
+**Branch:** `main`  
+**Reviewed:** 26 December 2026
+
+The tracked-only `20261201120000_posts_foundation.sql` defines
+`public.nexo_posts_get_feed(integer,integer)` as an authenticated-executable
+SECURITY DEFINER function. Its legacy visibility filter checks the post's
+own audience and friendship/follower relationships, but does not delegate to
+the later shared `nexo_posts_can_view_post(uuid)` helper and does not check
+blocks or profile-lock state.
+
+This is a source-confirmed gap, not a claim that every deployed copy has this
+exact definition. The foundation migration is absent from the authoritative
+migration ledger and its deployment provenance remains unresolved.
+
+## Migration-order gate
+
+- Do not replay, renumber, mark deployed, or fabricate a ledger entry for the
+  posts foundation migration.
+- First reconcile the authoritative base schema and migration history.
+- After a clean disposable replay, author a forward-only migration preserving
+  the legacy RPC signature, return columns, owner, volatility, empty
+  search_path and intended grants.
+- The candidate filter should delegate to the final shared visibility helper
+  so profile locks, reciprocal blocks, audience rules and shared-source
+  visibility are consistently enforced.
+- Do not revoke or remove the RPC solely because the current Android source
+  has no call site; older installed clients may still use it.
+
+## Required disposable acceptance
+
+Use two synthetic Auth identities and synthetic posts/relationships only.
+
+1. Ordinary public post with no block or lock: visible to the permitted viewer.
+2. Public post whose author has locked their profile: absent for an unrelated viewer.
+3. Public post where author blocks viewer: absent.
+4. Public post where viewer blocks author: absent.
+5. Friends-only post: visible only to the correctly related account.
+6. Followers-only post: visible only in the intended follower direction.
+7. Shared/reposted post: hidden when the source post is not visible.
+8. Author's own post remains visible.
+9. Inactive/deleted post remains absent.
+10. Existing function signature, return shape, owner, SECURITY DEFINER,
+    empty search_path and ACL remain as approved.
+11. Legacy RPC and current cursor RPC produce compatible visibility decisions
+    for the same synthetic matrix.
+12. Successful and failed test paths remove only the disposable synthetic
+    records and leave the isolated database in a known state.
+
+## Current evidence boundary
+
+### Verified isolated PostgreSQL 17 run — 30 December 2026
+
+GitHub Actions workflow [News Feed PostgreSQL validation #5](https://github.com/djashiq94/NEXO-Android/actions/runs/52670331534) completed successfully on commit `cb5d3221b5d971f7baf2dc45bd882e31edbffccf`.
+
+The job created an ephemeral PostgreSQL 17 service and an allowlisted loopback database, installed the synthetic Supabase-shaped fixture, installed source-derived shared visibility/profile-lock helpers, applied the forward-only legacy-feed and post-interaction candidates, and ran the acceptance assertions.
+
+Passed cases include:
+- Legacy RPC catalog contract: STABLE, SECURITY DEFINER, empty search path, two default arguments, original eleven output columns and types.
+- Active-viewer requirement and authenticated-only EXECUTE; anonymous and inactive viewers are denied.
+- Profile lock, both block directions, friends/followers/only-me audiences, recursive repost-source visibility, inactive authors and deleted posts.
+- Profile discovery redaction, profile-photo visibility, aggregates and owner visibility.
+- Comment creation and reaction create/replace/remove contracts.
+- Comment/reaction denial for profile-locked authors, reciprocal blocks, hidden shared sources and inactive viewers.
+
+The disposable database was a synthetic schema, not a full authoritative Supabase migration replay. This run does not establish that the candidate migrations are compatible with every live object/owner/ACL or that the original Dec 3–5 migration lineage is resolved.
+
+### Cursor RPC synthetic runtime extension — 30 December 2026
+
+The same disposable PostgreSQL workflow now installs the mapped final cursor-RPC definition from the ranking-snapshot source into the synthetic fixture (without replaying or recording the historical migration). Workflow [#6 / 52671185264](https://github.com/djashiq94/NEXO-Android/actions/runs/52671185264) passed the extended suite.
+
+Cursor runtime cases passed:
+- Latest-scope timestamp/ID keyset pages, exact page membership, no duplicate/skip, and terminal `page_has_more`.
+- Recommended-scope favorite priority, keyset continuation, and stable `next_cursor_ranked_at` propagation between pages.
+- Friends, Following and Favorites scope membership.
+- Hidden-post feedback, member snoozes, profile locks, blocks and reposts with inaccessible sources.
+- Rejection of incomplete/cross-scope cursors, invalid scopes/page sizes and inactive viewers.
+
+These cursor cases use a separate synthetic identity set in the same disposable database from the legacy-RPC assertions. They do not yet compare both RPCs against the exact same two-account visibility matrix.
+
+### Shared legacy/cursor visibility parity — 30 December 2026
+
+The cursor assertions now compare the legacy offset RPC and cursor RPC over the same synthetic post matrix for two distinct viewers. Cursor-only hide/snooze preferences are first removed for this parity comparison (their negative filtering cases were already asserted separately). The test compares the ordered post-ID arrays from both RPCs for each viewer, including friend/follower relationships, a profile-locked author, a blocked author and a repost of an inaccessible source.
+
+Workflow [#11 / 52671667004](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004), commit `b81e2485e1892cef6d3107666f47276931dfa71d`: **PASS**. The log contains `PASS: legacy/cursor visibility parity for the same two-viewer post matrix`.
+
+### Live catalog recheck — 30 December 2026
+
+A read-only catalog query against the live NEXO project confirmed:
+- `nexo_posts_get_feed(integer,integer)`: SECURITY DEFINER, empty search path, owner `postgres`, authenticated EXECUTE; no shared visibility-helper call, active-account check or block check in the current body.
+- `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)`: SECURITY DEFINER, empty search path, owner `postgres`, authenticated EXECUTE; neither current body calls the shared visibility helper or checks active viewer/block state.
+- `nexo_posts_get_feed_cursor` continues to call the shared helper and check active viewer/block visibility.
+- Candidate versions `20261221100000` and `20261229120000` are absent from `supabase_migrations.schema_migrations`.
+
+No production migration or ACL change was made. The three live mutation/read paths above remain P0 privacy findings until forward-only candidates are deployed after provenance and non-production acceptance gates.
+
+### Still open
+
+- Run the guarded Deno two-account integration suite against a dedicated non-production Supabase project; current Android workflow logs show those integration tests as ignored when credentials are absent.
+- Reconcile the exact live function owner/signatures/ACL and migration order against the candidate SQL before deployment.
+- The Dec 3–5 applied-history provenance remains unresolved; do not replay those historical migrations.
+- Do not apply either candidate to production until those gates are closed.
+
+No production schema, ACL, migration ledger, data or Storage object was changed by the isolated run.
+
+# Source: docs/LEGACY_POST_FEED_RPC_REMEDIATION.md
+
+# Legacy post-feed RPC privacy finding
+
+**Audit date:** 7 December 2026  
+**Status:** Confirmed by live function definition and grants; regression tests added; remediation pending migration-history reconciliation.
+
+## Finding
+
+The connected database still exposes `public.nexo_posts_get_feed(integer, integer)` as an authenticated-executable `SECURITY DEFINER` RPC.
+
+Live catalog contract:
+- `SECURITY DEFINER`, `search_path TO ''`.
+- EXECUTE granted to `authenticated` and `service_role`; denied to `anon` and `PUBLIC`.
+- The `posts`, `post_reactions` and `post_comments` tables themselves have no direct SELECT/INSERT/UPDATE/DELETE grants for `authenticated`.
+- The RPC returns post text, author name, username and profile-photo URL.
+- Its current `WHERE` clause enforces the post's `visibility` field but does not call `nexo_posts_can_view_post`, does not exclude rows related to a block, and does not enforce profile lock. It also does not re-check recursive shared-post visibility.
+
+Consequently, a caller with any authenticated account can invoke this old RPC directly and request public posts that the app's current profile/timeline policy would hide because the author blocked them or locked their profile. This is a server-side RPC exposure even though direct table access is denied.
+
+## Source and call-site provenance
+
+- Git history shows the tracked posts foundation SQL was introduced by `a5b0127273f1788e76589a774f78f5454b913650` on 1 December 2026. Its absence from the live migration ledger is therefore a ledger/provenance mismatch, not an untracked-file mystery.
+- Repository code search found no current caller of `PostsRepository.loadFeed` or the legacy RPC. `LiveFeedScreen` uses `loadFeedCursor`; the legacy method remains in `PostsRepository`, and direct authenticated RPC calls plus older installed APKs remain compatibility/security concerns.
+- The source-history and call-site checks do not authorize replaying the foundation migration or revoking the old RPC.
+
+## Current app usage
+
+- Current `LiveFeedScreen` loads Home pages through `PostsRepository.loadFeedCursor`, which calls `nexo_posts_get_feed_cursor`.
+- The current cursor function calls `nexo_posts_can_view_post` and applies block checks.
+- The recommended/favorites/scoped offset wrappers delegate to service-role-only base functions. Those bases call `nexo_posts_can_view_post` and apply block checks; the favorites wrapper also applies the helper directly.
+- The legacy `PostsRepository.loadFeed` method remains in source, but no current app call site for it was found in repository search. No direct Android caller of `nexo_posts_get_feed` was found. The RPC nevertheless remains remotely callable by authenticated users.
+
+## Regression coverage added
+
+The guarded two-account Deno integration suite now checks the old RPC in two states:
+1. Account A has a public post and profile lock enabled; Account B must not receive that post from the legacy feed RPC.
+2. Account A has a public post and blocks Account B; Account B must not receive that post from the legacy feed RPC.
+
+The assertions accept either a permission-denied response (if the old RPC is later retired) or a successful response that omits the protected post. They run only after the non-production project/ref, mutation opt-in and exact test-account ID safeguards pass.
+
+**These tests are source-only and have not run.** Current GitHub Actions attempts fail before the first workflow step, and no connected Codespaces terminal is available.
+
+## Remediation plan
+
+Preferred compatibility-preserving fix after migration reconciliation:
+- Preserve the existing function signature and return columns for older client compatibility.
+- Add `and public.nexo_posts_can_view_post(p.id)` to the candidate filter. This helper enforces active author status, profile lock, bidirectional blocks, audience visibility and visibility of a shared source post.
+- Preserve existing function owner, volatility, empty search_path and EXECUTE grants, then verify using the two-account test.
+- Inspect actual old APK telemetry/compatibility before choosing to revoke or remove the legacy RPC; do not assume an unreferenced source method proves no installed older APK calls it.
+
+The function's source is part of the unmatched `20261201120000_posts_foundation.sql` file, whose ledger provenance is unresolved. Do not replay or mass-repair that migration before linked Supabase CLI reconciliation and fresh local replay. A forward fix should be authored as an ordered CLI migration after that gate, verified locally and in a disposable non-production project, then deployed.
+
+## M0 status
+
+- [x] Confirm legacy RPC signature, security mode, and grants in the live catalog.
+- [x] Compare legacy RPC behavior against the protected cursor, favorites and scoped feed implementations.
+- [x] Confirm current Home uses the protected cursor feed; no direct caller of the old RPC is present in current source search.
+- [x] Add profile-lock and block regression assertions to the guarded two-account integration test.
+- [ ] Run the regression suite on a dedicated non-production project.
+- [ ] Apply an ordered, reviewed forward migration preserving the old RPC contract and adding the shared visibility helper.
+- [ ] Verify the fixed RPC against two accounts, including public posts, locked profiles, blocks, shared posts and ordinary visible posts.
+
+No live function grant or database object was changed during this audit.
+
+## 10 December 2026 — Refreshed production read-only verification
+
+A current read-only catalog query reconfirmed the live legacy RPC contract:
+- SECURITY DEFINER with an empty search_path;
+- EXECUTE for authenticated, no EXECUTE for anon;
+- the body has no call to `nexo_posts_can_view_post`, no `nexo_profile_lock_blocks_view`, and no `user_blocks` check;
+- it filters by the post's own audience value but does not enforce the shared post/profile visibility helper.
+
+A full live migration-statement pattern scan also found zero exact stored DDL definitions for the three foundation tables (`posts`, `post_reactions`, `post_comments`) and zero exact base definitions for `nexo_posts_create` and `nexo_posts_get_feed`. The tracked `posts_foundation` migration remains source-only with unknown original deployment provenance. Current live table row counts are 7 posts, 11 reactions and 6 comments; these are aggregate counts only.
+
+Current Android Home calls the protected `nexo_posts_get_feed_cursor` through `PostsRepository.loadFeedCursor`; no current production Android caller of the legacy offset RPC was found. The legacy endpoint remains authenticated-callable, so it is still a server-side compatibility/privacy risk. The guarded Deno two-account regression assertions exist but have not run.
+
+No direct production change was performed. Keep the forward migration behind the migration-order and non-production test gates.
+
+# Source: docs/MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md
+
+# Migration-by-Migration Auth, Storage and Platform Dependency Matrix
+
+**Status: SOURCE-LEVEL PLATFORM PREREQUISITE CLASSIFICATION COMPLETE TO THE EVIDENCE BELOW — exhaustive transitive graph and runtime compatibility remain OPEN.**
+
+Inventory at this checkpoint: 117 tracked SQL sources comprising 112 live-ledger-mapped identities, four tracked-only candidates, and one forward-only MFA hardening source. The original direct-token table covers the 112 mapped identities plus the MFA hardening source; the four candidate sources are classified in the overlay below. Negative findings do not rule out indirect dependencies.
+
+## Related semantic review
+
+- [Semantic Auth, Storage and Platform Dependency Review](docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md): selected indirect function, policy, trigger and scheduled-job dependency chains; partial source-level analysis only.
+
+## Classification
+
+- Auth users / uid / jwt / MFA / sessions: direct source references.
+- Storage objects / buckets / helpers: direct references to Storage relations or helper functions.
+- Realtime: direct Realtime publication/schema integration references.
+- Vault / Cron / pg_net: direct references to platform extension schemas/functions.
+- PostgREST hook: direct pgrst.db_pre_request configuration.
+- A dash means the token was not found in the inspected source text; it does not rule out indirect dependency through a called function, trigger, policy, or later migration.
+
+## Per-migration direct-source matrix
+
+| Tracked migration file | Auth users | Auth uid | Auth JWT / MFA / sessions | Storage objects | Storage buckets / helpers | Realtime | Vault | Cron | pg_net | PostgREST hook |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20261201160600_nexo_posts_media_attachments.sql | Yes | Yes | — | Yes | Yes | — | — | — | — | — |
+| 20261201161343_nexo_posts_media_limit_ten.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202075035_nexo_conversation_shared_albums.sql | Yes | Yes | — | Yes | Helper | — | — | — | — | — |
+| 20261202075328_nexo_album_register_existing_uploaded_object.sql | — | Yes | — | Yes | Helper | — | — | — | — | — |
+| 20261202094050_nexo_messaging_upload_limit_50mb.sql | — | — | — | — | Buckets | — | — | — | — | — |
+| 20261202094527_nexo_stories_foundation.sql | Yes | Yes | — | Yes | Buckets | — | Yes | Yes | Yes | — |
+| 20261202104816_nexo_broadcast_channels.sql | Yes | Yes | — | — | Helper | — | — | — | — | — |
+| 20261202105228_nexo_broadcast_channel_realtime_privacy.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203025712_nexo_in_app_notification_center.sql | — | Yes | — | — | — | Yes | — | — | — | — |
+| 20261203030446_nexo_notification_audit_trigger.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203030816_nexo_notification_push_block_guard.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203034316_20261203060000_nexo_notification_remaining_features.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203064624_nexo_push_event_driven_dispatch.sql | — | — | — | — | — | — | Yes | — | Yes | — |
+| 20261203065305_nexo_social_notification_inbox_backfill.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203075107_nexo_notification_unread_controls.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203080308_nexo_mentions_birthdays_story_notifications.sql | — | Yes | — | — | — | — | — | Yes | — | — |
+| 20261203114150_nexo_social_feed_and_profile_media_20261203123000.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203170106_nexo_profile_photo_albums.sql | Yes | Yes | — | Yes | Yes | — | — | — | — | — |
+| 20261204064129_nexo_mfa_totp_and_aal_enforcement.sql | — | Yes | JWT + MFA | Yes | — | — | — | — | — | Yes |
+| 20261204064551_nexo_mfa_realtime_enforcement.sql | — | — | — | — | — | Yes | — | — | — | — |
+| 20261204065511_nexo_per_session_management_and_revocation.sql | — | Yes | JWT + MFA + sessions | — | — | — | — | — | — | — |
+| 20261205120435_20261205152000_nexo_post_comment_media.sql | Yes | Yes | — | Yes | Yes | — | — | — | — | — |
+| 20261205120746_20261205153000_nexo_comment_media_orphan_sweep.sql | — | — | — | Yes | — | — | — | — | — | — |
+| 20261201170824_nexo_message_expiry_cleanup_worker.sql | — | — | — | — | — | — | Yes | Yes | Yes | — |
+| 20261202033109_nexo_audio_video_calls.sql | — | Yes | — | — | — | Yes | — | — | — | — |
+| 20261202052806_nexo_call_lifecycle_reliability.sql | — | — | — | — | — | — | — | Yes | — | — |
+| 20261202064310_nexo_call_provider_cleanup_queue.sql | — | — | — | — | — | — | Yes | Yes | Yes | — |
+
+The table records literal source-token presence, not full SQL dependency semantics. For example, a migration that calls a helper created earlier may rely on Auth or Storage without mentioning the platform object itself.
+
+## Additional per-migration direct-source matrix (remaining 86 files)
+
+Codes are expanded in the column headers; `Yes` records a literal token match in that migration source only. A dash is a negative token scan, not proof of no indirect platform dependency.
+
+| Tracked migration file | Auth users | Auth uid | Auth JWT / MFA / sessions | Storage objects | Storage buckets / helpers | Realtime | Vault | Cron | pg_net | PostgREST hook |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20261201102602_nexo_posts_comments_read.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201104220_fix_presence_visibility_public.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201142448_nexo_disappearing_messages.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201144350_nexo_block_unblock_foundation.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201151722_nexo_message_requests_foundation.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201151751_nexo_message_request_display_details.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201152609_nexo_restrict_member_foundation.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201153619_nexo_restrict_message_request_enforcement.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201153712_nexo_restrict_accepted_request_messaging.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201162051_nexo_messaging_inbox_controls.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201162654_nexo_messaging_inbox_rpc_hardening.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201164809_nexo_discreet_restrict_friend_messaging.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201165725_20261201223000_nexo_discreet_restrict_direct_conversation.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201170949_nexo_message_expiry_lookup_index.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261201175904_nexo_messaging_inbox_summaries.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261201181112_nexo_message_gif_mime_support.sql | — | Yes | — | Yes | — | — | — | — | — | — |
+| 20261201181149_nexo_message_gif_storage_mime_support.sql | — | — | — | — | Yes | — | — | — | — | — |
+| 20261202000333_nexo_posts_unregistered_media_cleanup.sql | — | Yes | — | Yes | Yes | — | — | — | — | — |
+| 20261202030807_nexo_posts_update_rpc.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202051440_nexo_incoming_call_push_notifications.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202054049_nexo_call_expiry_tracks_historical_join.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202055708_nexo_call_participant_leave_finalize.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202062555_nexo_call_atomic_lifecycle_transitions.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202062732_nexo_call_transition_preserve_historical_join.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202071000_nexo_posts_comment_management.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202072548_nexo_read_receipt_privacy.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202073401_nexo_chat_theme_preferences.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202075259_nexo_album_remove_item_nonnull_result.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202075544_nexo_drop_album_delete_until_storage_cleanup.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202081915_nexo_custom_friend_list_audience.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202084009_nexo_member_friend_list_view.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202085012_nexo_member_follow_list_view.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202094627_nexo_stories_retention_soft_delete.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202094941_nexo_stories_internal_visibility_helper.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261202102802_nexo_contact_qr_discovery.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202183738_nexo_app_wide_diagnostic_audit.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261202183938_nexo_diagnostic_audit_actor_time_index.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203035754_nexo_notification_trigger_priority_casts.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203043614_nexo_public_app_update_bucket.sql | — | — | — | — | Yes | — | — | — | — | — |
+| 20261203055617_nexo_notification_integer_priority_compatibility.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203071626_nexo_system_announcement_priority_compatibility.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203111549_nexo_profile_timeline_and_my_counts.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203164215_nexo_post_shares.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203164635_nexo_feed_reposts.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203165034_nexo_repost_interaction_authorization.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203170656_nexo_profile_album_item_limit.sql | — | Yes | — | Yes | — | — | — | — | — | — |
+| 20261203172414_nexo_profile_featured_items.sql | Yes | Yes | — | — | — | — | — | — | — | — |
+| 20261203172739_nexo_profile_featured_order_compaction.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203172856_nexo_profile_featured_order_by_fix.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203174256_nexo_short_video_feed_and_content_reports.sql | Yes | Yes | — | — | — | — | — | — | — | — |
+| 20261203175111_nexo_content_report_audit_fk_fix.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203180703_nexo_transparent_for_you_recommendations.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203181117_nexo_feed_preferences_favorites.sql | Yes | Yes | — | — | — | — | — | — | — | — |
+| 20261203181300_nexo_recommended_feed_rpc_grants_hardening.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203181336_nexo_recommended_feed_base_rpc_private.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203181403_nexo_feed_preferences_reset.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203181528_nexo_feed_preferences_apply_all_scopes.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203182102_nexo_posts_get_feed_favorites.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261203185358_nexo_diagnostic_trigger_function_not_rpc.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261203185601_nexo_feed_preferences_filtered_pagination.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261204064855_nexo_security_devices_and_alerts.sql | Yes | Yes | Yes | — | — | — | — | — | — | — |
+| 20261204064945_nexo_security_event_access.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261204070906_nexo_profile_lock_privacy_enforcement.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261204074458_nexo_profile_pinned_posts.sql | Yes | Yes | Yes | — | — | — | — | — | — | — |
+| 20261204074658_nexo_profile_reels.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261204074916_nexo_security_function_execute_hardening.sql | — | — | Yes | — | — | — | — | — | — | — |
+| 20261205095850_nexo_profile_timeline_lock_enforcement.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205100949_nexo_post_background_styles.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205101554_nexo_nested_post_comment_replies.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205101657_nexo_comment_reply_visibility_guard.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205115834_20261205150000_nexo_post_comment_reactions.sql | Yes | Yes | — | — | — | — | — | — | — | — |
+| 20261205120116_20261205151000_nexo_comment_reaction_lifecycle_hardening.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205121209_20261205154000_nexo_comment_cursor_and_reporting.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205121237_20261205155000_nexo_comment_report_withdrawal.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205122248_20261205160000_nexo_story_post_shares.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205122651_20261205161000_nexo_story_visibility_grants.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261205123009_20261205170000_nexo_feed_cursor_pagination.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205123234_20261205171000_nexo_feed_cursor_ranking_snapshot.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205123349_20261205172000_nexo_feed_cursor_index.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261205124926_20261205180000_nexo_story_reactions_replies.sql | Yes | Yes | — | — | — | — | — | — | — | — |
+| 20261205125013_20261205181000_nexo_story_reply_profile_and_reaction_result_fix.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261205125123_20261205181500_nexo_story_reply_execute_privileges.sql | — | — | — | — | — | — | — | — | — | — |
+| 20261205125339_20261205182000_nexo_story_owner_viewer_list.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261206034241_nexo_messaging_idempotent_text_send.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261206035038_nexo_messaging_idempotent_text_send_contract_fix.sql | — | Yes | — | — | — | — | — | — | — | — |
+| 20261226100000_nexo_mfa_internal_function_hardening.sql | — | — | Yes | Yes | — | — | — | — | — | Yes |
+
+## Platform dependency contract and validation boundary
+
+| Platform surface | Minimum genuine dependency | Focused PostgreSQL fixtures can validate | Requires Supabase-compatible disposable platform |
+|---|---|---|---|
+| Auth identity | Real auth.users, signed JWT verification, auth.uid(), role claims | Claim-shim logic and isolated authorization predicates only | Signup/sign-in, signed JWT, role mapping, token expiry/revocation, session identity |
+| MFA / AAL | Auth factor/session records, auth.jwt(), actual AAL claims, PostgREST pre-request hook | SQL policy/helper logic and ACLs | Factor enrol/verify, AAL1 rejection, AAL2 acceptance, hook invocation over Data API |
+| Storage | Real Storage service, storage.objects, storage.buckets, path helpers, ownership metadata | Synthetic metadata/policy logic only | Bucket operations, signed upload/download, ownership, RLS enforcement, delete/orphan cleanup |
+| Realtime | Publication membership plus Realtime service authorization/delivery | SQL publication membership or trigger-side row logic where included | Authenticated channel join, private-channel authorization, actual event delivery |
+| Vault | Real Vault schema and secret access semantics | Inert secret stubs / absence-of-secret safety checks | Secret retrieval by worker with disposable-only synthetic values |
+| Cron | pg_cron catalog and scheduler execution context | Job DDL/catalog and inert schedule assertions | Actual scheduled execution, idempotency and cleanup |
+| pg_net / HTTP | pg_net queue/response semantics and network boundary | Local capture or inert queue logic | Controlled HTTP delivery to local capture endpoint; never external production endpoints |
+| PostgREST hook | PostgREST configuration, authenticator role config and actual API request | Direct function call and role ACL checks | Request-path invocation, JWT role context, response behavior and logs |
+
+## Disposable-project evidence
+
+- Separate project NEXO-Isolated-DB-Validation is PostgreSQL 17.12 and was reported ACTIVE_HEALTHY at latest check.
+- Catalog preflight confirmed Auth roles and core Auth relations/functions, Storage relations/helpers, Realtime schema/publication, Vault relation/extension, and authenticator role.
+- pg_cron 1.6.4 and pg_net 0.20.4 were installed in the disposable project only.
+- MFA helper hardening was applied and catalog/ACL/policy checks passed.
+- Data API probe to /rest/v1/profiles?select=id&limit=0 returned HTTP 402 with exceed_storage_size_quota. A usable PostgREST response and request-hook execution were not obtained.
+- PostgREST logs in the inspected window show service startup/config/schema-cache reloads, including a schema cache with zero relations and three RPCs; they do not show a successful probe request. This is not evidence that the quota restriction cleared.
+- No synthetic Auth identity/factor, signed JWT, Storage object, Realtime client, Vault secret, cron job, or external HTTP delivery was created/tested.
+
+## Gates and remaining work
+
+1. Source coverage: The direct token scan now covers all 112 live-ledger-mapped migration sources plus the forward-only MFA hardening migration. Next, review indirect dependencies through called functions/triggers/policies. This remains a lexical inventory, not a semantic dependency graph.
+2. Auth/PostgREST runtime: owner/platform must resolve the disposable project's Data API quota restriction without changing production. Then prove hook invocation by an actual request and test synthetic AAL1/AAL2 identities through Auth.
+3. Storage runtime: use only synthetic disposable buckets/objects and Storage API requests.
+4. Realtime runtime: verify migration-specific publication membership and real authenticated event delivery.
+5. Cron/Vault/pg_net: use inert commands and disposable-only synthetic values; prove scheduler and local-capture delivery without external destinations.
+6. PostgreSQL acceptance suites: restore a usable free runner/runtime and execute friend/group and legacy-feed suites, including teardown on success and failure.
+7. Full replay: remains blocked by missing authoritative pre-history schema provenance and held posts-foundation candidate. Do not fabricate baseline DDL or migration-ledger rows.
+
+No production database, live data, production secrets, APK build, or release was used. Keep Isolated Database Validation and Migration Readiness OPEN.
+
+## Effective platform prerequisite overlay — 26 December 2026
+
+This overlay resolves the direct-token inventory into migration-level prerequisites where the source call graph has been traced. It distinguishes direct source references, inherited dependencies through functions/policies/triggers, and service behavior that SQL fixtures cannot prove. The direct-source tables above cover the 112 ledger-mapped files plus the forward-only MFA hardening source (113 direct-source rows); this section adds the four tracked-only candidates and the transitive platform edges established by the semantic review.
+
+### Source inventory reconciliation
+
+| Source class | Count | Replay disposition |
+|---|---:|---|
+| Live-ledger-mapped migration identities | 112 | Historical order only, after baseline provenance is recovered |
+| Tracked-only candidates held outside the ledger | 4 | Do not replay as historical migrations or insert ledger rows |
+| Forward-only MFA internal-function hardening | 1 | Source candidate; requires ordered disposable replay and API/policy acceptance |
+| **Tracked SQL source total** | **117** | Inventory count, not proof that the set is a clean bootstrap |
+
+The four tracked-only candidates are 20261201120000_posts_foundation.sql, 20261207090000_nexo_friend_request_group_invitation_push.sql, 20261221100000_nexo_legacy_feed_privacy_hardening.sql, and 20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql. The MFA hardening file is 20261226100000_nexo_mfa_internal_function_hardening.sql. The three historical candidates remain held for provenance/replay reasons; the follow-list and MFA files are forward-only candidates and are not evidence of production deployment.
+
+### Additional per-source platform classification
+
+| Migration source | Direct platform dependency | Inherited prerequisite / behavior | Focused PostgreSQL can establish | Genuine platform runtime still required |
+|---|---|---|---|---|
+| 20261201120000_posts_foundation.sql (tracked-only) | auth.users FK; auth.uid() in five RPCs | profiles, friendships, user_follows are pre-history social relations; role grants require Supabase role semantics | Table/function DDL, constraints, RPC logic against explicitly synthetic social/Auth contracts | Auth-managed FK/cascade semantics and signed-JWT identity through PostgREST |
+| 20261207090000_nexo_friend_request_group_invitation_push.sql (tracked-only) | No direct platform token in this replacement source | Replaced triggers call the central notification writer and nexo_push_enqueue_to_active_devices(); that helper reads Vault and queues net.http_post through pg_net | Trigger binding, inbox writer acceptance, queue persistence, suppression, deduplication, inert Vault/HTTP boundary | Actual Vault secret retrieval, pg_net request lifecycle and isolated worker delivery; never external production endpoints |
+| 20261221100000_nexo_legacy_feed_privacy_hardening.sql (tracked-only) | auth.uid() | Calls nexo_posts_can_view_post(); inherits profile status/privacy, profile-lock, reciprocal blocks, friendship/follower audience and recursive-share graph | Return contract, pagination, helper logic, synthetic two-account visibility and redaction | Signed Auth identity and RLS/PostgREST request behavior |
+| 20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql (tracked-only) | No direct Auth/Storage token in the patch | Rewrites an RPC whose existing body uses auth.uid() and calls nexo_profile_lock_blocks_view(); inherits profile/friendship/follow/custom-audience/block state | Function replacement anchor, idempotency, signature/ACL preservation and synthetic lock/audience assertions | Authenticated PostgREST caller identity and real role/RLS request context |
+| 20261226100000_nexo_mfa_internal_function_hardening.sql (forward-only) | Auth JWT/MFA/session objects; Storage policy; PostgREST hook configuration | Moves final helper/hook definitions to private, repoints policies and depends on the final per-session hook body | Catalog/schema/ACL/policy references and direct helper assertions | Actual Auth factor/session lifecycle, signed claims, authenticator request hook, Storage policy request |
+
+### Migration families with transitive platform requirements
+
+| Migration(s) | Effective platform prerequisite | SQL-only evidence boundary | Required platform acceptance |
+|---|---|---|---|
+| 20261202094527_nexo_stories_foundation.sql | Auth identity + profiles/blocks/friendships/follows + Storage objects/buckets/path helper + Vault + Cron + pg_net | Story/feed/path helper logic and synthetic social/object metadata | Auth user identity; Storage upload/read/delete ownership; scheduled expiry; Vault secret read and local-only worker HTTP capture |
+| 20261202094627_nexo_stories_retention_soft_delete.sql, 20261202094941_nexo_stories_internal_visibility_helper.sql, 20261205122248_20261205160000_nexo_story_post_shares.sql, 20261205122651_20261205161000_nexo_story_visibility_grants.sql, 20261205124926_20261205180000_nexo_story_reactions_replies.sql, 20261205125013_20261205181000_nexo_story_reply_profile_and_reaction_result_fix.sql, 20261205125123_20261205181500_nexo_story_reply_execute_privileges.sql, 20261205125339_20261205182000_nexo_story_owner_viewer_list.sql | Inherit story Auth/social audience and, where media paths are involved, Storage policy execution; later grants replace earlier helper ACLs | Function, grant, helper and policy catalog checks; synthetic audience cases | Two-account Auth/PostgREST and Storage API access matrix; confirm final ACL after all replacements |
+| 20261201160600_nexo_posts_media_attachments.sql, 20261201161343_nexo_posts_media_limit_ten.sql, 20261202000333_nexo_posts_unregistered_media_cleanup.sql | Auth identity; Storage objects/buckets/path helper and owner metadata | Attachment metadata, limits, helper logic and cleanup predicates using synthetic objects | Storage API upload, ownership, registered/unregistered deletion and cleanup behavior |
+| 20261202075035_nexo_conversation_shared_albums.sql, 20261202075328_nexo_album_register_existing_uploaded_object.sql, 20261202094050_nexo_messaging_upload_limit_50mb.sql, 20261203170106_nexo_profile_photo_albums.sql, 20261203170656_nexo_profile_album_item_limit.sql, 20261201181112_nexo_message_gif_mime_support.sql, 20261201181149_nexo_message_gif_storage_mime_support.sql, 20261203043614_nexo_public_app_update_bucket.sql | Auth-bound ownership plus Storage bucket/object metadata and policy/helper semantics | Bucket DDL/configuration, path checks, size/MIME constraints and policy predicates | Real Storage bucket/object API, upload/download, signed URL and owner/delete behavior |
+| 20261205120435_20261205152000_nexo_post_comment_media.sql, 20261205120746_20261205153000_nexo_comment_media_orphan_sweep.sql | Auth identity + Storage object/path ownership; comment media policy helpers | Policy expressions and helper logic with synthetic owner/path/object rows | Storage INSERT/SELECT/DELETE policy enforcement and orphan cleanup using synthetic Storage objects |
+| 20261203025712_nexo_in_app_notification_center.sql, 20261202105228_nexo_broadcast_channel_realtime_privacy.sql, 20261202033109_nexo_audio_video_calls.sql, 20261204064551_nexo_mfa_realtime_enforcement.sql | Realtime publication/schema membership and Auth-aware row/channel authorization | Publication membership, SQL policies and row transitions | Authenticated Realtime channel join, authorization denial, and actual event delivery/filtering |
+| 20261203030446_nexo_notification_audit_trigger.sql, 20261202183738_nexo_app_wide_diagnostic_audit.sql, 20261203185358_nexo_diagnostic_trigger_function_not_rpc.sql | Auth actor attribution via auth.uid(); trigger install timing | Trigger presence, synthetic actor/transaction metadata, changed-column-only payload | Verify request actor vs background/service writes through real request roles; inspect persisted audit metadata |
+| 20261203030816_nexo_notification_push_block_guard.sql, 20261203034316_20261203060000_nexo_notification_remaining_features.sql, 20261203035754_nexo_notification_trigger_priority_casts.sql, 20261203055617_nexo_notification_integer_priority_compatibility.sql, 20261203071626_nexo_system_announcement_priority_compatibility.sql, 20261203080308_nexo_mentions_birthdays_story_notifications.sql, 20261203065305_nexo_social_notification_inbox_backfill.sql, 20261203075107_nexo_notification_unread_controls.sql, 20261207090000_nexo_friend_request_group_invitation_push.sql | Inherited Auth identity/social graph/preferences and central notification writer; push paths inherit Vault/pg_net from enqueue helper; birthday path inherits Cron | Trigger/writer logic, preference/block suppression, grouping, durable queue and inert network capture | Real Auth actor context; scheduled birthday execution; Vault/pg_net worker path and controlled local delivery |
+| 20261203064624_nexo_push_event_driven_dispatch.sql, 20261201170824_nexo_message_expiry_cleanup_worker.sql, 20261202064310_nexo_call_provider_cleanup_queue.sql | Vault secret reads + pg_net HTTP queue; Cron for scheduled workers; queue/trigger portions remain PostgreSQL | Queue persistence, idempotent state transitions, job registration and local HTTP capture | Scheduler execution context, Vault secret resolution and pg_net completion/error lifecycle against local capture only |
+| 20261202052806_nexo_call_lifecycle_reliability.sql | pg_cron scheduler invoking expiry routine | Job catalog and expiry routine/idempotency logic | Actual scheduled execution with synthetic stale calls and repeat-run assertions |
+| 20261204064129_nexo_mfa_totp_and_aal_enforcement.sql, 20261204065511_nexo_per_session_management_and_revocation.sql, 20261204064855_nexo_security_devices_and_alerts.sql, 20261204074916_nexo_security_function_execute_hardening.sql, 20261226100000_nexo_mfa_internal_function_hardening.sql | Auth JWT claims, MFA factor records, Auth sessions, Storage policy, PostgREST authenticator hook; later migration replaces helper/hook bodies and schema | Catalog/ACL, helper logic with synthetic claims and session rows | Auth factor enrollment/verification, signed AAL1/AAL2 claims, session revocation invalidation, actual PostgREST hook invocation and Storage request policy |
+| 20261202104816_nexo_broadcast_channels.sql | Auth identity and conversation membership; its row policy calls a SECURITY DEFINER membership helper | Function/policy logic, owner/search_path/ACL and synthetic membership | Authenticated PostgREST query plus proof that helper is not directly exposed as an RPC; Realtime delivery is separately gated |
+| 20261202051440_nexo_incoming_call_push_notifications.sql | Auth identity and notification/push helper chain | Trigger/writer and queue state using synthetic actors | Real request identity and, if delivery is exercised, Vault/pg_net worker boundary |
+
+The remaining migrations whose direct-source matrix contains only PostgreSQL DDL, indexes, constraints, or calls to already-covered Auth-aware RPCs do not require a separate external service merely to parse/apply their SQL. Their transitive caller requirements are inherited from the rows above. A dash in the lexical matrix still must not be interpreted as proof of platform independence where the final function/policy/trigger call graph has not been checked.
+
+### Execution-environment mapping
+
+| Validation layer | Smallest suitable disposable environment | What it proves | Current status |
+|---|---|---|---|
+| PostgreSQL DDL, functions, triggers, constraints, ACL/catalog | PostgreSQL 17 disposable database with synthetic, namespace-isolated fixtures | SQL engine behavior and the explicitly modeled schema contract | Focused PostgreSQL 17.12 runs passed for friend/group push (12 groups), legacy-feed privacy (8 groups), and follow-list profile-lock candidate; not a complete replay |
+| Auth + PostgREST + MFA | Full Supabase-compatible disposable stack with Auth and Data API enabled, separate synthetic users/factors/JWT sessions | Real signed JWT, role mapping, request hook, session revocation and RLS behavior | Blocked: isolated Data API returned HTTP 402 exceed_storage_size_quota; no quota/billing change authorized |
+| Storage | Same disposable Supabase stack with Storage API enabled and synthetic buckets/objects | Platform ownership metadata, API operations and policy evaluation | Catalog preflight only; no Storage API request/objects tested |
+| Realtime | Same stack plus two synthetic authenticated clients | Channel authorization and actual event delivery | Publication/schema preflight only; no clients or event delivery tested |
+| Cron + Vault + pg_net | PostgreSQL 17.12 stack with pg_cron/pg_net and Vault-compatible secrets, plus local capture endpoint | Scheduler, secret access, durable HTTP queue and delivery lifecycle | Extension/catalog preflight and inert SQL evidence only; no scheduled job, secret or HTTP dispatch run |
+| Full ordered replay | Disposable PostgreSQL + Supabase platform services plus authoritative baseline and exact ledger snapshot | Reproducible application of all applicable migrations in recorded order | Blocked by missing authoritative pre-history schema and unresolved posts-foundation provenance |
+
+### Matrix completion criteria and evidence limits
+
+- Direct-source classification now covers the 112 mapped migrations, four tracked-only candidates and one forward-only MFA hardening source (117 SQL files total).
+- Indirect dependency edges above are source-confirmed where the semantic review identifies the called function, policy, trigger or job. They are not runtime proof; untraced edges remain explicitly unresolved.
+- The PostgreSQL-only column does not mean safe to replay without the missing social base schema, migration ordering and final function replacement analysis.
+- The isolated Supabase project has PostgreSQL 17.12, and catalog preflight previously confirmed Auth/Storage/Realtime/Vault objects, pg_cron 1.6.4 and pg_net 0.20.4. That preflight does not demonstrate usable API or worker behavior.
+- The Data API HTTP 402 quota restriction, GitHub Actions runner allocation failure, and missing authoritative baseline remain separate blockers. Do not change billing/quota, relax loopback protections, fabricate baseline DDL, or write production migration-ledger rows.
+- **Disposition:** migration-level platform prerequisites are classified to the source evidence currently available; end-to-end platform compatibility and complete ordered replay remain OPEN.
+
+# Source: docs/MIGRATION_AUTH_STORAGE_PLATFORM_MATRIX.md
+
+**Prepared:** 26 December 2026  
+**Branch:** `main`  
+**Scope:** all 115 tracked SQL migration files in the current repository tree. The live-ledger reconciliation remains 112 mapped identities plus three held tracked-only candidates.  
+**Evidence level:** complete tracked-source inventory and focused source inspection, supplemented by a read-only catalog preflight on the disposable Supabase project documented below. This matrix is not a SQL parse, migration replay, end-to-end platform test, or deployment assertion.
+
+## How to read this matrix
+
+- `Auth identity` means the migration calls `auth.uid()`; a valid test must set request claims and verify behavior, not merely create the function.
+- `Auth user relation` means the migration references `auth.users` (usually as a foreign-key target); this needs an Auth-compatible relation and referential behavior.
+- `Auth JWT/MFA/session catalog` means the migration reads JWT claims and/or Auth-owned MFA/session relations.
+- `Storage platform` means it uses Storage schema objects, helpers, bucket metadata, or object metadata. The sub-tags identify the specific references found.
+- `Realtime`, `Vault`, `net.http_post`, `service_role`, and `PostgREST` identify additional platform dependencies. Vault/HTTP fixtures in the friend/group test are deliberately inert offline shims, not real service integrations.
+- A row with no marker means only that the targeted search terms did not surface a direct dependency. It does **not** prove that the migration is standalone: it may depend on earlier NEXO tables, roles, extensions, triggers, RLS state, PostgREST, or platform behavior indirectly.
+
+## Complete tracked migration matrix
+
+| Migration file (canonical filename) | Direct Auth / Storage / platform dependencies found |
+|---|---|
+| `20261201102602_nexo_posts_comments_read.sql` | Auth identity (`auth.uid()`) |
+| `20261201104220_fix_presence_visibility_public.sql` | Auth identity (`auth.uid()`) |
+| `20261201120000_posts_foundation.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261201142448_nexo_disappearing_messages.sql` | Auth identity (`auth.uid()`) |
+| `20261201144350_nexo_block_unblock_foundation.sql` | Auth identity (`auth.uid()`) |
+| `20261201151722_nexo_message_requests_foundation.sql` | Auth identity (`auth.uid()`) |
+| `20261201151751_nexo_message_request_display_details.sql` | Auth identity (`auth.uid()`) |
+| `20261201152609_nexo_restrict_member_foundation.sql` | Auth identity (`auth.uid()`) |
+| `20261201153619_nexo_restrict_message_request_enforcement.sql` | Auth identity (`auth.uid()`) |
+| `20261201153712_nexo_restrict_accepted_request_messaging.sql` | Auth identity (`auth.uid()`) |
+| `20261201160600_nexo_posts_media_attachments.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; `storage.foldername()` |
+| `20261201161343_nexo_posts_media_limit_ten.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261201162051_nexo_messaging_inbox_controls.sql` | Auth identity (`auth.uid()`) |
+| `20261201162654_nexo_messaging_inbox_rpc_hardening.sql` | Auth identity (`auth.uid()`) |
+| `20261201164809_nexo_discreet_restrict_friend_messaging.sql` | Auth identity (`auth.uid()`) |
+| `20261201165725_20261201223000_nexo_discreet_restrict_direct_conversation.sql` | Auth identity (`auth.uid()`) |
+| `20261201170824_nexo_message_expiry_cleanup_worker.sql` | Auth identity (`auth.uid()`); Vault; `net.http_post`; `service_role` |
+| `20261201170949_nexo_message_expiry_lookup_index.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261201175904_nexo_messaging_inbox_summaries.sql` | Auth identity (`auth.uid()`) |
+| `20261201181112_nexo_message_gif_mime_support.sql` | Storage platform; `storage.objects` |
+| `20261201181149_nexo_message_gif_storage_mime_support.sql` | Storage platform; `storage.buckets` |
+| `20261202000333_nexo_posts_unregistered_media_cleanup.sql` | Auth identity (`auth.uid()`); Storage platform; `storage.objects`; `storage.foldername()` |
+| `20261202030807_nexo_posts_update_rpc.sql` | Auth identity (`auth.uid()`) |
+| `20261202033109_nexo_audio_video_calls.sql` | Auth identity (`auth.uid()`); Realtime publication/authorization |
+| `20261202051440_nexo_incoming_call_push_notifications.sql` | Auth identity (`auth.uid()`) |
+| `20261202052806_nexo_call_lifecycle_reliability.sql` | `service_role` |
+| `20261202054049_nexo_call_expiry_tracks_historical_join.sql` | `service_role` |
+| `20261202055708_nexo_call_participant_leave_finalize.sql` | `service_role` |
+| `20261202062555_nexo_call_atomic_lifecycle_transitions.sql` | `service_role` |
+| `20261202062732_nexo_call_transition_preserve_historical_join.sql` | `service_role` |
+| `20261202064310_nexo_call_provider_cleanup_queue.sql` | Realtime publication/authorization; Vault; `net.http_post`; `service_role` |
+| `20261202071000_nexo_posts_comment_management.sql` | Auth identity (`auth.uid()`) |
+| `20261202072548_nexo_read_receipt_privacy.sql` | Auth identity (`auth.uid()`) |
+| `20261202073401_nexo_chat_theme_preferences.sql` | Auth identity (`auth.uid()`) |
+| `20261202075035_nexo_conversation_shared_albums.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.foldername()` |
+| `20261202075259_nexo_album_remove_item_nonnull_result.sql` | Auth identity (`auth.uid()`) |
+| `20261202075328_nexo_album_register_existing_uploaded_object.sql` | Auth identity (`auth.uid()`); Storage platform; `storage.objects`; `storage.foldername()` |
+| `20261202075544_nexo_drop_album_delete_until_storage_cleanup.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261202081915_nexo_custom_friend_list_audience.sql` | Auth identity (`auth.uid()`) |
+| `20261202084009_nexo_member_friend_list_view.sql` | Auth identity (`auth.uid()`) |
+| `20261202085012_nexo_member_follow_list_view.sql` | Auth identity (`auth.uid()`) |
+| `20261202094050_nexo_messaging_upload_limit_50mb.sql` | Storage platform; `storage.buckets` |
+| `20261202094527_nexo_stories_foundation.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; Vault; `net.http_post`; `service_role` |
+| `20261202094627_nexo_stories_retention_soft_delete.sql` | Auth identity (`auth.uid()`) |
+| `20261202094941_nexo_stories_internal_visibility_helper.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261202102802_nexo_contact_qr_discovery.sql` | Auth identity (`auth.uid()`) |
+| `20261202104816_nexo_broadcast_channels.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.foldername()` |
+| `20261202105228_nexo_broadcast_channel_realtime_privacy.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261202183738_nexo_app_wide_diagnostic_audit.sql` | Auth identity (`auth.uid()`) |
+| `20261202183938_nexo_diagnostic_audit_actor_time_index.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203025712_nexo_in_app_notification_center.sql` | Auth identity (`auth.uid()`); Realtime publication/authorization |
+| `20261203030446_nexo_notification_audit_trigger.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203030816_nexo_notification_push_block_guard.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203034316_20261203060000_nexo_notification_remaining_features.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203035754_nexo_notification_trigger_priority_casts.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203043614_nexo_public_app_update_bucket.sql` | Storage platform; `storage.buckets` |
+| `20261203055617_nexo_notification_integer_priority_compatibility.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203064624_nexo_push_event_driven_dispatch.sql` | Vault; `net.http_post`; `service_role` |
+| `20261203065305_nexo_social_notification_inbox_backfill.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203071626_nexo_system_announcement_priority_compatibility.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203075107_nexo_notification_unread_controls.sql` | Auth identity (`auth.uid()`) |
+| `20261203080308_nexo_mentions_birthdays_story_notifications.sql` | Auth identity (`auth.uid()`); `service_role` |
+| `20261203111549_nexo_profile_timeline_and_my_counts.sql` | Auth identity (`auth.uid()`) |
+| `20261203114150_nexo_social_feed_and_profile_media_20261203123000.sql` | Auth identity (`auth.uid()`) |
+| `20261203164215_nexo_post_shares.sql` | Auth identity (`auth.uid()`) |
+| `20261203164635_nexo_feed_reposts.sql` | Auth identity (`auth.uid()`) |
+| `20261203165034_nexo_repost_interaction_authorization.sql` | Auth identity (`auth.uid()`) |
+| `20261203170106_nexo_profile_photo_albums.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; `storage.foldername()` |
+| `20261203170656_nexo_profile_album_item_limit.sql` | Auth identity (`auth.uid()`); Storage platform; `storage.objects` |
+| `20261203172414_nexo_profile_featured_items.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261203172739_nexo_profile_featured_order_compaction.sql` | Auth identity (`auth.uid()`) |
+| `20261203172856_nexo_profile_featured_order_by_fix.sql` | Auth identity (`auth.uid()`) |
+| `20261203174256_nexo_short_video_feed_and_content_reports.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261203175111_nexo_content_report_audit_fk_fix.sql` | Auth identity (`auth.uid()`) |
+| `20261203180703_nexo_transparent_for_you_recommendations.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203181117_nexo_feed_preferences_favorites.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261203181300_nexo_recommended_feed_rpc_grants_hardening.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203181336_nexo_recommended_feed_base_rpc_private.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203181403_nexo_feed_preferences_reset.sql` | Auth identity (`auth.uid()`) |
+| `20261203181528_nexo_feed_preferences_apply_all_scopes.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203182102_nexo_posts_get_feed_favorites.sql` | Auth identity (`auth.uid()`) |
+| `20261203185358_nexo_diagnostic_trigger_function_not_rpc.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261203185601_nexo_feed_preferences_filtered_pagination.sql` | Auth identity (`auth.uid()`) |
+| `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` | Auth identity (`auth.uid()`); Auth JWT/MFA/session catalog; Storage platform; `storage.objects`; `service_role`; PostgREST `authenticator` / `pgrst.db_pre_request` |
+| `20261204064551_nexo_mfa_realtime_enforcement.sql` | Realtime publication/authorization |
+| `20261204064855_nexo_security_devices_and_alerts.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261204064945_nexo_security_event_access.sql` | Auth identity (`auth.uid()`) |
+| `20261204065511_nexo_per_session_management_and_revocation.sql` | Auth identity (`auth.uid()`); Auth JWT/MFA/session catalog |
+| `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | Auth identity (`auth.uid()`); `service_role`; Storage platform (generic schema reference) |
+| `20261204074458_nexo_profile_pinned_posts.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261204074658_nexo_profile_reels.sql` | Auth identity (`auth.uid()`) |
+| `20261204074916_nexo_security_function_execute_hardening.sql` | `service_role` |
+| `20261205095850_nexo_profile_timeline_lock_enforcement.sql` | Auth identity (`auth.uid()`) |
+| `20261205100949_nexo_post_background_styles.sql` | Auth identity (`auth.uid()`) |
+| `20261205101554_nexo_nested_post_comment_replies.sql` | Auth identity (`auth.uid()`) |
+| `20261205101657_nexo_comment_reply_visibility_guard.sql` | Auth identity (`auth.uid()`) |
+| `20261205115834_20261205150000_nexo_post_comment_reactions.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261205120116_20261205151000_nexo_comment_reaction_lifecycle_hardening.sql` | Auth identity (`auth.uid()`) |
+| `20261205120435_20261205152000_nexo_post_comment_media.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`); Storage platform; `storage.objects`; `storage.buckets`; `storage.foldername()` |
+| `20261205120746_20261205153000_nexo_comment_media_orphan_sweep.sql` | Storage platform; `storage.objects`; `service_role` |
+| `20261205121209_20261205154000_nexo_comment_cursor_and_reporting.sql` | Auth identity (`auth.uid()`) |
+| `20261205121237_20261205155000_nexo_comment_report_withdrawal.sql` | Auth identity (`auth.uid()`) |
+| `20261205122248_20261205160000_nexo_story_post_shares.sql` | Auth identity (`auth.uid()`) |
+| `20261205122651_20261205161000_nexo_story_visibility_grants.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261205123009_20261205170000_nexo_feed_cursor_pagination.sql` | Auth identity (`auth.uid()`) |
+| `20261205123234_20261205171000_nexo_feed_cursor_ranking_snapshot.sql` | Auth identity (`auth.uid()`) |
+| `20261205123349_20261205172000_nexo_feed_cursor_index.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261205124926_20261205180000_nexo_story_reactions_replies.sql` | Auth identity (`auth.uid()`); Auth user relation (`auth.users`) |
+| `20261205125013_20261205181000_nexo_story_reply_profile_and_reaction_result_fix.sql` | Auth identity (`auth.uid()`) |
+| `20261205125123_20261205181500_nexo_story_reply_execute_privileges.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261205125339_20261205182000_nexo_story_owner_viewer_list.sql` | Auth identity (`auth.uid()`) |
+| `20261206034241_nexo_messaging_idempotent_text_send.sql` | Auth identity (`auth.uid()`); `service_role` |
+| `20261206035038_nexo_messaging_idempotent_text_send_contract_fix.sql` | Auth identity (`auth.uid()`); `service_role` |
+| `20261207090000_nexo_friend_request_group_invitation_push.sql` | No direct Auth/Storage/platform marker surfaced in targeted source searches |
+| `20261221100000_nexo_legacy_feed_privacy_hardening.sql` | Auth identity (`auth.uid()`) |
+
+## Cross-cutting platform contract
+
+### Auth
+
+1. `auth.uid()` is present in 83 migration files. The legacy-feed focused fixture provides only a synthetic claim-backed implementation reading `request.jwt.claim.sub`. It can support that test's narrowly defined caller identity cases; it does not emulate Supabase JWT verification, refresh/session lifecycle, MFA, Auth triggers, Auth grants, or the Auth service.
+2. `auth.users` appears in 14 migration files. A faithful foreign-key test requires an isolated Auth-compatible user relation with realistic primary-key and deletion semantics. The current legacy-feed fixture instead links synthetic posts to its own synthetic profiles and does not create `auth.users`.
+3. MFA enforcement reads `auth.jwt()` and `auth.mfa_factors`, and configures `authenticator` with `pgrst.db_pre_request`. Per-session management additionally reads/deletes `auth.sessions` and consumes the JWT `session_id` claim. Neither focused fixture models this contract. A genuine isolated Supabase-compatible Auth + PostgREST environment is required to validate MFA and session revocation behavior.
+4. Roles `anon`, `authenticated`, `service_role`, and `authenticator` must be distinguished. Creating NOLOGIN role names is enough for some SQL ACL parsing but does not reproduce Supabase role membership, ownership, JWT-to-database-role switching, PostgREST pre-request execution, or service authorization.
+
+### Storage
+
+1. Storage dependencies are spread across posts media, message GIF/upload, story media, conversation albums, broadcast media, public app-update bucket, profile albums, comment media, and MFA policy migrations.
+2. The references require more than empty `storage.objects` / `storage.buckets` tables: migrations inspect bucket configuration and object ownership/metadata, use `storage.foldername(text)`, and in some cases rely on Storage RLS/policy execution and object lifecycle semantics.
+3. Neither focused fixture provisions Storage schema or a Storage service. The legacy-feed privacy fixture has no media behavior. The friend/group push fixture has no Storage contract. Therefore **no existing focused PostgreSQL fixture validates Storage-dependent migrations**.
+4. A real isolated Supabase Storage service backed by its own disposable PostgreSQL schema is needed for end-to-end object policy, upload, ownership, bucket and cleanup acceptance. A synthetic schema-only harness could parse/test selected SQL contracts but must be labelled synthetic and cannot prove Storage API behavior.
+
+### Other platform services
+
+- Realtime-related migrations cover call/realtime publication or authorization concerns. Neither focused fixture starts Realtime or validates publication delivery/authorization end to end.
+- Vault and `net.http_post` are referenced by background/push workers. The friend/group fixture deliberately provides an empty Vault table and a local HTTP capture shim, which validates that the tested push-enqueue path remains offline and captures the expected payload. It does not validate Vault secret decryption, pg_net extension behavior, network delivery, FCM, or scheduled worker execution.
+- The MFA migration's `NOTIFY pgrst, 'reload config'` and `pgrst.db_pre_request` setting require PostgREST to prove request-hook execution. Plain PostgreSQL can only validate the SQL catalog/role-setting aspects.
+
+## What the two existing focused PostgreSQL fixtures can validate
+
+| Fixture / runner | What it can validate | What it cannot validate |
+|---|---|---|
+| `ci/postgres/friend_group_push_fixture.sql` + `ci/test_friend_group_push_postgres.py` | The held friend/group push candidate against a deliberately narrow schema; synthetic profiles, blocks, friend requests, group invitations, notification inbox and device/queue tables; trigger replacement; idempotent enqueue behavior; role ACLs represented in the fixture; no-secret Vault stub; local `net.http_post` capture; two-account synthetic assertions. | Full migration history; real Auth/JWT/session behavior; Storage; Realtime delivery; Vault decryption; real pg_net/network behavior; PostgREST; actual FCM delivery; production schema equivalence. |
+| `ci/postgres/legacy_feed_privacy_fixture.sql` + `ci/test_legacy_feed_privacy_postgres.py` | The held legacy-feed privacy candidate with source-derived visibility/profile-lock helpers; claim-backed synthetic `auth.uid()`; simplified profiles/privacy/friendships/follows/blocks/posts/reactions/comments; audience/block/profile-lock/photo-discovery/compatibility assertions. | Auth users, MFA, JWT signature/claims validation, Auth sessions/revocation, PostgREST hooks, Storage, Realtime, full base schema, full 112-migration replay, production equivalence. |
+| `ci/run_isolated_database_validation_native_postgres.sh` | Starts a disposable local PostgreSQL stack (configured to exclude Auth, Realtime, Storage, REST and other services), creates two allowlisted databases, runs the two focused suites, and attempts teardown on success/failure. | It does not itself provision a complete Supabase platform stack; its configured exclusions mean platform dependencies outside the narrow fixtures are not tested. Its lifecycle behavior also remains unverified until actually executed. |
+
+## Validation tier classification
+
+| Tier | Suitable checks | Required environment | Current status |
+|---|---|---|---|
+| A — Source/static | Migration filename/order inventory; direct dependency tags; ACL/policy/function source contracts; fixture isolation guards; loopback URL validation; no-ledger-write and cleanup source guards. | Repository + Python | Source inspection only for this expanded matrix; do not count as PostgreSQL acceptance. |
+| B — Focused synthetic PostgreSQL | Friend/group push candidate; legacy-feed privacy candidate; their narrow assertions and offline capture behavior. | Disposable PostgreSQL 17; current fixture and runner | Existing workflow is configured; latest runs 51895387132 and 51895390787 failed before runner allocation (runner_id=0, steps=[]). No Tier B suite execution evidence. |
+| C — Supabase platform integration | Auth user lifecycle, verified JWT claims, role mapping, MFA factors/AAL, session revocation, PostgREST pre-request hook, Storage buckets/objects/policies/path helpers, Realtime publication/auth, Vault and pg_net service semantics. | Disposable Supabase-compatible stack with Auth, REST/PostgREST, Storage, Realtime and required extensions/services enabled; synthetic accounts and empty secrets only | Disposable project created; 28/29 catalog probes present after enabling pg_cron/pg_net and applying the MFA migration-specific platform probe. Auth/PostgREST request flows, Storage API, Realtime delivery, scheduled execution, HTTP delivery and full service semantics remain untested. |
+| D — Full migration replay | Authoritative pre-history baseline + all 112 ledger-mapped migrations in exact order + separately scoped forward candidates + catalog/data invariants and rollback/recovery. | Disposable full Supabase-compatible environment and authoritative schema baseline | Blocked: authoritative base DDL/provenance remains missing; no full replay bootstrap may be fabricated. |
+
+## Execution order and gates
+
+1. Keep the two existing focused suites as Tier B acceptance tests. When a runner becomes available, execute both on fresh isolated databases and capture logs plus successful/failed teardown evidence.
+2. Build an isolated Supabase-compatible Tier C environment. Verify platform objects before migration execution: Auth schemas/tables/functions/roles, PostgREST role switching and pre-request hook, Storage schemas/helpers/buckets/objects, Realtime publication, Vault and pg_net. Do not use production credentials or data.
+3. Add dedicated Tier C tests for Auth users/JWT/MFA/session behavior, Storage upload/object ownership/policy/delete behavior, Realtime publication/authorization, and worker integration with local-only HTTP capture.
+4. Do not claim Tier D until an authoritative pre-history schema baseline is recovered from an approved existing artifact and the exact ordered replay succeeds. The tracked-only posts foundation and two forward candidates must retain their separately documented provenance/status. Never fabricate a live migration-ledger row.
+
+This document was compiled from the complete 115-file GitHub migration tree and targeted repository code-search results, plus inspection of both focused SQL fixtures, their Python runners, the native isolated runner, the isolated workflow, and the MFA/session migrations. Search-hit tags are evidence of direct references; they are not a SQL AST dependency analysis and cannot prove that untagged files have no transitive platform dependencies.
+
+A disposable Supabase PostgreSQL 17.12.0.012 catalog query was executed successfully (29 probes: 20 present, 9 absent). No SQL parser, migration replay, Python integration suite, teardown test, Auth/PostgREST request flow, Storage API test, Realtime delivery test, cron/pg_net execution, production DB access, or production export was executed. Keep the milestone OPEN.
+
+### Additional source-search results
+
+The targeted `service_role` search surfaced these 17 migration files: `20261202052806`, `20261202054049`, `20261202055708`, `20261202062555`, `20261202062732`, `20261202064310`, `20261203064624`, `20261203080308`, `20261204064129`, `20261204070906`, `20261204074916`, `20261205120746`, `20261206034241`, `20261206035038`, `20261201170824`, and `20261202094527`. The search result reported 17 matches; the visible result list contained 16 paths, so the seventeenth file is intentionally not guessed here. This illustrates why search-hit totals are not treated as an exhaustive AST-derived inventory.
+
+The broad `storage.` search additionally surfaced `20261204070906_nexo_profile_lock_privacy_enforcement.sql`; it is tagged as a generic Storage platform reference even though it was not in the narrower `storage.objects`, `storage.buckets`, or `storage.foldername` result sets.
+
+## 26 December 2026 — Disposable Supabase platform preflight (runtime evidence)
+
+**Environment:** newly created disposable Supabase project `NEXO-Isolated-DB-Validation`, project ref `bltdihxanlahiqbzquvc`, region `ap-south-1`, PostgreSQL 17.12.0.012, status `ACTIVE_HEALTHY`. The project is separate from the production NEXO project. The following catalog checks were read-only SELECTs; no migrations, schema changes, secrets, synthetic rows, or live user data were applied.
+
+**Result:** 29 catalog probes: 20 available and 9 absent.
+
+| Platform prerequisite | Observed result | Required treatment before replay |
+|---|---|---|
+| Roles `anon`, `authenticated`, `service_role`, `authenticator` | All present | Use the real Supabase roles. Verify effective role switching/grants through PostgREST; catalog presence alone is insufficient. |
+| Auth schema, `auth.users`, `auth.mfa_factors`, `auth.sessions` | Present | Do not synthesize these relations in the Supabase-compatible test. Add synthetic test users/factors/sessions only through an isolated Auth test path; verify JWT claims and session revocation through actual requests. |
+| `auth.uid()`, `auth.jwt()`, `auth.role()` | All present | Exercise through real authenticated/anonymous PostgREST requests. A direct SQL session or claim GUC stub is not equivalent to JWT verification and role mapping. |
+| Storage schema, `storage.objects`, `storage.buckets`, `storage.foldername(text)` | Present | Keep actual Storage-owned relations/helpers. Use disposable buckets and synthetic objects for policy/upload/ownership/delete tests; do not create fake replacement tables over the platform schema. |
+| Realtime schema and `supabase_realtime` publication | Present; publication is not configured for all tables | Verify migration-specific publication membership, RLS/authorization and actual Realtime delivery separately. Do not replace the publication with a dummy schema. |
+| Vault schema, `vault.decrypted_secrets`, `supabase_vault` extension | Present | Keep test Vault empty. Where worker tests need credentials, use a no-secret stub or synthetic inert values only in a disposable harness; never copy production secrets. |
+| `pg_cron`, `cron` schema, `cron.job`, `cron.schedule` | All absent | Try supported extension enablement only in this disposable project. If unavailable, use a documented inert cron shim for DDL/function tests and separately test scheduler semantics; never claim cron execution from a stub. |
+| `pg_net`, `net` schema, `net.http_post` | All absent | Try supported extension enablement only in this disposable project. Otherwise use the existing local HTTP-capture shim for offline queue tests; test actual pg_net delivery separately in a compatible environment. |
+| PostgREST current pre-request setting and authenticator role-level `pgrst.db_pre_request` | Both absent | Configure only on disposable PostgREST-compatible runtime, then verify the hook runs for authenticated requests. A catalog-only role setting or direct function call is not an end-to-end substitute. |
+
+The `authenticator` role has baseline settings for statement/lock timeout and preload libraries, but no `pgrst.db_pre_request` entry. The Realtime publication exists with `puballtables=false`. The Vault schema/relation and extension exist, but this probe did not inspect secret values and no secret was inserted by this work.
+
+**Migration groups affected:** Auth identity is widespread (83 direct `auth.uid()` source hits); Auth user foreign keys occur in 14 files; MFA/AAL enforcement is in `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql`; session lifecycle/revocation is in `20261204065511_nexo_per_session_management_and_revocation.sql). Storage dependencies span posts/media, messages, stories, albums, broadcast, profile and comment-media migrations. Realtime publication/authorization dependencies include call and notification migrations. Cron scheduling occurs in `20261201170824`, `20261202052806`, `20261202064310`, `20261202094527`, and `20261203080308`. Vault/HTTP worker dependencies include the message-expiry, story, call-cleanup and push-dispatch migration paths. The per-file table above remains the source inventory; these groupings are a runtime prerequisite map, not a complete SQL AST dependency graph.
+
+**Execution boundary:** the expanded SELECT probe was executed against the disposable project's PostgreSQL database and returned the 29 rows above. The repository's psql script includes \\pset client directives, so the same SELECT body was sent through the Supabase SQL execution interface without those client-only directives. No Python regression suite, focused fixture, migration replay, rollback, cleanup lifecycle, PostgREST request, Auth API flow, Storage upload, Realtime delivery, cron job, or pg_net request has yet been executed. Do not mark the milestone complete.
+
+## 26 December 2026 — Focused PostgreSQL workflow recheck
+
+- The two isolated database workflow runs triggered by the preflight source changes, `51895387132` and `51895390787`, both failed before runner allocation. Both job records report `runner_id=0`, empty runner name and `steps=[]`.
+- No Python source guard, shell runner, PostgreSQL service, fixture, or acceptance assertion executed in either run. These results confirm the GitHub-hosted runner allocation blocker persists; they are not test failures.
+- The Supabase disposable project is not a safe substitute for Tier B focused fixtures: the fixtures intentionally create synthetic `auth.uid()` and HTTP capture objects, while a genuine Supabase project owns the Auth, Vault and net schemas. The Python runners also explicitly reject non-loopback database URLs. Do not bypass those safety boundaries.
+- Tier B friend/group and legacy-feed PostgreSQL acceptance remain unexecuted. Tier C catalog and the isolated MFA DDL probe have actual PostgreSQL evidence, but no Auth/PostgREST request or Storage/Realtime service flow was tested.
+
+# Source: docs/MIGRATION_ORDER_RECONCILIATION.md
+
+# Migration filename and live-ledger order reconciliation
+
+**Audit date:** 8 December 2026  
+**Scope:** Read-only comparison of `docs/MIGRATION_RECONCILIATION.csv`, tracked migration filename prefixes and the live Supabase migration ledger for project `ruerfdxpbywfyqtgzopi`.
+
+## Verified inventory
+
+- Tracked repository migration files: **114**.
+- Live Supabase migration ledger rows: **112**.
+- Tracked files mapped to a live ledger row by canonical migration name: **112**.
+- Exact version-and-name matches: **36**.
+- Name-mapped but version-mismatched tracked files: **76**.
+- Tracked files without a live ledger row: **2** — `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- Live-only ledger rows: **0**. The original `20261202052806 / nexo_call_lifecycle_reliability` SQL is now restored to source.
+
+These counts reconcile as 36 + 76 = 112 mapped tracked files, plus two tracked files absent from the ledger; all 112 live ledger records now map to a tracked SQL source file.
+
+## Additional filename-prefix collisions
+
+The 114 tracked SQL files contain only 109 distinct 14-digit filename prefixes. Four prefixes are reused by multiple files:
+
+| Prefix | Files sharing the prefix |
+|---|---|
+| `20261202100000` | `nexo_call_participant_leave_finalize`; `nexo_custom_friend_list_audience` |
+| `20261202120000` | `nexo_call_atomic_lifecycle_transitions`; `nexo_member_follow_list_view` |
+| `20261202130000` | `nexo_call_transition_preserve_historical_join`; `nexo_chat_theme_preferences`; `nexo_posts_comment_management` |
+| `20261202140000` | `nexo_conversation_shared_albums`; `nexo_read_receipt_privacy` |
+
+This is five excess files beyond one file per unique prefix. The shared prefixes do not provide a unique timestamp order between those files. The lexical filename tie-break used for the comparison below is analytical only; it is not a verified historical deployment order.
+
+## Relative-order comparison
+
+For the 112 name-mapped tracked migrations, the audit compared tracked filename order (14-digit prefix, then filename as a deterministic tie-break) with the order of the corresponding records in the live migration ledger.
+
+- **12 adjacent order descents** occur in the tracked-file sequence: a file that appears later by tracked filename prefix has an earlier position in the live ledger than the preceding mapped file.
+- Across all mapped file pairs, there are **204 relative-order disagreements** between tracked filename order and live-ledger order.
+- Representative examples:
+  - `20261201181149_nexo_message_gif_storage_mime_support.sql` maps to live version `20261201181149`, but the later tracked file `20261201151722_nexo_message_requests_foundation.sql` maps to earlier live version `20261201151722`.
+  - `20261202064310_nexo_call_provider_cleanup_queue.sql` maps to `20261202064310`, while the later tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` maps to `20261202054049`.
+  - `20261203043614_nexo_public_app_update_bucket.sql` maps to `20261203043614`, while the later tracked `20261203030816_nexo_notification_push_block_guard.sql` maps to `20261203030816`.
+  - `20261203182102_nexo_posts_get_feed_favorites.sql` maps to `20261203182102`, while the later tracked `20261203170106_nexo_profile_photo_albums.sql` maps to `20261203170106`.
+
+The 204 figure counts pairs whose relative order differs; it is not a count of failed migrations or proof that a specific schema object is incorrect. The 12 adjacent descents are the sequence boundaries visible directly in the tracked-file order.
+
+## Safety interpretation and required next steps
+
+This is more than a uniform version-offset problem. The combination of 76 version mismatches, four duplicate local prefixes, 12 adjacent descents, 204 pairwise order disagreements and two tracked files without live ledger rows means that bulk-renaming files, inserting guessed ledger rows, deleting ledger history, or replaying the current migration directory could change migration order or reapply historical DDL.
+
+Do not:
+- mass-renumber or rename migration files to make their prefixes resemble the live versions;
+- insert, delete or edit live migration-ledger rows;
+- replay either tracked-but-unapplied migration based only on source presence or partial catalog equivalence;
+- apply a new production migration until the historical sequence is reconciled.
+
+The live-only call migration source is recovered directly from the read-only `supabase_migrations.schema_migrations.statements` record and restored as a tracked SQL file. The remaining safe path is to use the current Supabase CLI in a linked working copy to compare local and remote history read-only, verify the exact migration sequence and investigate the two tracked files absent from the ledger. Only after that work should a disposable non-production project replay the intended files and run security/integration suites. Do not use `migration repair`, `db push` or a guessed baseline to make the current histories appear aligned.
+
+**No live database object, ledger row, user data, Edge Function or repository migration SQL was changed during this audit.**
+
+## Supabase guidance cross-check
+
+The current Supabase troubleshooting guide states that migrations are applied sequentially, identifies timestamp conflicts as a migration-order problem, and says migration files should have unique timestamps; it also warns that later changes must receive later timestamps when they depend on earlier changes: [Supabase — Troubleshooting, “Migration order problems”](https://supabase.com/docs/guides/deployment/branching/troubleshooting#migration-order-problems). This independently supports treating the four duplicate-prefix groups and the measured relative-order drift as a replay blocker. The guidance's general rename/reset advice must not be applied blindly here because the live production ledger and historical deployment order are not yet reconciled.
+
+## Non-production environment availability
+
+A fresh read-only Supabase project inventory for the connected account returned one project, `NEXO` (`ruerfdxpbywfyqtgzopi`), and `list_branches` returned no development branches. This means no isolated non-production project or Supabase development branch is currently exposed by the connected account tools. It does not prove that an unrelated external project does not exist. Do not create a new project or branch as part of this audit; first settle the migration recovery path and obtain owner authorization for any new infrastructure or spend.
+
+## Preventing additional filename collisions
+
+Added `ci/check-migration-filenames.sh` and fixture regression coverage in `ci/test-migration-filenames.sh`. The guard:
+- validates every top-level migration filename against the 14-digit timestamp plus lowercase snake-case format;
+- permits only the exact four documented historical collision groups, and checks their exact membership so files cannot be added to or silently removed from those groups;
+- rejects any new duplicate timestamp prefix.
+
+The GitHub Actions workflow runs the fixture test and repository check immediately after checkout. The Codespaces APK builder runs the same checks before Gradle wrapper verification or Android build setup.
+
+Validation performed for this change:
+- `bash -n` passed for both scripts.
+- The fixture test passed: it accepted the documented baseline and rejected a new duplicate timestamp, a malformed filename, a removed legacy group member and an extra file added to a legacy collision group.
+- The tracked reconciliation CSV was checked against the naming rule: all 113 tracked SQL filenames are well-formed, with 108 distinct prefixes and exactly the four documented duplicate groups.
+- The real GitHub-hosted workflow has not executed the new steps yet; Build #1713 failed before checkout. The next working CI or the owner's Codespaces assembly will run the checks against the checked-out tree.
+
+This guard prevents future collisions but does not repair historical ledger ordering, prove actual production deployment order, or authorize migration replay.
+
+## Additional live object family — registration rate-limit database source
+
+The migration-order inventory above counts only tracked migration files and live migration-ledger records. A separate current-live schema review confirms `public.nexo_registration_check_limits` and `public.nexo_check_registration_availability(text,text,text)` exist, but no corresponding tracked migration source or named migration-ledger row has been recovered. A prior-session catalog export contains the full RPC definition and its normalized body was verified to match the live catalog exactly. The table's exact columns, primary key, RLS/policy state, table ACL, RPC ACL and later generic diagnostic trigger have also been documented in [EDGE_FUNCTION_SOURCE_AUDIT.md](EDGE_FUNCTION_SOURCE_AUDIT.md).
+
+This recovery narrows the unknowns to the original table/function migration and its deployment ordering/side effects; it does not resolve the migration history. It is deliberately excluded from the 113 tracked-file / 112 live-ledger arithmetic above because no source migration file or corresponding ledger record has been identified. Do not synthesize a historical migration or use this partial definition export as permission to apply DDL.
+
+## 8 December 2026 — Live-only call lifecycle migration residual scheduler
+
+A deeper read-only comparison narrows the migration's surviving footprint but confirms one concrete live-only side effect:
+
+**Active expiry cron job not represented in tracked migrations**
+- Live `cron.job` contains job ID `4`, owner `postgres`, name `nexo-call-expiry-every-minute`, schedule `* * * * *`, active `true`, command `select public.nexo_calls_expire_stale_invitations();`.
+- A repository-wide GitHub code search for the exact job name returned no match. Search for `cron.schedule` found only the tracked Stories expiry, call-provider cleanup, message-expiry and daily-birthday schedules; none creates the call-expiry job.
+- Tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` defines/revokes/grants the expiry RPC but does **not** create or update a cron schedule. Therefore the live schedule cannot be reproduced from that tracked file.
+
+**What the deeper catalog comparison does establish**
+- Live `call_sessions` and `call_participants` columns, baseline constraints and indexes match `20261202033109_nexo_audio_video_calls.sql`.
+- Live `call_provider_cleanup_jobs`, its columns/constraints/index, service-role queue/claim/complete/fail functions, terminal-status enqueue trigger and provider-cleanup cron are explained by `20261202064310_nexo_call_provider_cleanup_queue.sql`, including that migration's terminal-call backfill.
+- The live bodies of `nexo_calls_expire_stale_invitations`, `nexo_call_participant_leave`, `nexo_call_transition` and `nexo_call_queue_provider_cleanup` match their corresponding tracked later migration definitions after whitespace normalization.
+- The additional `nexo_diagnostic_audit_trigger` overlays on the call tables are introduced by the tracked app-wide diagnostic audit migration. The missed-call notification function/trigger are introduced by tracked notification migrations. The AAL2 policy overlay is part of the later tracked MFA enforcement migration. These later overlays are not attributed to the live-only lifecycle row.
+
+**Interpretation:** several live lifecycle routines were replaced or extended by later tracked migrations, but the active call-expiry cron schedule remains a production side effect for which no tracked migration source has been found. This is enough to reject the claim that the live-only migration is fully superseded. Do not synthesize a migration, remove/unschedule the production job, baseline the row, or mark it reconciled. Its original source, precise introduction time/order and any remaining historical DDL/backfill effects remain unknown.
+
+No production database, cron job, migration ledger row, table, function, grant or user data was changed.
+
+### Expiry scheduler runtime evidence (read-only, 8 December 2026)
+
+The live cron.job row is not merely configured: the cron.job_run_details snapshot for job ID 4 reports **1,440 runs in the preceding 24 hours, all 1,440 succeeded and zero non-successful runs**. First inspected run: 2026-12-07 04:17:00.046525+00; latest inspected run: 2026-12-08 04:16:00.153515+00; average runtime approximately 0.0129 seconds; longest runtime approximately 0.371 seconds.
+
+This proves the live expiry scheduler is actively executing. It does not prove that any call rows were expired: pg_cron's return_message = '1 row' reports the single scalar function-result row, not the integer value returned by the expiry function. No call/session row contents were queried for this check.
+
+The scheduler's creator remains unknown. The missing live-only migration is temporally adjacent in the ledger, but absent tracked source alone cannot distinguish a migration-created job from a manual dashboard/SQL operation. Keep the scheduler as an unexplained live side effect and preserve the no-baseline/no-replay gate.
+
+## GitHub pull-request history check — live-only call migration
+
+A search of all pull requests in the current repository for `call`, `calling`, `RealtimeKit`, `audio video`, `expiry`, `cron`, `provider cleanup`, `missed call` and `nexo_call_lifecycle_reliability` found only PR #2 (“Add app-wide diagnostics and improve call/realtime tracing”) for call/RealtimeKit terms. Its merged diff contains the app-wide diagnostics/audit migration and Android tracing changes, but no `nexo-call-expiry-every-minute` cron definition and no `nexo_call_lifecycle_reliability` source file. No call-expiry/provider-cleanup PR was found in the repository's available PR search results.
+
+This confirms the currently accessible PR record does not recover the missing migration, but does not exclude a manually applied SQL script, a deleted branch/commit outside the PR search index, or a deployment artifact not stored in GitHub. Keep the live-only migration unresolved.
+
+## 9 December 2026 — CLI v3-safe read-only ledger recheck
+
+- A fresh read-only Supabase project check reports NEXO as `ACTIVE_HEALTHY` on PostgreSQL `17.12.0.002`.
+- The Supabase migration-list API returned **112** live records, latest `20261206035038 / nexo_messaging_idempotent_text_send_contract_fix`.
+- Reconciled the current CSV's full `live_version + live_name` pairs against the live ledger: **113** tracked SQL files; **111** mappings present in the live ledger; **35** exact timestamp-and-name matches; **76** mapped version drifts; **2** tracked files without a live ledger row (`20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`); and **1** live-only row (`20261202052806 / nexo_call_lifecycle_reliability`). No tracked CSV mapping was stale. These counts agree with the earlier reconciliation; they do not explain the original deployment order or recover missing historical SQL.
+- Supabase's 4 November 2026 CLI v3 breaking-change notice says database commands, including `migration list`, target the local stack by default. For the next **read-only remote** CLI comparison, first check `supabase --version`, ensure the intended project is linked, then use `supabase migration list --remote`. Do not rely on the CLI v2 default or omit the target flag. The current Supabase CLI reference describes the command as comparing local migration files with the remote `supabase_migrations.schema_migrations` history.
+- Do not use `migration repair`, `db push`, `db pull`, `db reset` or any DDL to force the histories to match. The missing live-only call migration still has an unexplained active expiry-cron side effect, so its provenance gate stays open.
+- Evidence sources: [Supabase CLI v3 breaking-change notice](https://supabase.com/changelog?types=breaking-change) and [Supabase migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list).
+- This was a metadata/catalog/CSV comparison only. No migration command was run, no migration file was altered, and no live database object or ledger record was changed.
+
+## 9 December 2026 — Static migration-report inventory guard
+
+A repository-side validation guard was added at ci/migration_reconciliation_guard.py, with its standard-library regression suite in ci/test_migration_reconciliation_guard.py. The guard checks that every top-level tracked SQL migration has exactly one CSV local_file row, that there are no unknown or duplicate local rows, that live migration versions/names are syntactically valid and versions are unique, and that each version_and_name_exact value is arithmetically consistent with the recorded local filename and live version/name pair. It also validates the two classes of intentionally unmatched record: tracked files with no live-ledger mapping and live-only ledger rows.
+
+The latest repository-tree/CSV inspection found 113 tracked SQL files and 113 corresponding local-file rows, 111 mapped records (35 exact and 76 non-exact), two tracked files without a live mapping, and one live-only row. The guard is wired into the Codespaces APK builder and Android Actions workflow. Its fixture suite completed 11 cases in an isolated scratch runtime; the repository-backed test was skipped there because no complete checkout was mounted. A current-main Codespaces run is still needed to execute all 12 test methods, including the live repository CSV/file check.
+
+Scope boundary: this guard validates only the local migration inventory and its checked-in report. It does not query Supabase, prove whether a migration executed, establish deployment order, validate SQL object equivalence, recover the live-only call lifecycle migration or explain the active nexo-call-expiry-every-minute scheduler. The 113/112/111/35/76/2/1 historical reconciliation remains open; no migration, ledger row, schema object or production scheduler was modified.
+
+## 10 December 2026 — Pre-recovery read-only production-ledger recheck (superseded by the source-recovery audit below)
+
+- The connected NEXO project remains `ACTIVE_HEALTHY` on PostgreSQL `17.12.0.002`.
+- A fresh Supabase migration-list read returned **112** records, from `20261201102602 / nexo_posts_comments_read` through `20261206035038 / nexo_messaging_idempotent_text_send_contract_fix`. This is unchanged from the 9 December snapshot.
+- The repository reconciliation remains **113** tracked SQL files, **111** name-mapped live records, **35** exact timestamp/name matches, **76** mapped version drifts, **2** tracked files without ledger rows, and **1** live-only ledger row (`20261202052806 / nexo_call_lifecycle_reliability`). The two missing tracked rows remain `posts_foundation` and `nexo_friend_request_group_invitation_push`. No new live ledger entry appeared and no existing mapping became reconciled by this check.
+- A fresh development-branch inventory returned **zero** Supabase branches. The connected account therefore still exposes no isolated non-production branch/project for destructive SQL or social/messaging integration tests.
+- **Decision:** keep the migration replay/baselining gate closed. The 76 version drifts, four historical filename-collision groups, 11 adjacent order descents, 203 pairwise order disagreements, missing tracked rows and unexplained live-only call-expiry scheduler still require trusted deployment artifacts and an isolated replay target. Do not edit the production ledger, apply DDL, remove cron jobs, or create paid infrastructure to bypass the gate.
+- This was a read-only metadata check. No schema, migration history, Edge Function, cron job, Storage policy or user data was changed.
+
+## 10 December 2026 — Exact live-history source recovery and updated order audit
+
+A read-only query of `supabase_migrations.schema_migrations` confirmed that this table preserves the full applied SQL in its `statements text[]` column. The record `20261202052806 / nexo_call_lifecycle_reliability` contains exactly one statement and a null rollback array. That exact statement was restored as `supabase/migrations/20261202052806_nexo_call_lifecycle_reliability.sql`; no SQL was executed as part of recovery.
+
+The recovered statement:
+- creates the initial `nexo_calls_expire_stale_invitations()` SECURITY DEFINER function with an empty search path and 90-second expiry rule;
+- revokes execution from PUBLIC, anon and authenticated, and grants it to postgres/service_role;
+- replaces any existing `nexo-call-expiry-every-minute` job with a once-per-minute cron schedule invoking that function.
+
+A live read-only query confirms the scheduler remains active as job ID 4, named `nexo-call-expiry-every-minute`, schedule `* * * * *`, command `select public.nexo_calls_expire_stale_invitations();`. The current live function body is the later historical-join version in tracked `20261202054049_nexo_call_expiry_tracks_historical_join.sql` (it checks `joined_at is not null` and grants execution only to service_role). That later tracked file changes the function body and grant; it does not unschedule or recreate the cron job. This explains the scheduler's source and the later routine overlay without attributing an invented second side effect.
+
+Updated inventory after restoration:
+- **114** tracked SQL files; **112** live ledger records; **112** live-to-source mappings.
+- **36** exact version/name mappings and **76** mapped version drifts.
+- **2** tracked files still absent from the live ledger: `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- **0** live-only ledger rows.
+- **109** distinct filename prefixes and the same four documented duplicate-prefix groups.
+- Filename-order comparison against live ledger order now shows **12 adjacent descents** and **204 pairwise disagreements**. One additional inversion is directly explained by the recovered file prefix `20261202052806` sorting before the tracked incoming-call-push file prefix `20261202060000`, while the live ledger places incoming-call push (`20261202051440`) immediately before the recovered call-lifecycle record (`20261202052806`). This is evidence of historical filename/order drift, not permission to reorder or repair remote history.
+
+The source restoration and report updates are repository-only. No live schema object, function, grant, cron schedule, migration-ledger row or user data was changed. Migration replay, migration repair, forward DDL, and destructive tests remain blocked until the remaining history/order questions are resolved and an isolated non-production environment is available.
+
+## 10 December 2026 — Applied SQL source recovery (14 byte-exact files)
+
+The live migration-history inventory contains 112 rows, each with exactly one stored SQL statement and no non-empty rollback array. Fourteen mapped historical source files have been restored from the statement payloads and verified byte-for-byte against the corresponding statements[1] value. The complete file/version list is in docs/MIGRATION_SOURCE_DRIFT_AUDIT.md.
+
+This restores the original call-lifecycle cron statement, accepted-message-request preservation, the conversation-album delete RPC, and the original 10,000-character idempotent text-send migration. The later 4,000-character contract-fix migration remains unchanged.
+
+Inventory figures remain 114 tracked files, 112 live rows, 112 mappings, 36 exact timestamp/name matches, 76 version/name drifts, two tracked-only files, zero live-only rows, 109 distinct filename prefixes, 12 adjacent order descents and 204 pairwise disagreements. Source recovery does not reconcile migration timestamp/order drift or decide whether either tracked-only file is safe to apply.
+
+The connected account exposes only production NEXO and no development branches. No SQL was replayed, no migration ledger row was repaired, no forward DDL run, and no production object or user data changed. Continue with the documented Supabase CLI migration-fetch workflow from Codespaces, then complete a full order review and isolated replay only after a non-production target is available.
+
+## 10 December 2026 — Reproducible 112-row filename-order recheck
+
+- Re-read the current live migration list and reconciliation CSV. All 112 live ledger rows map one-to-one to tracked migration files. The two tracked-only files have no live-ledger sequence position and are excluded from pairwise order calculations.
+- Compared live ledger order to tracked filename order using the 14-digit prefix and then the full filename as a deterministic tie-break for the four shared-prefix groups. Result: **9 adjacent descents and 204 pairwise order disagreements**. The 36 exact filename/version/name matches and 76 filename drifts remain unchanged.
+- The earlier historical note's 12-adjacent-descent figure is not reproduced by this explicit 112-row method; the reason for that three-descent difference is not yet established. The 204 pairwise count is reproduced. Use 9/204 as the current method-defined result and retain the earlier 12 figure only as a historical snapshot until its calculation is traced.
+- The per-row sequence, filename rank, displacement and inversion count are recorded in `docs/MIGRATION_ORDER_AUDIT.csv` (commit `814d5b8ec8cb0a5fc3c2984e0b5152963121916a`). Four duplicate-prefix groups and both tracked-only migrations remain unresolved. No migration file was renamed, replayed or edited; no live ledger or production database state was changed.
+
+## 10 December 2026 — Prepared exact filename alignment plan
+
+- Prepared `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and `docs/MIGRATION_TRACKED_ONLY_PROVENANCE.md`. Of 112 ledger-mapped files, 36 already match; propose 59 prefix-only renames and 17 prefix+name renames. All 112 proposed destination names are unique and have no unrelated filename collisions. The four duplicate-prefix groups disappear under the proposed live-version prefixes. The two tracked-only files remain unchanged and outside the rename batch.
+- The rename operation is deliberately not applied: the posts foundation's true pre-ledger deployment position is unresolved, and the migration chain is not yet proven replayable from scratch. Once the baseline is recovered and an isolated target is authorized, perform all 76 path changes as one atomic Git tree commit, preserve every SQL blob byte-for-byte, and update the reconciliation CSV, audit manifests, filename guard and tests together.
+- Supabase's CLI migration-list reference explicitly says only timestamps are compared between local and remote history. The plan aligns both timestamp and recorded name for provenance clarity; no migration repair, db push, reset --linked, production DDL, schema mutation or ledger edit was run.
+
+## 10 December 2026 — Historical review and atomic filename alignment
+
+- The original `posts_foundation` Git commit (`a5b0127273f1788e76589a774f78f5454b913650`, 2026-12-01 10:16:43 UTC) has no associated GitHub push-workflow run. Repository workflows are Android/build automation and no Supabase migration-deployment workflow or relevant PR was found. The live migration ledger contains no posts base DDL. The tracked source's 12:00 timestamp fits between the 10:26 comment-reader migration and the first 16:06 posts-table ALTER, but timing alone does not prove that it was executed. Whether the base schema predated the ledger snapshot or was applied manually remains unresolved.
+- The tracked friend/group push source is absent from the live ledger and the legacy push-only triggers remain enabled. It remains pending and must be isolated-tested before any deployment.
+- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The two source-only migrations remain at their original paths and are explicitly held out.
+- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all 114 tracked prefixes are unique.
+- This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.
+
+## 13 December 2026 — Refreshed repository inventory and mapped-order verification
+
+A fresh read of the current `main` branch's migration directory and `docs/MIGRATION_RECONCILIATION.csv` confirms the post-alignment state:
+
+- **114** tracked SQL migration files and **114** unique, well-formed 14-digit timestamp prefixes; no duplicate prefixes or malformed filenames.
+- **112** CSV mappings have exact local filename / live version / live name identity. The CSV marks all 112 as `yes`.
+- **2** tracked-only files remain unmapped: `20261201120000_posts_foundation.sql` and `20261207090000_nexo_friend_request_group_invitation_push.sql`.
+- **0** live-only CSV rows.
+- Sorting the 112 mapped tracked filenames and their mapped live versions yields identical sequences: **0 mapped-order position mismatches**.
+
+This current inventory supersedes the earlier pre-alignment counts below that described 76 version drifts, four duplicate-prefix groups and nonzero pairwise order disagreements. Those entries are retained as dated historical audit notes, not current-state findings.
+
+The two tracked-only sources remain deployment blockers for different reasons: posts-foundation deployment provenance is unresolved, and friend/group push still requires isolated runtime acceptance. There is still no approval to replay either file or to apply production DDL. This repository inventory check does not establish a fresh end-to-end replay from an empty database.
+
+## 21 December 2026 — Current inventory correction
+
+The historical 114-file / two-tracked-only figures in earlier sections are snapshots from before the legacy-feed privacy forward-fix was added. Current `main` inventory is **115 tracked SQL files / 115 reconciliation rows / 112 live-mapped migrations / 3 tracked-only candidates**. The held candidates are `20261201120000_posts_foundation.sql`, `20261207090000_nexo_friend_request_group_invitation_push.sql`, and `20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+
+All 115 filename prefixes are unique. Only the 112 mapped files participate in the applied-order comparison; those reproduce the reconciled live order. The three tracked-only sources are excluded and must not be treated as applied. In particular, the legacy-feed file is a forward-only candidate, while the posts-foundation historical deployment provenance remains unresolved. This inventory update does not establish full replayability or authorize migration repair, replay, or production DDL.
+
+# Source: docs/MIGRATION_SOURCE_DRIFT_AUDIT.md
+
+# NEXO migration SQL source-drift audit
+
+**Audit date:** 10 December 2026  
+**Project:** production NEXO (ruerfdxpbywfyqtgzopi)  
+**Mode:** read-only history retrieval and repository source recovery. No migration was replayed.
+
+## Authoritative history
+
+The live supabase_migrations.schema_migrations table stores applied SQL in statements text[]. A read-only aggregate query over all 112 ledger rows returned exactly one statement per row (minimum and maximum cardinality both 1), zero null/empty statement arrays, and zero non-empty rollback arrays. This is a recoverable provenance source; the stored SQL was not executed against production.
+
+## Fourteen recovered source files
+
+Each of the following tracked files was read back from GitHub and compared byte-for-byte with the one live statements[1] value for its mapped ledger version. All 14 comparisons returned exact equality.
+
+| File | Live version | Recovered history |
+|---|---:|---|
+| 20261202052806_nexo_call_lifecycle_reliability.sql | 20261202052806 | Initial 90-second expiry function, grants and one-minute nexo-call-expiry-every-minute scheduler. |
+| 20261201153619_nexo_restrict_message_request_enforcement.sql | 20261201153619 | Preserves accepted message-request state and timestamps on conflict in both direct-message request paths. |
+| 20261201162051_nexo_messaging_inbox_controls.sql | 20261201162051 | Exact inbox-control SQL, including the recorded qualified aggregate call. |
+| 20261201175904_nexo_messaging_inbox_summaries.sql | 20261201175904 | Exact inbox summary RPC and function comment metadata. |
+| 20261202075035_nexo_conversation_shared_albums.sql | 20261202075035 | Missing nexo_albums_delete(uuid) RPC and its execute ACL. |
+| 20261202183738_nexo_app_wide_diagnostic_audit.sql | 20261202183738 | Exact diagnostic audit trigger routine and declarations. |
+| 20261203164635_nexo_feed_reposts.sql | 20261203164635 | Exact applied repost RPC. |
+| 20261203181117_nexo_feed_preferences_favorites.sql | 20261203181117 | Exact favorites, feedback and snooze migration. |
+| 20261203181528_nexo_feed_preferences_apply_all_scopes.sql | 20261203181528 | Exact feed-scope SQL function bodies and delimiters. |
+| 20261203182102_nexo_posts_get_feed_favorites.sql | 20261203182102 | Exact favorite-feed function and joins. |
+| 20261206034241_nexo_messaging_idempotent_text_send.sql | 20261206034241 | Initial applied idempotent-send implementation: 10,000-character guard and original profile/membership checks. |
+| 20261201164809_nexo_discreet_restrict_friend_messaging.sql | 20261201164809 | Exact recorded restriction/messaging implementation and variable declarations. |
+| 20261202094527_nexo_stories_foundation.sql | 20261202094527 | Exact Story foundation, including table-comment metadata. |
+| 20261203080308_nexo_mentions_birthdays_story_notifications.sql | 20261203080308 | Exact applied mention/birthday/story notification trigger statement. |
+
+Commits: original call-lifecycle source recovery 2e550809e1d84c78f4e65d8bbfd31fd062152d8a; ten mapped source recoveries 1cfb84b4a501f260f974104922d1c91adeaaf67d; final three 3babbcb2d5e646326e8fc02fe0d831b2103f64b1.
+
+## Historical sequence preserved
+
+The first idempotent text-send migration (live version 20261206034241; tracked filename prefix 20261206090000) installed the 10,000-character guard and its original membership checks. The subsequent 20261206035038 / nexo_messaging_idempotent_text_send_contract_fix migration changes that function to the 4,000-character contract and later account/membership checks. The later migration's tracked source already matches its live statement and was not changed. Restoring the first file preserves the applied two-step history.
+
+The original call-lifecycle statement creates the one-minute expiry scheduler. The later tracked 20261202054049_nexo_call_expiry_tracks_historical_join.sql changes the expiry function body/grant but does not remove that scheduler.
+
+## Inventory and remaining blockers
+
+- 114 tracked migration files; 112 live ledger rows; 112 live-to-source name mappings.
+- 36 exact timestamp/name mappings and 76 timestamp/name drifts.
+- Two tracked files still have no ledger row: 20261201120000_posts_foundation.sql and 20261207090000_nexo_friend_request_group_invitation_push.sql.
+- Zero live-only ledger rows.
+- The four documented duplicate-prefix groups remain; there are 109 distinct filename prefixes.
+- Filename-prefix order versus ledger order still shows 12 adjacent descents and 204 pairwise order disagreements.
+
+The 14 recovered files solve missing/overwritten SQL source for those individual applied rows; they do not solve the 76 timestamp drifts, establish the original full deployment order, or decide whether either tracked-but-unapplied file should be applied.
+
+## Runtime connection retirement
+
+The historical migration-source audit above was performed against the former production project `ruerfdxpbywfyqtgzopi`. That project is retired as an application/database target. The repository helper `ci/audit-live-migration-history-codespaces.sh` has been removed so a future Codespaces run cannot reconnect to the former project through `NEXO_SUPABASE_DB_URL`.
+
+Do not recreate that helper or restore a connection secret for the former project. The historical 112-row comparison and source-drift findings remain documentation only. Any future live database operation must explicitly target the current production project `jkulhszqwgfuyqnqhnes` or an approved disposable non-production project, with the target validated before connecting. No production migration ledger rows are to be rewritten as part of this retirement.
+
+Old-project identifiers retained elsewhere in this report and in safety tests are historical evidence or negative safety assertions; they are not connection targets.
+
+## 10 December 2026 — posts_foundation provenance and live-footprint audit
+
+### Migration-history query
+- Confirmed the original tracked source was added in Git commit `a5b0127273f1788e76589a774f78f5454b913650` on 1 December 2026; the main-branch blob is identical to the historical feature-branch copy.
+- Searched all 112 live migration statements using exact DDL/function patterns. Result: **zero** live statements define `CREATE TABLE public.posts`, `CREATE TABLE public.post_reactions`, or `CREATE TABLE public.post_comments`; **zero** live statements define `public.nexo_posts_create(...)` or the legacy `public.nexo_posts_get_feed(...)`. This is stronger than the prior broad substring search; it avoids counting later foreign-key references or similarly named functions such as `nexo_posts_create_draft`.
+- One later live migration (`20261203165034 / nexo_repost_interaction_authorization`) does define/redefine `nexo_posts_toggle_reaction` and `nexo_posts_add_comment`; those function definitions do not account for the missing base-table DDL or base create/feed RPCs.
+
+### Current live base-table footprint (read-only)
+- `public.posts`, `public.post_reactions`, and `public.post_comments` all exist.
+- Their base columns/constraints are recognizable, with later extensions: `posts.shared_post_id`, a `draft` status and relaxed zero-length lower caption bound; `post_comments.parent_comment_id` and thread indexes; later feed cursor/share indexes.
+- All three tables have RLS enabled, no policies, and no direct anon/authenticated table grants. The table boundary is therefore not direct PostgREST table access; clients rely on authenticated RPCs.
+- Aggregate row counts only (no row contents read): **7 posts**, **11 reactions**, **6 comments**. Existing production data shows the feature is in use, but does not prove which historical mechanism created the base schema.
+
+**Conclusion:** the live database contains the posts foundation objects, but the original migration's application event is not represented in the current 112-row ledger and cannot be attributed to another stored migration statement from this audit. Possible explanations such as a direct SQL/dashboard application or a lost ledger entry cannot be distinguished from current evidence. Keep `posts_foundation` as tracked-source-only / deployment-provenance-unresolved. Do not replay it, insert a guessed ledger row, or mark it applied merely because the objects exist.
+
+### Legacy feed RPC security follow-up
+The current live `public.nexo_posts_get_feed(integer,integer)` remains `SECURITY DEFINER`, EXECUTE for authenticated, not anon. Exact catalog inspection confirms that its body has no call to `nexo_posts_can_view_post`, no `nexo_profile_lock_blocks_view`, and no `user_blocks` predicate. It checks audience visibility (public/friends/followers) but does not enforce the shared active-author/profile-lock/block/recursive-share boundary. The function is therefore a confirmed legacy privacy-boundary gap.
+
+Repository search confirmed current `LiveFeedScreen` uses `PostsRepository.loadFeedCursor` / `nexo_posts_get_feed_cursor`; the legacy function remains in the repository's older method/test surface and can still be invoked through the authenticated RPC endpoint. `supabase/tests/social_messaging_integration_test.ts` contains profile-lock and block regression assertions for this legacy RPC. The test has not run because no dedicated non-production test project/accounts are available.
+
+**Queued remediation:** after CLI history/order reconciliation, author a forward migration that preserves the existing signature/return contract but adds `public.nexo_posts_can_view_post(p.id)` (or retires the RPC only after old-client compatibility is verified). Preserve the function owner, SECURITY DEFINER mode, empty search path and grants unless reviewed otherwise. Run the two-account profile-lock/block/shared-post test against a disposable non-production project before deployment. No production change was made in this audit.
+
+## 10 December 2026 — Friend-request/group-invitation push migration audit
+
+The tracked-only source 20261207090000_nexo_friend_request_group_invitation_push.sql was compared read-only with the current live trigger catalog.
+
+### Current live trigger state
+- friend_requests has enabled nexo_notifications_friend_request_insert and nexo_notifications_friend_request_accepted inbox triggers, plus enabled legacy nexo_push_friend_request_insert.
+- group_invitations has enabled nexo_notifications_group_invitation_insert, the existing Realtime invitation trigger, plus enabled legacy nexo_push_group_invitation_insert.
+- The current nexo_notifications_on_friend_request and nexo_notifications_on_group_invitation trigger functions write inbox rows through nexo_notifications_record but do not enqueue FCM pushes. The current acceptance function does enqueue a push, but uses the legacy sender_id route payload.
+- member_notifications has only its diagnostic-audit trigger in the live catalog; there is no generic trigger that dispatches FCM from every inbox insertion.
+- The legacy push-only functions nexo_push_on_friend_request and nexo_push_on_group_invitation are SECURITY DEFINER but have no direct EXECUTE permission for authenticated, anon or PUBLIC. Their effect is through the enabled table triggers.
+
+### Queue/writer compatibility
+- The live unique index uq_nexo_push_event_device on push_notification_queue enforces uniqueness for (recipient_id, device_id, notification_type, payload ->> 'event_id') whenever event_id is present.
+- The live integer-priority overload of nexo_notifications_record(uuid,uuid,text,text,integer,text,text,text,uuid,text) exists. It validates priority and delegates to the smallint implementation.
+- nexo_push_enqueue_to_active_devices(uuid,text,text,text,jsonb) exists; it enqueues to active devices and attempts a batched immediate worker dispatch with scheduled-worker fallback. Both writer RPCs are SECURITY DEFINER and deny direct authenticated/anon execution. The new tracked trigger functions call them under their own SECURITY DEFINER context.
+
+### Tracked source design
+The unapplied migration:
+- upgrades the existing friend-request inbox trigger function to enqueue a normalized push only when nexo_notifications_record returns an accepted inbox notification ID;
+- does the same for group invitations, including a group-title-aware notification/push body;
+- upgrades friend-request acceptance route metadata from legacy sender_id to target_id plus target_type='profile';
+- drops the two legacy push-only insert triggers to remove the old payload path and prevent duplicate enqueues.
+
+This is not a deployment approval. The source migration is absent from live history and has not been applied. No migration or trigger was changed. Keep it pending until the full migration version/order reconciliation is complete and the new trigger path passes isolated two-account push-delivery, preference-disable, blocked-user, event-deduplication and route-navigation tests. Production remains read-only.
+
+## 10 December 2026 — Registration rate-limit partial source recovery
+
+The prior-session Library artifact `Pasted text(3).txt` was located again and read. Its full 2,777-character definition for `public.nexo_check_registration_availability(text,text,text)` matches the current live `pg_get_functiondef` exactly after CRLF/LF newline normalization.
+
+A new exact-pattern scan of all 112 live migration statements found zero definitions for `CREATE TABLE public.nexo_registration_check_limits` and zero definitions for `CREATE OR REPLACE FUNCTION public.nexo_check_registration_availability`. This confirms the previous finding that the table's original creation migration/source is missing from the migration inventory. The current table schema is exactly three columns (`ip_hash` PK, `window_started_at timestamptz default now()`, `request_count integer default 0`), RLS enabled, no policies, only the PK index, and no direct anon/authenticated grants. The function is SECURITY DEFINER with empty search_path and service_role/postgres-only EXECUTE. No registration cleanup cron exists. Two rows remain in the table; both windows are expired and older than one day. No row contents or hashes were read.
+
+This is partial source recovery for the RPC body. It does not identify the original table-creation statement, version/name, deployment order or any additional side effects. Do not synthesize an original migration, modify live history, execute DDL or delete the stale rows. Keep bounded stale-hash cleanup as a future forward migration after linked CLI reconciliation and non-production replay.
+
+## Codespaces CLI audit workspace configuration
+
+This section records a historical, retired workflow. The former helper and its remote migration-fetch/list commands are no longer present in the repository. Do not recreate the helper, configure its former Codespaces secret, or run any command against the retired project. Historical command examples below are archival evidence only.
+
+## 10 December 2026 — IPv4-compatible Supabase migration audit connection
+
+- The owner's latest Codespaces run passed the CLI bootstrap and temporary config.jsonc setup, then Supabase reported that the Codespaces network does not support IPv6. The read-only fetch could not connect using the project reference's direct database endpoint; no migration SQL was fetched and no database change occurred.
+- Historical note: the former helper once accepted `NEXO_SUPABASE_DB_URL` to connect to the retired production project. That helper has been deleted; this variable must not be configured or reused.
+- Do not add the former project's Session Pooler URL as a Codespaces secret. The old Opu connection has been disconnected; the current Supabase account should expose only the new NEXO project.
+- Any future database audit must explicitly target the current production project `jkulhszqwgfuyqnqhnes` or an approved disposable non-production project. Validate the target before connecting; do not reuse the retired helper or old credentials.
+
+## 10 December 2026 — Live migration SQL byte-integrity comparison
+
+- Bypassed the Codespaces IPv6 limitation without changing the audit script or production: used the connected Supabase integration for a read-only SELECT against `supabase_migrations.schema_migrations` and GitHub's read-only contents API for tracked migration blob metadata.
+- The live ledger returned 112 rows, each with exactly one stored SQL statement. All 112 rows map to a tracked migration source through `docs/MIGRATION_RECONCILIATION.csv`; the two tracked-only migrations remain outside the live ledger and there are no live-only rows.
+- Computed each live statement's Git blob SHA-1 using the canonical `blob <UTF-8-byte-length>\0<statement-bytes>` encoding and compared it with the GitHub blob SHA for its mapped tracked SQL file. Result: **69 exact byte matches; 43 byte mismatches**.
+- Breakdown: of 36 migrations whose tracked filename version/name exactly matches the live ledger, 17 are byte-exact and 19 differ. Of 76 filename version/name drifts, 52 are byte-exact and 24 differ. Every live row has one statement; no tracked source was missing.
+- The 43 byte mismatches are not automatically semantic SQL changes. Initial spot-checks include comment-only and final-newline differences as well as substantive source-length/content differences. Review each source diff before restoring or editing any migration. Do not overwrite sources blindly, rename migrations, repair the ledger or replay SQL as part of this audit.
+- Per-migration hashes, byte lengths, filename status and exact-match flags are recorded in `docs/MIGRATION_SQL_BLOB_AUDIT.csv` (commit `a6d59a2c1999632a432b29f0780629e542c578e3`). This operation executed SELECT only; no schema, data, ACL, cron or migration-ledger changes were made.
+
+## 10 December 2026 — SQL lexical-token equivalence review completed
+
+- Reviewed all 43 byte-mismatched live/tracked source pairs in batches against their live `statements[1]` payloads. A second lexical comparison strips SQL line/block comments, ignores insignificant whitespace, preserves quoted string values and quoted identifiers, tokenizes operators/punctuation, and applies PostgreSQL's case-folding behavior for unquoted identifiers.
+- Result: **43/43 byte-mismatched pairs have identical SQL token streams**. Together with the 69 byte-exact pairs, all **112/112 applied migrations have token-equivalent tracked SQL sources**. No executable SQL-token discrepancy was detected in the mapped sources.
+- This is a source-integrity check, not a PostgreSQL parser/type-check or a runtime test. It does not authorize replaying any migration. Keep the 43 tracked files unchanged; their raw-byte differences are comments/formatting/whitespace and should not be “recovered” by replacing source text.
+- Content provenance is therefore reconciled at token level. Remaining migration work is filename/version alignment and the four duplicate-prefix groups, while retaining the two tracked-only migrations as pending and preserving the unresolved deployment provenance of `posts_foundation`.
+
+## 10 December 2026 — Tracked-only migration provenance and filename-alignment plan
+
+- Completed a fresh read-only production catalog/history review. The connected Supabase account exposes one project (NEXO, ACTIVE_HEALTHY) and zero development branches. No non-production replay target is currently available; no new branch/project was created.
+- `20261201120000_posts_foundation.sql`: Git path history shows its only introduction commit `a5b0127273f1788e76589a774f78f5454b913650` at 2026-12-01 10:16:43 UTC. A precise regex scan of all 112 live migration statements found zero base CREATE TABLE statements for `public.posts`, `public.post_reactions`, or `public.post_comments`, and zero definitions for `nexo_posts_create` or `nexo_posts_get_feed`. Those tables and RPCs exist in production, but their original migration/deployment provenance is not in the current ledger. The first ledger migration, `20261201102602_nexo_posts_comments_read.sql`, references posts and comments before the tracked foundation's 12:00 filename prefix. Live tables contain later extensions and aggregate counts are 7 posts, 11 reactions and 6 comments; all three tables have RLS enabled, zero policies and no direct anon/authenticated table privileges. Do not replay, renumber or mark the foundation applied. The live legacy feed RPC remains authenticated-executable SECURITY DEFINER without shared profile-lock/block visibility checks; record as a separate forward-fix item after provenance/replay gates.
+- `20261207090000_nexo_friend_request_group_invitation_push.sql`: Git history shows initial addition on 7 December 03:23:09 UTC, accepted-friend route update at 03:23:42 UTC and legacy trigger cleanup at 16:49:50 UTC. It is absent from the 112-row ledger. The live inbox triggers for new friend requests and group invitations do not enqueue FCM; the old push-only triggers remain enabled on both tables. The acceptance trigger already enqueues but retains legacy route metadata. The integer-priority notification writer overload, active-device enqueue function and event-id deduplication index exist. Legacy push-only trigger functions have no direct anon/authenticated EXECUTE. Keep this migration pending for isolated two-account preference/block/deduplication/navigation tests; when ready, generate a new timestamp after the live ledger maximum rather than treating the 7 December prefix as applied history.
+- Prepared `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` and `docs/MIGRATION_TRACKED_ONLY_PROVENANCE.md`. Of 112 ledger-mapped files, 36 already match; propose 59 prefix-only renames and 17 prefix+name renames. All 112 proposed destination names are unique and have no unrelated filename collisions. The four duplicate-prefix groups disappear under the proposed live-version prefixes. The two tracked-only files remain unchanged and outside the rename batch.
+- The rename operation is deliberately not applied: the posts foundation's true pre-ledger deployment position is unresolved, and the migration chain is not yet proven replayable from scratch. Once the baseline is recovered and an isolated target is authorized, perform all 76 path changes as one atomic Git tree commit, preserve every SQL blob byte-for-byte, and update the reconciliation CSV, audit manifests, filename guard and tests together.
+- Supabase's CLI migration-list reference explicitly says only timestamps are compared between local and remote history. The plan aligns both timestamp and recorded name for provenance clarity; no migration repair, db push, reset --linked, production DDL, schema mutation or ledger edit was run.
+
+## 10 December 2026 — Posts-foundation dependency-window clarification
+
+The 10:26 live migration creates the PL/pgSQL comment-reader that refers to posts/comments, but does not alter those base tables. A read-only scan shows the first live migration that actually alters a base post table is 16:06 (`20261201160600 / nexo_posts_media_attachments`). The tracked foundation file's 12:00 prefix lies between them, so it is a plausible location in the historical sequence. This does not prove the foundation was executed or registered outside the migration ledger. Its deployment event remains unresolved; do not replay or mark it applied based on timestamp fit alone.
+
+## 13 December 2026 — Supabase CLI fetched-source lexical comparison
+
+A fresh read-only audit was run in Codespaces against production project `ruerfdxpbywfyqtgzopi` using Supabase CLI **3.6.0** and the shared Session Pooler.
+
+### Fetch and inventory results
+
+- Remote migration SQL fetched: **112 / 112**.
+- Reconciliation CSV live mappings: **112 / 112**.
+- Missing fetched files: **0**.
+- Missing tracked source files: **0**.
+- CLI byte-for-byte matches: **0 / 112**.
+
+The zero byte-match result is expected from the CLI fetch representation and is not, by itself, source drift. CLI 3.6.0 reconstructs each fetched file from the recorded `statements` array by joining statements with `";\\n"` and appending a final `";\\n"`. Representative fetched files showed one additional terminal semicolon and formatting/comment differences compared with repository sources.
+
+### Normalized lexical comparison
+
+A separate read-only Python comparison tokenized each migration, including dollar-quoted function bodies, while preserving string literals, quoted identifiers, SQL operators and comment hints. It ignored whitespace and ordinary SQL comments, normalized unquoted word case, and removed exactly one duplicate terminal semicolon token from each fetched CLI representation when the final two tokens were semicolons. The `pg-delta: transaction=false` directive was checked independently.
+
+| Check | Result |
+|---|---:|
+| Migrations compared | 112 |
+| CLI reconstructed byte matches | 0 |
+| Expected duplicate terminal semicolon removed | 112 |
+| Normalized SQL-token matches | **112** |
+| Normalized SQL-token mismatches | **0** |
+| Transaction-directive mismatches | **0** |
+
+**Interpretation:** the current fetched statement representations and the 112 mapped tracked sources have matching tokens under this normalizer. This resolves the earlier apparent source drift caused by CLI reconstruction and formatting/comments. The custom lexer is not a PostgreSQL parser and this comparison is not a formal proof of semantic equivalence, successful replay, migration deployment order, or the correctness of current production objects.
+
+The audit used only remote history fetch/list and local file reads. No production SQL was replayed; no migration was repaired or pushed; no production DDL, data, grant, cron job or ledger row was changed. Temporary evidence was preserved in the Codespaces workspace at the time of the run under `/tmp/nexo-migration-audit.yDobUr`; the path is ephemeral and should not be treated as a permanent artifact.
+
+## 13 December 2026 — Reproducible token-comparison tooling added
+
+The manual lexical comparison described above has now been converted into a reusable, standard-library-only tool:
+
+- `ci/compare_migration_sql_tokens.py` compares all mapped local/fetched migration pairs and writes `normalized-token-comparison.csv` plus `normalized-token-comparison.json`.
+- `ci/test_migration_sql_token_compare.py` contains 17 unit cases for whitespace/comments, identifier and literal preservation, dollar-quoted bodies, escape/Unicode strings, SQL operators and hints, nested comments, transaction directives and the one-semicolon normalization rule, plus inventory/evidence output.
+- The read-only CLI audit helper runs the unit suite and the inventory comparison after fetching the live migration files. The Codespaces builder, Android CI source checks and isolated native PostgreSQL runner also run the unit suite.
+
+**Historical verification note:** The 13 December comparator's original verification procedure referenced a now-retired Codespaces helper and Session Pooler secret. That connection workflow has been removed and must not be rerun. The recorded historical 112/112 comparison remains an archival result, not permission to reconnect to the retired project.
+
+## 15 December 2026 — New comparator execution result
+
+The owner ran the checked-in comparator through the read-only Codespaces audit helper. The comparator's 17 unit tests passed. The CLI fetched 112/112 remote SQL files and mapped 112/112 repository sources. The new normalized comparator returned **98 token matches and 14 token mismatches**, with zero transaction-directive mismatches and zero missing local/fetched sources. It wrote `normalized-token-comparison.csv` and `normalized-token-comparison.json` under `/tmp/nexo-migration-audit.VPXsqV`, then exited nonzero as designed.
+
+This does not overturn or reproduce the earlier manual 112/112 lexical comparison: it demonstrates that the newly implemented lexer has 14 differences from that manual result which need examination. The CSV includes the first differing token index and token pair for every mismatch. Inspect those exact rows first. Do not relax the comparison or call the source gate passed until each mismatch is understood and the corrected tool is rerun against the complete 112-file fetched set. The run remained read-only and did not alter production.
+
+## 15 December 2026 — Checked-in comparator passes full live-history audit
+
+The owner reran the corrected read-only Codespaces audit after fixing the DO-block language-default regression:
+
+- Comparator regression suite: **21 tests passed** (the audit runs this suite before the remote fetch/comparison and would stop on any test failure).
+- Supabase CLI-fetched production migration files: **112 / 112**.
+- Reconciliation CSV live mappings and tracked sources: **112 / 112**.
+- Normalized SQL-token comparison: **112 / 112 matched; 0 mismatches**.
+- CLI duplicate terminal semicolons normalized: **112**.
+- The audit completed with the explicit result: `Migration SQL token comparison: PASS (112/112 matched; 112 CLI duplicate terminal semicolons normalized).`
+
+This supersedes the preceding 15 December entry that recorded 98 matches and 14 mismatches. The correction was confined to the comparison tool: formatting and ordinary comments in executable dollar-quoted function/DO bodies are normalized as SQL code, while SQL string literals, quoted identifiers, operators, optimizer hints, and non-code dollar-quoted literals remain significant. Both bare `DO $$...$$` and explicit `DO LANGUAGE plpgsql $$...$$` forms are handled with PostgreSQL's default language preserved; explicitly different languages are not normalized to the default.
+
+The audit is still a conservative lexical comparison, not a PostgreSQL parser, semantic-equivalence proof, fresh replay or verification of current database objects. It used read-only migration fetch/list and local comparison. The audit output confirms **no database mutation command was run**. No migration repair, push, replay, production DDL, ledger update, data write or APK build occurred.
+
+**Next gate:** proceed with Compose instrumentation/emulator validation on the current `main` source. Keep the production migration no-write boundary. The two tracked-only SQL sources remain unapplied, and deployment ordering/replayability remains unresolved.
+
+## 21 December 2026 — Legacy offset feed privacy forward-fix prepared
+
+- Confirmed the legacy authenticated `public.nexo_posts_get_feed(integer,integer)` implementation originated in the tracked-only `posts_foundation` source and is still callable, although the current Home UI uses the cursor feed.
+- The old RPC's original query applies its own basic public/friends/followers predicate and returns profile name, username and photo fields without the later shared visibility helper. It therefore bypasses the later profile-lock and mutual-block protections and does not recursively enforce visibility of shared originals.
+- Added `20261221100000_nexo_legacy_feed_privacy_hardening.sql` as a forward-only replacement. It preserves the existing 11-column response contract, argument defaults, clamped limit/offset behavior, SECURITY DEFINER mode, empty search_path and authenticated-only EXECUTE grant. It uses `nexo_posts_can_view_post(p.id)` and the existing profile-discovery flags.
+- Added eight source-contract tests in `ci/test_legacy_feed_privacy_migration.py`; all eleven passed in a temporary local fixture, including dependency checks for the shared visibility/profile-lock helpers and the existing two-account profile-lock/block assertions. The existing `supabase/tests/social_messaging_integration_test.ts` includes two-account legacy-feed assertions for profile lock and block behavior.
+- Added the candidate as a third tracked-only row in the reconciliation CSV and filename-alignment plan. The applied ledger remains 112 rows; this candidate has no live version/name mapping and must not be counted as applied.
+- Added the test to the offline publisher-check workflow and Codespaces verification script. Backend migration/test changes are now excluded from the Android APK push workflow so they do not automatically request an APK build.
+- **Gate:** static source checks only. No PostgreSQL parse, full replay, two-account execution, production migration, APK build or publication occurred. Keep this migration unapplied until a disposable non-production baseline and two-account acceptance pass. The posts-foundation provenance blocker remains unresolved.
+
+## 21 December 2026 — Current tracked-only inventory reconciliation
+
+A later repository inventory supersedes the earlier 114-file / two-tracked-only snapshots in this document:
+
+- Current `main` contains **115 SQL migration sources** and **115 reconciliation CSV rows**.
+- **112** sources map one-to-one to the 112 live migration identities; **3** remain deliberately tracked-only: `20261201120000_posts_foundation.sql`, `20261207090000_nexo_friend_request_group_invitation_push.sql`, and `20261221100000_nexo_legacy_feed_privacy_hardening.sql`.
+- All **115** tracked filename prefixes are unique. The 112 mapped filenames reproduce the reconciled live migration order; the three held candidates are excluded from that applied-order calculation.
+- The third candidate is a forward-only compatibility/privacy fix. Its presence in Git does not mean it is applied. The two original tracked-only sources also remain absent from the ledger.
+- The posts-foundation provenance finding is unchanged: its introduction commit and plausible 12:00 sequence slot are known, but no authoritative deployment event or ledger statement proves it ran. Keep it held; do not replay, renumber, mark applied, or invent a baseline.
+
+Earlier 114/2 and 113/2 counts above are retained as dated audit snapshots, not current inventory. No production migration or database operation was performed by this reconciliation.
