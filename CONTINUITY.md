@@ -833,3 +833,19 @@ A repository implementation, deployment record, or source inspection alone does 
 - Correct full disposable replay order for the Settings & Privacy acceptance is now: `20261229160100_nexo_profile_companion_row_reliability.sql`, `20261221100000_nexo_legacy_feed_privacy_hardening.sql`, `20261229120000_nexo_post_interaction_visibility_hardening.sql`, then `20261229160000_nexo_content_audience_privacy_enforcement.sql` (with all other required base prerequisites already installed). Re-run the entire `security_invariants.sql` and `content_audience_security.sql` in that same disposable database after the ordered replay.
 - No migration was applied to the connected project; no persistent schema/data/Storage changes occurred. The connected project's identity as an isolated test target is not established by current available credentials, so it was not used for write/replay testing.
 
+
+
+## 30 December 2026 — Account-bound media operation audit
+
+- Continued the account-isolation review across Messenger attachments/album media, Cloudflare R2 media, post attachments, comment media, Story media, profile album media, group avatars, Marketplace listing images, and profile/cover photos.
+- Added `NexoSupabase.isCurrentAccount(client, slotId, userId)` as a common ownership fence. It requires the same active client instance, account slot, and authenticated user.
+- Messenger media uploads, album uploads, signed-URL creation, attachment downloads, and both attachment-forwarding paths now capture and reuse their originating Supabase client. Cloudflare media upload/sign/delete accepts that captured client instead of reading the global active client. Forwarded media is rejected if the source account changes before the destination upload starts.
+- Post and comment media resumable uploads now use a supplied owning client; registration and rollback use that same client. Story uploads and cleanup use the captured client. Profile album uploads/signing, post attachment signing, Story signed URLs, group avatar uploads, Marketplace image uploads, and profile/cover photo updates are also fenced against account changes.
+- Source commits include `1bee753d`, `4b3e21e8`, `623668b2`, `ef015314`, `7a053509`, `765b7769`, `28fee0e0`, `6b060250`, `9608d507`, `88af7bac`, `5bc46dd3`, `57d40f4e`, `d5db6153`, `9634b2e0`, `53a1e32f`, `902139dd`, and `37e3e785`. Follow-up compile fixes are in `e226df23` / `c4103732` (originating client passed to comment rollback) and `0283b5d3` (profile timeline custom-audience callback arity).
+- Android Actions run `#2934` on `37e3e785` reached Kotlin compilation and failed on two source integration issues: a missing client argument in comment rollback and the profile timeline's outdated two-argument edit callback. Both were corrected in subsequent commits. The later run `#2941` was cancelled by subsequent documentation/test pushes before reaching Android tests; no successful build is claimed for this checkpoint. A fresh run is expected on the latest mainline.
+- No production database, Storage objects, Edge Functions, APK publication, or release manifest were modified. APK publication remains behind the explicit manual approval gate.
+
+### Remaining checks
+- Obtain a non-cancelled Android JVM test + instrumentation compile + ABI build on the post-fix mainline.
+- Add/extend source regression tests for account-switch cancellation/cleanup where a stable test seam exists; current verification is code review plus existing attachment download contract coverage.
+- Continue reviewing remaining signed-URL readers and long-lived media UI state for stale result presentation after account changes.
