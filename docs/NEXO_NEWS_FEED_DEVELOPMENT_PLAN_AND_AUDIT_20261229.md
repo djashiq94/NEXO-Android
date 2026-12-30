@@ -187,4 +187,4 @@ Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, in
 - `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` remain SECURITY DEFINER/authenticated-executable and also lack those shared visibility/active-viewer/block checks.
 - `nexo_posts_get_feed_cursor` continues to call the shared visibility helper and check active viewer/blocks.
 - The two candidate migration versions are absent from `supabase_migrations.schema_migrations`. No production migration was applied.
-- The existing APK release gate now requires explicit workflow dispatch approval; no release was published by this implementation work.
+- The existing APK release gate now requires explicit workflow dispatch approval. The earlier main-push workflow had already published release `0.2.3+2873`; this continuation did not alter its nine inventoried Storage APK objects or publish another release.
