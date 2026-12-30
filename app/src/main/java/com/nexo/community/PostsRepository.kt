@@ -1160,6 +1160,10 @@ object PostsRepository {
                 }
             }
             comment.copy(attachments = signedAttachments)
+        }.also {
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
         }
     }
 
