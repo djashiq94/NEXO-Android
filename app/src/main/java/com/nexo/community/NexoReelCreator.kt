@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -448,6 +451,9 @@ fun NexoReelCreatorDialog(
     var caption by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("friends") }
     var audienceMenuExpanded by remember { mutableStateOf(false) }
+    var customAudienceFriends by remember { mutableStateOf(emptyList<NexoCustomFriendAudienceMember>()) }
+    var customAudienceUserIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var customAudienceLoading by remember { mutableStateOf(false) }
     var isPublishing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -615,6 +621,7 @@ fun NexoReelCreatorDialog(
                             "public" -> "Public"
                             "followers" -> "Followers"
                             "only_me" -> "Only me"
+                            "custom" -> "Custom"
                             else -> "Friends"
                         },
                         onClick = { audienceMenuExpanded = true },
@@ -628,18 +635,83 @@ fun NexoReelCreatorDialog(
                             "public" to "Public",
                             "friends" to "Friends",
                             "followers" to "Followers",
-                            "only_me" to "Only me"
+                            "only_me" to "Only me",
+                            "custom" to "Custom"
                         ).forEach { option ->
                             DropdownMenuItem(
                                 text = { Text(option.second) },
                                 onClick = {
                                     visibility = option.first
                                     audienceMenuExpanded = false
+                                    if (option.first == "custom" && customAudienceFriends.isEmpty() && !customAudienceLoading) {
+                                        scope.launch {
+                                            customAudienceLoading = true
+                                            try {
+                                                customAudienceFriends = FriendsRepository.loadAllCustomFriendAudienceMembers()
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (exception: Exception) {
+                                                errorMessage = exception.message
+                                                    ?: "Friends could not be loaded for the custom Reel audience."
+                                            } finally {
+                                                customAudienceLoading = false
+                                            }
+                                        }
+                                    }
                                 },
                                 enabled = !isPublishing
                             )
                         }
                     }
+                }
+                if (visibility == "custom") {
+                    Text(
+                        "Custom audience · only selected friends can view this Reel",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        customAudienceLoading -> NexoLoadingState(
+                            message = "Loading friends…",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        customAudienceFriends.isEmpty() -> Text(
+                            "You need active friends before creating a custom Reel audience.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            customAudienceFriends.forEach { friend ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = friend.userId in customAudienceUserIds,
+                                        enabled = !isPublishing && (
+                                            friend.userId in customAudienceUserIds ||
+                                                customAudienceUserIds.size < 500
+                                            ),
+                                        onCheckedChange = { checked ->
+                                            customAudienceUserIds = if (checked) {
+                                                customAudienceUserIds + friend.userId
+                                            } else {
+                                                customAudienceUserIds - friend.userId
+                                            }
+                                        }
+                                    )
+                                    Text(
+                                        listOfNotNull(friend.firstName?.trim(), friend.lastName?.trim())
+                                            .filter { it.isNotBlank() }.joinToString(" ")
+                                            .ifBlank { friend.username ?: "NEXO member" },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "${customAudienceUserIds.size}/500 selected",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 errorMessage?.let {
                     NexoInlineError(it, modifier = Modifier.fillMaxWidth())
@@ -655,7 +727,9 @@ fun NexoReelCreatorDialog(
             NexoPrimaryButton(
                 text = when { isEditing -> "Preparing…"; isPublishing -> "Publishing"; else -> "Publish Reel" },
                 loading = isPublishing,
-                enabled = selectedVideo != null && selectedVideoInfo != null && !isLoadingMediaInfo && !isPublishing,
+                enabled = selectedVideo != null && selectedVideoInfo != null &&
+                    !isLoadingMediaInfo && !isPublishing && !customAudienceLoading &&
+                    (visibility != "custom" || customAudienceUserIds.isNotEmpty()),
                 onClick = {
                     val videoUri = selectedVideo ?: return@NexoPrimaryButton
                     val reelCaption = caption.trim()
@@ -706,7 +780,10 @@ fun NexoReelCreatorDialog(
                                 caption = reelCaption,
                                 visibility = reelVisibility,
                                 createDraft = { content, audience ->
-                                    PostsRepository.createPostDraft(content, audience).getOrThrow()
+                                    PostsRepository.createPostDraft(
+                                        content,
+                                        if (audience == "custom") "only_me" else audience
+                                    ).getOrThrow()
                                 },
                                 uploadAttachment = { draftId, selected ->
                                     PostsRepository.uploadPostAttachment(
@@ -717,6 +794,14 @@ fun NexoReelCreatorDialog(
                                         bytes = selected.bytes,
                                         sortOrder = 0
                                     ).getOrThrow()
+                                    if (reelVisibility == "custom") {
+                                        check(
+                                            PostsRepository.setPostCustomAudience(
+                                                draftId,
+                                                customAudienceUserIds
+                                            ).getOrThrow()
+                                        ) { "The custom Reel audience could not be saved." }
+                                    }
                                 },
                                 publishDraft = { draftId ->
                                     PostsRepository.publishPostDraft(draftId).getOrThrow()
