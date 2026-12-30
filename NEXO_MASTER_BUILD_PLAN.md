@@ -6111,3 +6111,2490 @@ A later repository inventory supersedes the earlier 114-file / two-tracked-only 
 - The posts-foundation provenance finding is unchanged: its introduction commit and plausible 12:00 sequence slot are known, but no authoritative deployment event or ledger statement proves it ran. Keep it held; do not replay, renumber, mark applied, or invent a baseline.
 
 Earlier 114/2 and 113/2 counts above are retained as dated audit snapshots, not current inventory. No production migration or database operation was performed by this reconciliation.
+
+# Source: docs/MIGRATION_TRACKED_ONLY_PROVENANCE.md
+
+# NEXO migration filename alignment plan
+
+**Prepared:** 10 December 2026  
+**Status:** The 76 mapped filename changes were applied atomically on `main`; all 112 mapped source blobs were preserved. The original two tracked-only migrations remain held out; a third forward-only legacy-feed privacy candidate is now held separately. Full migration replay and production deployment remain blocked.  
+**Scope:** Repository path alignment and read-only source verification only. No production Supabase state was changed.
+
+## Verified input
+
+- Live Supabase ledger: 112 rows.
+- Tracked migration directory: 115 SQL files.
+- Every live row maps to one tracked source. There are 36 exact filename/version/name matches and 76 filename identity mismatches.
+- The separate SQL integrity audit confirms 69 byte-exact source matches and 43 byte-different but token-equivalent sources. The proposed rename operation must preserve each file's Git blob bytes.
+- The 112 live versions are unique. The exact proposed target paths in `MIGRATION_FILENAME_ALIGNMENT_PLAN.csv` are unique and conflict with no unrelated existing migration filename.
+
+## Proposed mapped-file alignment
+
+Target convention: `<live_version>_<live_name>.sql`.
+
+| Action | Count |
+|---|---:|
+| Already exact; no rename | 36 |
+| Rename 14-digit prefix only | 59 |
+| Rename prefix and filename suffix | 17 |
+| Total mapped to live ledger | 112 |
+| Unmapped tracked files held unchanged | 3 |
+
+The 76 renames eliminate the four duplicate-prefix groups because each target uses its unique live ledger version. Sorting the 112 aligned files by their 14-digit prefix will then reproduce the live ledger order exactly. The row-by-row current and target paths are in `docs/MIGRATION_FILENAME_ALIGNMENT_PLAN.csv`.
+
+Supabase's [migration list CLI reference](https://supabase.com/docs/reference/cli/supabase-migration-list) says only migration timestamps are compared to identify local/remote differences. The proposed convention aligns both version and name for audit clarity, but the timestamp prefix is the identity used by that command.
+
+## Tracked-only sources — do not include in the applied-history rename batch
+
+### `20261201120000_posts_foundation.sql`
+
+- Git history shows it was added in commit `a5b0127273f1788e76589a774f78f5454b913650` at 2026-12-01 10:16:43 UTC.
+- No one of the 112 live migration statements contains the base CREATE TABLE DDL for `public.posts`, `public.post_reactions`, or `public.post_comments`, or the foundation `nexo_posts_create` / `nexo_posts_get_feed` creation statements.
+- The live tables nevertheless exist, contain data, have RLS enabled, no table policies and no direct anon/authenticated table privileges. Their schema includes later additions such as `posts.shared_post_id` and `post_comments.parent_comment_id`.
+- Crucially, the first recorded migration `20261201102602_nexo_posts_comments_read.sql` creates a comment-read function that joins `public.post_comments` to `public.posts`. The tracked foundation file's prefix is 12:00, later than that dependent migration. The existing evidence does not establish when or how the tables and foundation RPCs first entered production.
+- **Decision:** retain the source and its current path; do not assign it a guessed live version, insert a ledger row, replay it, or fold it into an invented baseline. A clean replay of the 112 recorded migrations is not yet proven reproducible. Recover the pre-ledger baseline/deployment artifact before declaring migration history replayable.
+
+### `20261207090000_nexo_friend_request_group_invitation_push.sql`
+
+- Git history shows this source was added on 7 December and subsequently amended to add accepted-friend route normalization and remove two legacy push-only triggers.
+- It is absent from the live ledger. Current production still has the old push-only insert triggers enabled on both `friend_requests` and `group_invitations`; the current friend-request and group-invitation inbox trigger functions do not enqueue device pushes. The acceptance notification function still uses legacy route metadata.
+- The integer-priority overload of `nexo_notifications_record`, the active-device push enqueue function and the event-id queue deduplication index exist. The legacy push-only trigger functions remain non-callable directly by anon/authenticated roles.
+- **Decision:** keep it as an unapplied candidate. Do not rename it into the applied history or run it in production. Validate it on an isolated non-production environment with two accounts, notification preferences, blocked-user cases, queue deduplication, acceptance routing and group navigation. When approved, generate a fresh migration timestamp after the current ledger maximum and carry forward the reviewed SQL; do not rely on the stale 7 December prefix.
+
+## Remaining gates before any full baseline replay or migration deployment
+
+1. Recover authoritative deployment evidence proving whether `posts_foundation` was executed in the candidate 12:00 slot (between the 10:26 comment-reader function migration and the 16:06 media-attachment ALTER migration), or whether the base schema predated this ledger snapshot. If provenance cannot be recovered, design and validate a separate non-production bootstrap/baseline without changing production. Do not fabricate a production ledger row or baseline from the current schema.
+2. Prepare a complete, isolated, disposable PostgreSQL baseline and verify all applicable migrations in order. The narrow friend/group push fixture documented below is not a replay of the 112 recorded migrations and does not resolve `posts_foundation`.
+3. Keep all tracked-only sources out of the applied ledger. The `posts_foundation` source must not be replayed until its baseline provenance is explained. The friend/group push candidate has passed a narrow isolated PostgreSQL trigger test, but real non-production account/device acceptance is still required; if approved later, give the reviewed SQL a fresh timestamp after the live ledger maximum.
+4. The 76 path-only renames are already applied and the mapped filename/version/name guards plus read-only CLI source comparison have passed; do not repeat or reverse that alignment as part of a database change.
+5. The 13 Dec read-only CLI fetch retrieved 112/112 migration SQL files; its normalized SQL-token comparison matched 112/112 mapped tracked files with zero token mismatches and zero `pg-delta: transaction=false` mismatches. This is source evidence, not a PostgreSQL parse or replay result.
+6. Do not use `migration repair`, `db push`, `db reset --linked`, production DDL or production replay as part of alignment. A read-only list result is not a replay test.
+
+## Current disposition
+
+- **Filename plan:** complete; all 76 mapped paths were aligned to the live `<version>_<name>.sql` identities in one atomic `main` commit. The 112 mapped SQL blob IDs were unchanged.
+- **Read-only source comparison:** Supabase CLI 3.6.0 fetched all 112 live SQL records. CLI-reconstructed bytes differed in formatting/terminal delimiters, but the independent normalized SQL-token comparison matched **112/112**, with zero token or transaction-directive mismatches. This is lexical comparison, not PostgreSQL parsing or replay proof.
+- **Three source-only migrations:** `posts_foundation`, friend/group push, and legacy-feed privacy hardening remain absent from the production migration ledger. None was marked applied or deployed.
+- **Production migration ledger/schema:** unchanged by repository path alignment, source fetch and local tests.
+- **Replayability:** still blocked by unresolved posts baseline provenance and the absence of a verified full ordered local replay.
+- **Friend/group push:** narrow local PostgreSQL trigger integration passed on 13 Dec; dedicated non-production Supabase accounts/devices and actual FCM delivery remain pending.
+
+## 10 December 2026 — Posts dependency-window refinement
+
+A focused scan of all recorded statements that reference `public.posts`, `public.post_reactions` or `public.post_comments` found:
+- `20261201102602 / nexo_posts_comments_read` first creates the comment-reader function and refers to the base posts/comments tables in its PL/pgSQL query.
+- `20261201160600 / nexo_posts_media_attachments` is the first live migration whose statement actually alters one of the base post tables.
+- The tracked `20261201120000_posts_foundation.sql` timestamp lies between those two live versions. This is a plausible place in the sequence for the missing foundation source, but does not prove it was deployed then or registered in a non-ledger way.
+
+The required evidence is therefore the original application/deployment event for the 12:00 source (or confirmation that the base schema predates the current ledger snapshot). The migration remains tracked-only and is not renamed, replayed or marked applied.
+
+- The original `posts_foundation` Git commit (`a5b0127273f1788e76589a774f78f5454b913650`, 2026-12-01 10:16:43 UTC) has no associated GitHub push-workflow run. Repository workflows are Android/build automation and no Supabase migration-deployment workflow or relevant PR was found. The live migration ledger contains no posts base DDL. The tracked source's 12:00 timestamp fits between the 10:26 comment-reader migration and the first 16:06 posts-table ALTER, but timing alone does not prove that it was executed. Whether the base schema predated the ledger snapshot or was applied manually remains unresolved.
+- The tracked friend/group push source is absent from the live ledger and the legacy push-only triggers remain enabled. It remains pending and must be isolated-tested before any deployment.
+- Renamed the 76 non-exact, ledger-mapped migration paths to their recorded `<live_version>_<live_name>.sql` identities in a single atomic Git tree commit. The other 36 mapped files were already exact. The source-only migrations remain at their original paths and are explicitly held out.
+- All 112 mapped SQL blob IDs are unchanged; only Git paths changed. The updated filename guard rejects every duplicate 14-digit prefix; the updated reconciliation guard requires each mapped path to equal the live ledger version/name. Current order audit is 0 adjacent descents / 0 pairwise disagreements, and all tracked prefixes are unique.
+- This does not prove fresh replay. A CLI read-only migration list should show 112 mapped applied versions plus two local-only candidates. Do not run `supabase db push`, migration repair, reset-linked or production DDL while either tracked-only source remains pending and until an isolated non-production replay is available.
+
+## 10 December 2026 — Post-alignment remote identity verification
+
+- Owner-run Codespaces validation passed: 13 reconciliation-guard tests; historical static inventory reported 114 tracked SQL files, 114 CSV rows, 112 mapped/exact, zero mismatches and two tracked-only rows. The current inventory now also includes the separately held legacy-feed privacy candidate.
+- A fresh read-only migration listing from the connected NEXO project returned 112 applied migration identities. The complete remote (version, name) set matches the 112 mapped rows in docs/MIGRATION_RECONCILIATION.csv: 112 exact pairs, zero missing, zero extra, no duplicate remote versions. Every mapped path is <live_version>_<live_name>.sql.
+- The two tracked-only sources remain absent from remote history: 20261201120000_posts_foundation.sql and 20261207090000_nexo_friend_request_group_invitation_push.sql. This confirms current ledger identity only; it does not prove the historical execution event for the posts foundation or authorize deployment of either file.
+- No database writes or production changes were performed. Continue source provenance and isolated-test planning; keep push, migration repair, linked reset and replay blocked until an isolated non-production target is available.
+## 10 December 2026 — Detailed source and live-trigger review
+
+- The live database has three inbox-event trigger bindings that predate the pending push file: friend-request insert, friend-request accepted-status update, and group-invitation insert. The earlier tracked notification-center migration creates those trigger bindings. The pending file does not create new triggers; it replaces the bound SECURITY DEFINER functions.
+- The live database still has the legacy push-only insert triggers for friend requests and group invitations. The current inbox handlers for those two event types do not call the enqueue helper; the acceptance handler does. The pending source adds enqueue calls after successful central-writer insertion and drops the two legacy push-only triggers, consolidating the path and avoiding duplicate pushes.
+- Read-only catalog inspection confirms the integer and smallint priority overloads of `nexo_notifications_record`, plus `nexo_push_enqueue_to_active_devices`, are present. The helper functions are SECURITY DEFINER, use an empty search_path and deny direct anon/authenticated EXECUTE. No missing trigger binding or missing dependency was found for this source.
+- The posts foundation source uses `CREATE TABLE IF NOT EXISTS` and older `CREATE OR REPLACE` RPCs. Since production tables have since been extended and the base feed definition lacks later profile-lock/block enforcement, a late replay could revert behavior without reconciling existing tables. Historical execution remains unresolved; do not replay or mark it applied.
+- These findings remain read-only/static. The friend/group push change still needs an isolated two-account run for preference gates, inactive/self/blocked actors, acceptance and invitation routes, deduplication and exactly-once queueing before it can be deployed.
+
+## 13 December 2026 — Isolated friend/group push PostgreSQL runtime result
+
+The owner ran `bash ci/run_friend_group_push_native_postgres.sh` successfully in Codespaces. The runner safety/source-extraction suite passed 14/14, the friend/group push source-contract suite passed 20/20, and the pending candidate migration applied to a fresh disposable local PostgreSQL database. All 12 runtime assertion groups passed, covering notification and push-queue behavior for friend requests, accepted requests and group invitations; preference and pending-state suppression; bidirectional block, inactive-account and self-event suppression; active-device fan-out and per-device deduplication; existing inbox-trigger binding preservation and legacy push-trigger removal; internal function privileges/search paths; and the empty Vault/no-outbound-HTTP boundary. The local native stack was destroyed after the run.
+
+This fixture uses synthetic profile rows, an empty local Vault and an intercepted local HTTP helper. It is not a Supabase Auth test, full historical migration replay, FCM dispatch, Android notification receipt or production deployment. A subsequent source update adds a repeated-already-accepted status-update regression; rerun the native PostgreSQL harness on that newer commit before recording that additional case as passed.
+
+### `20261221100000_nexo_legacy_feed_privacy_hardening.sql`
+
+- This new forward-only candidate replaces the deprecated authenticated `nexo_posts_get_feed(integer,integer)` implementation while preserving its 11-column return contract, parameter defaults, clamped pagination behavior, SECURITY DEFINER mode, empty search path and authenticated-only EXECUTE grant.
+- The replacement delegates post visibility to `nexo_posts_can_view_post(p.id)`, which incorporates the shared audience, mutual-block, profile-lock, active-author and recursive-share boundary. It also restores name, username and profile-photo discovery filtering from `profile_privacy`.
+- Eleven Python source-contract tests passed locally in a temporary fixture, including guards for the shared audience/block/share helper, profile-lock hardening, and the existing two-account profile-lock/block assertions. This is not PostgreSQL parsing, migration replay or two-account runtime acceptance.
+- **Decision:** keep this source-only candidate unapplied. The original posts foundation provenance remains unresolved, no disposable full migration replay target is currently available, and the existing social integration test must be run against a dedicated non-production project after a safe baseline exists. Never apply this migration to production as a shortcut.
+
+## 21 December 2026 — Fresh replay dependency implications
+
+The posts-foundation gap is a concrete clean-replay dependency, not only an unexplained history discrepancy. The first recorded posts-dependent migration, `20261201102602_nexo_posts_comments_read.sql`, references `public.posts` and `public.post_comments` before the held foundation source's 12:00 filename prefix. The later `20261205100949_nexo_post_background_styles.sql` also calls `public.nexo_posts_create(text,text)`, a foundation RPC not defined by the 112 mapped migration sources. Thus replaying only the 112 files from an empty database is not expected to work without a pre-history prerequisite.
+
+A safe local test may use a separately named, disposable bootstrap prerequisite derived from the foundation's required base schema and RPC dependencies, followed by the 112 mapped migrations in exact live order. Such a bootstrap must not be inserted into the migration ledger, treated as proof of historical production deployment, or connected to production. The old foundation feed RPC must be replaced by the held legacy-feed privacy forward-fix before any feed acceptance tests are considered complete. The friend/group candidate remains a separate post-history acceptance phase.
+
+This is a design conclusion from source dependencies, not an executed replay. Full dependency enumeration, native-stack Auth prerequisite verification, and bootstrap implementation remain open.
+
+## 21 December 2026 — Posts foundation dependency inventory
+
+The separate [posts-foundation bootstrap dependency inventory](POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md) records the three base table definitions, five foundation RPCs, their columns and social-graph dependencies, indexes, constraints, RLS and ACL behavior, and later mapped migration overlays. It confirms that the first mapped consumer is not self-contained: the comment-reader function also depends on profiles, friendships, user_follows, `auth.uid()`, and the Supabase roles. The SQL-language foundation feed RPC requires its referenced profile/social-graph relations to exist when it is created. The media migration later adds Storage schema/function prerequisites.
+
+The combined native runner excludes the Auth service. Whether the native database image still initializes `auth.users`, `auth.uid()`, the expected roles, Storage objects and extensions remains **unverified** until an actual disposable stack can be inspected. Source fixtures that create an Auth shim are not evidence of the native image contract. No bootstrap SQL has been created and no replay was run. Keep `posts_foundation` held and never create a synthetic migration-ledger row.
+
+A follow-up repository search also surfaced no authoritative mapped base-table CREATE statement for `profiles`, `friendships`, or `user_follows`; this is not proof of absence until all 112 mapped sources and earlier schema history are scanned. Treat these as unresolved pre-history prerequisites and expand the disposable baseline design accordingly. Do not create bootstrap SQL until their source/order is established.
+
+## 21 December 2026 — Missing pre-history schema baseline
+
+The tracked Supabase tree contains functions, migrations and tests only; there is no checked-in `seed.sql`, `config.toml`, or schema-baseline directory. `docs/BACKEND_MIGRATION_PLAN.md` explicitly records that the original base DDL is missing. The focused legacy-feed SQL fixture supplies simplified synthetic profiles, friendships, follows, privacy and posts tables solely for its narrow assertions; it is not authoritative provenance and cannot bootstrap the 112-migration history. The first mapped posts-comment reader already consumes the social/profile relations, while the media migration requires Supabase Storage objects. Full replay bootstrap is blocked until an authoritative schema-only baseline is recovered or a limited synthetic baseline is explicitly defined as such. No production query/export/change was performed.
+
+The current candidate artifacts were checked and rejected as substitutes for the missing original base DDL. The two SQL fixtures are narrow synthetic acceptance fixtures; the Appwrite profile slice is explicitly derived from Android models, the minimal push fixture, and audit notes; and the database-access review is a catalog/security summary rather than a complete schema export. In particular, the friend/group fixture's four-column profile and the legacy-feed fixture's simplified relationships cannot establish the original profile/friendship/follow DDL or Auth foreign-key contract. Keep the full replay/bootstrap gate closed until an authoritative schema-only artifact is available or a limited synthetic baseline is separately scoped and labeled.
+
+Read-only inventory of the complete current Git tree (481 entries, non-truncated) found no tracked PostgreSQL schema dump, backup archive, seed baseline, or schema-only SQL. The only schema JSON files are Appwrite target-provider snapshots and are not authoritative Supabase DDL. The repository's GitHub Actions artifact collection is empty and its Releases collection is empty. A source search found no `pg_dump` workflow. This proves only that no such artifact is currently discoverable in the repository tree, current Actions artifacts, or Releases; it does not establish whether a copy exists in an external backup provider or managed backup facility. No production DB access/export and no external storage enumeration occurred.
+
+# Source: docs/NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md
+
+# NEXO News Feed migration provenance reconciliation
+
+**Reviewed:** 29 December 2026  
+**Repository:** `djashiq94/NEXO-Android`, branch `main`  
+**Supabase destination:** `jkulhszqwgfuyqnqhnes`  
+**Scope:** posts foundation, Dec 3–5 feed/repost/preferences/cursor migrations, and Dec 26 transfer/baseline sequence  
+**Safety:** read-only catalog and migration-ledger inspection; no live schema, data, Storage, ACL, or ledger changes
+
+## Executive result
+
+The earlier `docs/POSTS_FOUNDATION_PROVENANCE.md` statement that `20261201120000_posts_foundation` was absent from the destination ledger is stale. The current destination migration ledger contains `20261201120000 / posts_foundation`, and the internal `supabase_migrations.schema_migrations` row contains 28 statements (8,618 total statement characters). The repository provenance matrix also classifies this exact version/name as `LIVE_MAPPED`.
+
+The Dec 3–5 feed migrations are different: their individual versions are not present in the destination migration ledger, and `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` currently marks them `PRE_TRANSFER_UNMAPPED`. The Dec 26 transfer sequence does, however, contain a consolidated object-level schema/function snapshot that can be mapped to the live News Feed catalog. This establishes the current object transfer path, but it does **not** prove that each original Dec 3–5 migration was separately applied or that its exact historical SQL bytes are represented in the transfer snapshot.
+
+**P0-1 outcome:** object-level transfer mapping established for the core feed; original per-migration Dec 3–5 lineage and byte-for-byte historical equivalence remain unresolved. Do not replay Dec 3–5 migrations.
+
+## 1. Migration-ledger facts
+
+Read-only `list_migrations` and catalog checks returned these relevant ledger identities:
+
+| Destination version | Ledger name | Source/role | Evidence |
+|---|---|---|---|
+| `20261201120000` | `posts_foundation` | Initial posts/reactions/comments base | Live ledger row; 28 stored statements; 8,618 statement characters |
+| `20261226114737` | `nexo_transfer_schema_tables` | Consolidated table definitions | Stored transfer SQL contains CREATE TABLE definitions for posts, reactions, comments, attachments, background styles, and feed preference tables |
+| `20261226114841` | `nexo_transfer_constraints_local` | Local table constraints | Present in destination ledger |
+| `20261226114844` | `nexo_transfer_constraints_fk` | Foreign-key constraints | Present in destination ledger |
+| `20261226114913` | `nexo_transfer_indexes_1` | Consolidated indexes | Present in destination ledger |
+| `20261226115055` | `nexo_transfer_functions_v2_1` | Consolidated function definitions | Stored transfer SQL contains current feed RPC definitions |
+| `20261226115113` | `nexo_transfer_triggers` | Trigger definitions | Present in destination ledger |
+| `20261226115125` | `nexo_transfer_rls_enable` | RLS enablement | Present in destination ledger |
+| `20261226115128` | `nexo_transfer_policies` | Policy snapshot | Present in destination ledger |
+| `20261226115521` | `nexo_transfer_data_posts` | Posts data-transfer stage | Stored statement is a data-transfer statement, not the source DDL |
+| `20261226115526` | `nexo_transfer_data_post_reactions` | Reaction data-transfer stage | Stored statement is a data-transfer statement |
+| `20261226115532` | `nexo_transfer_data_post_comments` | Comment data-transfer stage | Stored statement is a data-transfer statement |
+| `20261226115543` | `nexo_transfer_data_post_attachments` | Attachment data-transfer stage | Present in destination ledger |
+| `20261226115654` | `nexo_transfer_data_post_background_styles` | Background-style data-transfer stage | Present in destination ledger |
+
+The tracked Dec 26 transfer SQL files are intentionally no-op synchronization placeholders. They are not the SQL payloads stored in the destination migration ledger. The destination's stored migration statements—not the placeholder file bodies—were therefore used for this object mapping. No row contents, credentials, or user-generated post text were read.
+
+## 2. Dec 3–5 source-to-transfer object map
+
+| Original tracked source | Feed objects/features represented in the current destination | Dec 26 transfer representation | Mapping status |
+|---|---|---|---|
+| `20261203164215_nexo_post_shares.sql` | `nexo_posts_can_view_post(uuid)`, share-related message/post linkage | `functions_v2_1`; table definitions/constraints in transfer schema/constraint stages | Object-level mapped; original per-file ledger lineage unresolved |
+| `20261203164635_nexo_feed_reposts.sql` | Shared-post visibility and repost/feed RPC foundations | `functions_v2_1`; `posts.shared_post_id` in `schema_tables`; constraints/indexes in transfer stages | Object-level mapped; exact historical migration application not proven |
+| `20261203165034_nexo_repost_interaction_authorization.sql` | Expected shared-visibility authorization for `nexo_posts_add_comment`, `nexo_posts_toggle_reaction`, and the internal comments reader | The live internal comments reader uses the shared helper, but the live add-comment/reaction RPCs still contain the older direct audience predicates; the Dec 26 `functions_v2_1` snapshot preserves those older bodies | **PARTIAL / MISMATCH** — the expected mutation hardening is not represented in the current live definitions; see the P1 correction candidate below |
+| `20261203180703_nexo_transparent_for_you_recommendations.sql` | Recommended feed base and recommendation metadata | `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
+| `20261203181117_nexo_feed_preferences_favorites.sql` | `feed_member_favorites`, `feed_post_feedback`, `feed_member_snoozes`; favorite/feedback/snooze/reset RPCs | Tables in `schema_tables`; functions in `functions_v2_1`; RLS/ACL stages | Object-level mapped; exact historical migration application not proven |
+| `20261203181528_nexo_feed_preferences_apply_all_scopes.sql` | Scoped/recommended feed wrappers and hidden/snoozed filtering | `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
+| `20261203182102_nexo_posts_get_feed_favorites.sql` | Favorites feed RPC | `functions_v2_1` | Object-level mapped; exact historical migration application not proven |
+| `20261203185601_nexo_feed_preferences_filtered_pagination.sql` | Filtered feed pagination behavior | Consolidated function snapshot in `functions_v2_1` | Object-level mapping requires per-function historical comparison |
+| `20261205100949_nexo_post_background_styles.sql` | `post_background_styles` | Table in `schema_tables`; data stage `20261226115654` | Object-level mapped |
+| `20261205101554_nexo_nested_post_comment_replies.sql` | `post_comments.parent_comment_id` | Column appears in `schema_tables`; constraints stage | Object-level mapped |
+| `20261205115834_20261205150000_nexo_post_comment_reactions.sql` | `post_comment_reactions` | Table/constraints/indexes transfer stages | Object-level mapped |
+| `20261205123009_20261205170000_nexo_feed_cursor_pagination.sql` | `nexo_posts_get_feed_cursor` keyset pagination | `functions_v2_1` | Live function definition matches normalized whitespace form embedded in stored transfer SQL |
+| `20261205123234_20261205171000_nexo_feed_cursor_ranking_snapshot.sql` | `ranking_as_of` cursor snapshot, deterministic recommendation ordering | `functions_v2_1` | Live function definition matches normalized whitespace form embedded in stored transfer SQL |
+| `20261205123349_20261205172000_nexo_feed_cursor_index.sql` | Feed cursor indexes | `indexes_1` | Object-level mapped; index-by-index historical source comparison remains open |
+
+### Direct object-level checks
+
+- The stored `20261226114737 / nexo_transfer_schema_tables` SQL contains `CREATE TABLE IF NOT EXISTS` definitions for `posts`, `post_reactions`, `post_comments`, `post_attachments`, `post_background_styles`, `feed_member_favorites`, `feed_post_feedback`, and `feed_member_snoozes`.
+- The stored `20261226115055 / nexo_transfer_functions_v2_1` SQL contains the live definitions of `nexo_posts_can_view_post`, `nexo_posts_get_feed_cursor`, recommended/scoped feed base functions, and the favorite/feedback/snooze/reset RPCs.
+- A normalized-whitespace catalog comparison found the current live definitions of those eight functions at positive offsets inside the stored `functions_v2_1` statement. This is evidence that the live function bodies are represented in the transfer snapshot, not proof of the original Dec 3–5 migration event.
+- The live catalog confirms all nine inspected feed/post tables have RLS enabled and no direct `anon` or `authenticated` table grants. The current access boundary remains RPC-based.
+- The live cursor RPC is SECURITY DEFINER with an empty search path, requires an active viewer profile, uses the shared post visibility helper, excludes mutual blocks, hidden posts and active snoozes, and supports the five current scopes.
+
+## 3. Legacy feed privacy is a separate unresolved P0
+
+The live `public.nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER and authenticated-executable, but its current body does not call `nexo_posts_can_view_post` and does not require an active viewer profile. It therefore remains a weaker alternate access path than the cursor RPC.
+
+The existing forward-only candidate `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql` was amended to:
+- preserve the legacy two-integer signature and eleven-column result;
+- retain the empty search path, STABLE and SECURITY DEFINER execution context;
+- return no rows for anonymous callers as before;
+- reject authenticated callers whose profile is not active;
+- delegate each returned post to `nexo_posts_can_view_post`, which enforces audience, reciprocal blocks, profile lock, active author and recursive shared-source visibility;
+- retain authenticated EXECUTE while denying PUBLIC/anon.
+
+The candidate remains **CODE ONLY / NOT APPLIED**. The local container available in this session has no PostgreSQL server/client or Supabase CLI, and no dedicated non-production database credentials/branch were available. Production was not used for synthetic writes or candidate application. The existing loopback-only native PostgreSQL runner remains the intended validation path.
+
+## 4. P1 post-interaction visibility defect discovered during live audit
+
+The live catalog definitions of `public.nexo_posts_add_comment(uuid,text)` and `public.nexo_posts_toggle_reaction(uuid,text)` still contain the original direct audience checks. Neither calls `public.nexo_posts_can_view_post(uuid)`; both omit the active-viewer profile check. This differs from the tracked `20261203165034_nexo_repost_interaction_authorization.sql` source, which delegates both mutations to the shared helper. The current live internal comments reader does use the shared helper, and the threaded comment cursor, comment reaction, comment update/delete, and background-style read paths inspected also delegate to it.
+
+Added the forward-only candidate `supabase/migrations/20261229120000_nexo_post_interaction_visibility_hardening.sql`. It preserves the two existing mutation signatures/results, SECURITY DEFINER + empty search_path context and authenticated ACL, while adding active-viewer enforcement and the shared visibility helper. Added synthetic profile-lock, mutual-block, hidden shared-source, active-viewer and reaction-toggle assertions to the loopback-only PostgreSQL fixture; the runner now applies both privacy candidates before assertions. The candidate is **CODE ONLY / NOT APPLIED** pending isolated PostgreSQL execution.
+
+Added live-catalog assertions to `supabase/tests/security_invariants.sql` for the nine feed tables' RLS/no-direct-grant boundary, cursor RPC execution context and privacy filters, legacy offset RPC active-viewer/shared-visibility requirements, post mutation helper/active-viewer requirements, and shared helper block/profile-lock/repost recursion. The structure guard `ci/test_security_invariants_structure.py` now requires these assertions. The SQL invariant suite contains read-only catalog checks inside a transaction. It was executed against the live project after the new assertions were added. It failed at line 252 with `Legacy News Feed RPC does not enforce active viewer and shared post visibility`; all earlier checks in the block (including feed-table RLS/no-direct-grant and cursor RPC invariants) completed without raising. The block stopped before the post-mutation assertions. No DDL or DML was present in this test and no production schema/data change occurred. The interaction mutation invariant remains unverified by this run.
+
+Extended `supabase/tests/social_messaging_integration_test.ts` to assert that a non-friend cannot comment or react to a public post from a profile-locked member and that a blocked account cannot comment or react to the author's public post. These are gated two-account checks and have not run.
+
+The Android Home screen already implements guarded optimistic reaction/comment-count updates with rollback on failure or cancellation; the pure-state regression suite covers stale rollback protection and non-negative counts. The cursor row-to-next-cursor mapping was extracted into `NexoFeedCursorRow.toNextCursor(scope)` so the recommended feed's `next_cursor_ranked_at` value is explicitly preserved. Added JVM tests for the recommended ranking snapshot, chronological cursor mapping and missing cursor identity. These source/JVM tests still require a current Android CI run.
+
+### P1 query, pagination and Android acceptance review
+
+- The live cursor query uses a fixed `ranking_as_of` snapshot, stable relevance/favorite/feedback ordering with created-at/post-ID tie breakers, timestamp+ID keyset pagination for chronological scopes, `p_limit + 1` has-more detection, and visibility/blocks/hidden/snooze filters.
+- Live index inventory includes the active-feed cursor index on `posts(created_at DESC,id DESC)`, post reaction `(post_id)`, active comment `(post_id,created_at)`, root/reply comment cursor indexes, viewer-leading preference primary keys, both friendship directions, and the reverse `user_blocks(blocked_id)` index.
+- Android Home increments a request token on refresh, discards stale scope responses, de-duplicates appended pages by post ID, prevents concurrent load-more calls, and restores scroll position by loading cursor pages. It has explicit Refresh and inline error feedback; no automatic connectivity-reconnect observer was found in this screen.
+- Live row counts are only 1 post, 2 reactions, 3 comments, and zero attachments/favorites/feedback/snoozes. This is insufficient for a meaningful ranking or query-plan performance benchmark; no latency or scale claim is made.
+- The source review and index inventory are **CODE ONLY / READ-ONLY CATALOG EVIDENCE**. Android JVM tests, load/reconnect behavior, media authorization and two-account interaction acceptance still need CI or live-device execution.
+
+## 5. Remaining P0 gates
+
+1. Run `ci/run_isolated_database_validation_native_postgres.sh` on a host with the Supabase CLI native stack and PostgreSQL support. It creates only allowlisted loopback databases and runs synthetic legacy-feed acceptance.
+2. Expand/execute the cursor RPC two-identity fixture for page-boundary stability, ranking snapshot stability, hidden/snoozed filtering and block/profile-lock/shared-post visibility.
+3. Run the guarded Deno two-account social suite on a dedicated non-production project after credentials and mutation opt-in are configured.
+4. After isolated tests pass, review the migration against the exact live catalog signature/owner/ACL and migration order; do not apply it to production until the baseline is reconciled and the owner explicitly authorizes deployment.
+
+## 6. Final classification
+
+- Initial posts foundation ledger identity: **LIVE_MAPPED** (version/name match; 28 stored statements). Its earlier repository provenance note has been superseded.
+- Dec 3–5 feed migration objects: **OBJECT-LEVEL TRANSFER MAPPED** where listed above; original per-file applied-history lineage remains **UNRESOLVED**. The 3 Dec interaction-hardening migration is a specific mismatch for the live post-comment/reaction mutation definitions.
+- Dec 26 transfer migrations: **LIVE_MAPPED** by version/name; tracked SQL files are no-op placeholders, not the production DDL/data payloads.
+- Legacy offset RPC privacy correction: **CODE ONLY / NOT APPLIED**; isolated runtime validation pending.
+- Production schema/data/Storage/RLS/ACL/migration ledger: **UNCHANGED** by this reconciliation.
+
+# Source: docs/NEXO_FACEBOOK_MESSENGER_PRODUCT_AUDIT_20261226.md
+
+# NEXO Product, UI/UX and Platform Audit — Facebook + Messenger Benchmark
+
+**Audit date:** 26 December 2026  
+**Repository:** `djashiq94/NEXO-Android`  
+**Database:** Supabase project `jkulhszqwgfuyqnqhnes`  
+**Scope:** Read-only product/source/database audit plus development planning. No production feature schema was changed by this audit.
+
+## 1. Executive result
+
+NEXO already has a surprisingly broad social + messaging foundation. The Android source contains dedicated surfaces for Feed/Discover, Friends, Groups, Stories, Reels/short video, Profiles, Notifications, Channels, Messenger, calls, QR contacts, privacy/security and a shared design system. The database contains the corresponding social/messaging/security primitives, including posts, comments, reactions, stories, friendships/follows, conversations/messages, attachments, receipts, reactions, disappearing messages, profile privacy, notification queues, device/security records and platform-admin controls.
+
+The main gap is **product completeness and UX coherence**, not the absence of a social foundation.
+
+The development goal should therefore be:
+
+> **Build a NEXO experience that matches the best interaction patterns of Facebook and Messenger, while keeping NEXO's own identity, privacy model and architecture.**
+
+We should not copy Meta's proprietary assets, source code, trademarks, or pixel-for-pixel visual identity. We can reproduce the underlying interaction patterns users already understand—feed composition, story creation, reactions, comment threads, chat gestures, conversation organization, navigation hierarchy, media viewers, privacy controls, notifications and community management—and improve them with NEXO-specific privacy, reliability and accessibility.
+
+## 2. Current NEXO platform audit
+
+### Repository
+
+The repository is a Kotlin Android application with Jetpack Compose UI and a large checked-in Supabase migration/test surface. The current tree includes dedicated implementations/tests for:
+
+- Authentication and registration
+- Home/feed and recommendations
+- Discover/search
+- Profiles and profile editing
+- Friends/friend requests
+- Groups
+- Stories and Story creation/viewing
+- Reels/short video and media editing
+- Messenger/chat
+- Channels
+- Voice/video calls
+- Notifications
+- QR contacts
+- Privacy and messaging privacy
+- Security/session/device management
+- Moderation/reporting
+- Shared media, albums and attachments
+- Shared design system and UI tests
+- Automated Android and database validation workflows
+
+The current shared design system already defines NEXO colors, spacing, radii, typography, light/dark themes, responsive widths, loading/error surfaces and accessibility semantics.
+
+### Database
+
+Current public database inventory:
+
+- **65 public tables**
+- **277 public functions**
+- **47 public policies**
+- **80 public triggers**
+- **173 public indexes**
+- **129 foreign keys**
+- **3 sequences**
+
+The current destination database is intentionally low-data/clean after the recent legacy-profile cleanup. The three service Auth accounts remain, while the three unwanted legacy Ashiqur profiles and their associated data were removed.
+
+Important existing schema families include:
+
+**Social**
+- `profiles`
+- `posts`
+- `post_attachments`
+- `post_comments`
+- `post_comment_reactions`
+- `post_comment_attachments`
+- `post_reactions`
+- `post_background_styles`
+- `stories`
+- `story_reactions`
+- `story_replies`
+- `story_views`
+- `friendships`
+- `friend_requests`
+- `user_follows`
+- `user_blocks`
+- `user_restrictions`
+- `profile_photo_albums`
+- `profile_featured_items`
+- `profile_pinned_posts`
+
+**Messaging**
+- `conversations`
+- `conversation_members`
+- `messages`
+- `message_attachments`
+- `message_reactions`
+- `message_receipts`
+- `message_deletions`
+- `message_pins`
+- `message_stars`
+- `message_requests`
+- `message_privacy_settings`
+- `conversation_albums`
+- `conversation_album_items`
+- `conversation_notification_settings`
+- `conversation_encryption_settings`
+- `conversation_key_envelopes`
+
+**Security / operations**
+- `nexo_platform_admins`
+- `nexo_moderation_audit_log`
+- `nexo_security_events`
+- `user_devices`
+- `user_encryption_keys`
+- `push_notification_queue`
+- `notification_preferences`
+- `nexo_diagnostic_audit`
+- `nexo_system_announcements`
+- `nexo_app_releases`
+
+## 3. Facebook benchmark
+
+Meta's current Facebook direction emphasizes a cleaner feed, prominent Reels/Friends/Marketplace/Profile navigation, immersive search, streamlined Story/post creation, better commenting, profile interest discovery and stronger local/exploration surfaces. Meta also describes Local/Explore, full-screen video, Groups, Events, Marketplace and Live as major discovery/community surfaces. citeturn947325search7turn947325search0
+
+### NEXO already matches well
+
+- Feed/posts
+- Reactions
+- Comments and replies
+- Stories
+- Reels/short video
+- Friends/following
+- Groups
+- Profiles
+- Notifications
+- Search/Discover
+- Privacy controls
+- Moderation/reporting
+- Media attachments
+- Profile media/albums
+- Feed personalization/favorites/snooze
+- Responsive Compose UI
+
+### High-priority Facebook gaps
+
+1. **Marketplace**
+   - Listing creation
+   - Category/condition/price
+   - Location
+   - Seller profile
+   - Buyer/seller messaging
+   - Saved listings
+   - Search/filter/sort
+   - Report/block
+   - Seller management
+
+2. **Events**
+   - Event creation
+   - RSVP/Maybe/Decline
+   - Date/time/location
+   - Guest list
+   - Event discussion
+   - Reminders
+   - Share/invite
+
+3. **Live**
+   - Live creation
+   - Viewer count
+   - Live comments/reactions
+   - Moderator controls
+   - Replay/archive
+   - Notifications
+
+4. **Pages / creator identity**
+   - Public creator/business pages
+   - Page roles
+   - Page content
+   - Page inbox
+   - Page analytics
+   - Verification/badges
+
+5. **Advanced discovery**
+   - Local
+   - Explore
+   - Topic/category hubs
+   - Better full-screen search results
+   - Interest-based recommendations
+
+6. **Post composition depth**
+   - Feelings/activities
+   - People tagging
+   - Hashtags
+   - Check-ins
+   - Scheduling
+   - Rich link previews
+   - Better audience composer
+   - Draft management
+
+7. **Profile depth**
+   - Featured collections
+   - Interests
+   - Life-event style sections
+   - Better mutual/common-interest discovery
+   - Public creator/business modes
+
+## 4. Messenger benchmark
+
+Messenger's product direction emphasizes private, expressive and reliable communication. Meta has made end-to-end encryption the default for personal messages and provides secure-storage mechanisms for encrypted chat history across devices. citeturn947325search12
+
+Meta also supports community-oriented conversation structures, including Messenger Communities with topic-based chats and moderation tools. citeturn947325search0turn947325search9
+
+- One-to-one messaging
+- Group conversations
+- Message requests
+- Text/media attachments
+- Reactions
+- Receipts/read state
+- Typing indicators
+- Pins/stars
+- Message deletion
+- Disappearing-message backend
+- Privacy settings
+- Conversation albums/shared media
+- Calls
+- Channels
+- Community/group architecture
+- Encryption-related schema
+- Device/security/session management
+- Push notification queue
+- Moderation/reporting
+
+### High-priority Messenger gaps
+
+1. **Polished conversation list**
+   - Unread grouping
+   - Favorites
+   - Pinned conversations
+   - Archive
+   - Spam/message-request separation
+   - Search
+   - Better online/active indicators
+
+2. **Modern composer**
+   - One-tap camera
+   - Gallery
+   - Voice recording
+   - Document/file sharing
+   - GIF/sticker architecture
+   - Location sharing
+   - Contact sharing
+   - Polls
+   - Reply/quote
+   - Forward
+   - Edit
+   - Unsend/delete-for-everyone
+   - Disappearing-message controls
+
+3. **Conversation details**
+   - Media/files/links tabs
+   - Search in conversation
+   - Nicknames
+   - Themes
+   - Notification controls
+   - Member management
+   - Admin/moderator roles
+   - Shared album
+   - Encryption/security status
+
+4. **Calling UX**
+   - Full-screen incoming call experience
+   - Minimized call window
+   - Speaker/Bluetooth routing
+   - Camera flip
+   - Mute/video controls
+   - Group-call participant management
+   - Reconnect/failure UX
+
+5. **Community messaging**
+   - Community container
+   - Topic rooms
+   - Announcement room
+   - Moderator tools
+   - Join/leave/invite
+   - QR/share invite
+   - Member roles
+
+## 5. Facebook vs Messenger vs NEXO
+
+| Product area | Facebook | Messenger | NEXO today | NEXO target |
+|---|---|---|---|---|
+| Feed | Excellent | Shared content | Strong | Excellent |
+| Stories | Excellent | Story reactions/sharing | Strong | Excellent |
+| Reels/video | Excellent | Shared media | Strong foundation | Excellent |
+| Friends/following | Excellent | Contacts | Strong | Excellent |
+| Groups/communities | Excellent | Communities | Strong groups/channels | Unified communities |
+| 1:1 chat | Basic | Excellent | Strong | Excellent |
+| Group chat | Basic | Excellent | Strong | Excellent |
+| Calls | Live/video | Excellent | Present | Excellent |
+| Marketplace | Excellent | Seller chat | Missing | Add |
+| Events | Excellent | Event conversations | Missing | Add |
+| Live | Excellent | Live interaction | Missing | Add |
+| Pages/business | Excellent | Business inbox | Missing | Add |
+| Search | Strong | Conversation search | Discover exists | Unified search |
+| Notifications | Strong | Strong | Strong backend | Unified inbox |
+| Privacy | Broad controls | E2EE/security | Strong security architecture | NEXO advantage |
+| Moderation | Mature | Mature | Strong foundation | Admin-grade |
+| Media editing | Mature | Mature | Good foundation | Better creator studio |
+| Scheduled content | Mature | Limited | Missing | Add |
+| Polls | Mature | Mature | Missing | Add |
+| Location sharing | Mature | Mature | Missing | Add |
+| Tags/mentions | Mature | Mentions | Partial notification foundation | Add full graph |
+| Memories | Mature | Memories | Missing | Add |
+| Creator analytics | Mature | Business tools | Missing | Add |
+| Accessibility | Mature | Mature | Good semantics foundation | Systematic audit |
+| Offline/resilience | Mature | Mature | Improving | Offline-first |
+| Cross-device continuity | Mature | Mature | Architecture exists | Complete |
+
+## 6. UI/UX direction
+
+### Do not build a Facebook clone
+
+NEXO should use **familiar interaction patterns, not a pixel-for-pixel clone**.
+
+Target principles:
+
+- Facebook-level information architecture
+- Messenger-level chat ergonomics
+- NEXO visual identity
+- NEXO privacy/security defaults
+- Fewer unnecessary screens
+- Stronger empty/loading/error states
+- Better accessibility
+- Consistent bottom navigation
+- Consistent top app bars
+- Full-screen media viewers
+- Gesture-friendly actions
+- Contextual bottom sheets
+- Progressive disclosure
+- One-hand mobile operation
+- Responsive tablet/foldable layouts
+- Dark mode parity
+- Motion that explains state changes rather than decorating them
+
+### Proposed primary navigation
+
+**Home**
+- For You
+- Friends
+- Following
+- Latest
+- Stories
+- Reels
+
+**Communities**
+- Groups
+- Channels
+- Communities
+- Events
+
+**Create**
+- Post
+- Story
+- Reel
+- Event
+- Marketplace listing
+- Live
+
+**Messages**
+- All
+- Favorites
+- Requests
+- Groups
+- Communities
+
+**Profile**
+- Timeline
+- Photos
+- Reels
+- Friends
+- Followers
+- Saved
+- Settings
+- Privacy/Security
+
+A unified **Search** entry should search people, posts, groups, messages, events, listings, hashtags and topics without forcing the user to understand which subsystem owns the content.
+
+## 7. Missing database contracts to add
+
+The next schema work should be deliberate and feature-driven.
+
+### P0 — essential
+
+- Post mentions/tags
+- Hashtags
+- Feelings/activities
+- Check-ins/locations
+- Polls/options/votes
+- Scheduled posts
+- Conversation polls
+- Conversation locations
+- Message edit/version history
+- Forwarded-message metadata
+- Conversation archives/favorites
+- Unified search index/contracts
+
+### P1 — major product surfaces
+
+- Marketplace listings/items/categories/saved items
+- Events/RSVPs/reminders
+- Pages/creator/business accounts
+- Live sessions/viewers/moderation
+- Memories
+- Creator insights
+- Community/topic rooms
+
+### P2 — differentiation
+
+- AI-assisted composition/search/moderation
+- Smart feed explanations
+- Seller tools
+- Creator studio
+- Advanced recommendations
+- Cross-device drafts
+- Offline queue/sync
+
+Every new table/function must include:
+- RLS
+- authorization contract
+- privacy rules
+- moderation/report path
+- indexes
+- deletion/retention behavior
+- notification behavior where applicable
+- Android repository/RPC contract
+- integration tests
+- migration replay evidence
+
+## 8. Development roadmap
+
+### Phase 0 — Audit and foundation
+- Complete source/UI/database feature matrix
+- Freeze the NEXO design tokens
+- Define navigation architecture
+- Resolve existing migration-provenance blockers
+- Establish disposable full-stack acceptance environment
+- Add UI regression snapshots/flows
+- Audit accessibility
+
+### Phase 1 — Facebook-quality core
+- Redesign Home/feed navigation
+- Upgrade composer
+- Upgrade Stories
+- Upgrade Reels
+- Upgrade profile
+- Unified search
+- Advanced comments/replies
+- Mentions/tags
+- Hashtags
+- Check-ins
+- Better notifications
+
+### Phase 2 — Messenger-quality core
+- Conversation inbox redesign
+- Modern composer
+- Reply/edit/forward/unsend
+- Voice messages
+- Polls
+- Location sharing
+- Conversation search
+- Media/files/links tabs
+- Themes/nicknames
+- Archive/favorites
+- Improved calls
+- Community chat model
+
+### Phase 3 — Facebook missing surfaces
+- Marketplace
+- Events
+- Live
+- Pages/business profiles
+- Creator tools
+- Memories
+- Local/Explore
+
+### Phase 4 — NEXO advantage
+- Stronger privacy defaults
+- Transparent privacy/audience explanations
+- Security center
+- Device/session center
+- E2EE status and recovery
+- Offline-first messaging
+- Better accessibility
+- Low-bandwidth mode
+- Data saver/media quality controls
+- Export/delete controls
+
+### Phase 5 — Quality gate
+Every feature must pass:
+
+1. Android UI test
+2. Repository/unit test
+3. PostgreSQL contract test
+4. RLS/security test
+5. Two-account authorization test
+6. Notification test
+7. Media lifecycle test where applicable
+8. Offline/retry test where applicable
+9. Accessibility test
+10. Release APK size/signing/update test
+
+## 9. Immediate development priority
+
+The first implementation sprint should **not** start with Marketplace or Live.
+
+Start with the surfaces users touch constantly:
+
+1. **Global navigation redesign**
+2. **Home/feed UX**
+3. **Messenger inbox + chat UX**
+4. **Post/Story/Reel composer**
+5. **Profile UX**
+6. **Search**
+7. **Notifications**
+8. **Comments/replies**
+9. **Calls**
+10. **Then Marketplace/Events/Live**
+
+This gives NEXO a visibly better daily experience before adding large new backend domains.
+
+## 10. Audit conclusion
+
+NEXO is no longer a basic social-app prototype. It already has the architecture for a serious Facebook + Messenger-class product.
+
+The biggest opportunity is to turn the existing breadth into a **single coherent product experience**:
+
+**Facebook-grade discovery + Messenger-grade communication + NEXO-grade privacy/security.**
+
+The development plan should prioritize UX consistency and core interaction quality first, then add the missing commercial/community surfaces, and finally use NEXO's privacy, security, low-bandwidth and reliability capabilities as differentiation.
+
+**Audit status:** COMPLETE for source/schema planning.  
+**Implementation status:** PLANNED — no feature implementation was performed by this audit.  
+**Production safety:** No live social feature schema or user data was changed by this audit.
+
+# Source: docs/NEXO_MESSENGER_CLOUDFLARE_SETUP.md
+
+# NEXO Messenger Cloudflare media and translation
+
+## Current deployment boundary
+
+The connected Cloudflare account currently has no R2 bucket or Worker script, and the R2 API reports that R2 is not enabled. Android therefore continues to use the existing private Supabase Storage bucket until a Worker URL is configured. Do not switch the app to R2 before the Worker is deployed and its health endpoint returns status ok.
+
+## R2 media Worker
+
+1. Enable R2 in the Cloudflare Dashboard for the NEXO account.
+2. Create the private R2 bucket named nexo-message-media.
+3. From the repository root, deploy:
+
+~~~bash
+   npx wrangler deploy --config workers/nexo-messenger-media/wrangler.jsonc
+   ~~~
+
+4. Create two independent random secrets (at least 32 characters) and set them on the Worker:
+
+~~~bash
+   npx wrangler secret put MEDIA_URL_SIGNING_SECRET --config workers/nexo-messenger-media/wrangler.jsonc
+   npx wrangler secret put MEDIA_INTERNAL_SECRET --config workers/nexo-messenger-media/wrangler.jsonc
+   ~~~
+
+5. Set the same MEDIA_INTERNAL_SECRET value in Supabase Edge Function secrets:
+
+~~~bash
+   supabase secrets set --project-ref jkulhszqwgfuyqnqhnes NEXO_MESSENGER_MEDIA_WORKER_URL=https://<deployed-worker-host> NEXO_MESSENGER_MEDIA_INTERNAL_SECRET=<same-worker-internal-secret>
+   ~~~
+
+6. Add the GitHub Actions repository secret NEXO_MESSENGER_MEDIA_WORKER_URL with the deployed Worker URL. New APK builds will then use R2 for Messenger attachments. If the secret is absent, the app keeps using private Supabase Storage.
+7. Verify GET https://<deployed-worker-host>/health returns status ok.
+
+The Worker validates the Supabase JWT and active conversation membership, validates MIME types against file magic bytes, limits uploads to 50 MB, stores objects under user/conversation-scoped paths, and issues short-lived signed download URLs. The expiry Edge Function uses the internal delete endpoint for R2 objects.
+
+## Required secrets
+
+| Secret | Location | Purpose |
+|---|---|---|
+| MEDIA_URL_SIGNING_SECRET | Cloudflare Worker | HMAC-signs short-lived download URLs |
+| MEDIA_INTERNAL_SECRET | Cloudflare Worker and Supabase Edge Functions | Authenticates expiry cleanup requests |
+| NEXO_MESSENGER_MEDIA_WORKER_URL | Supabase Edge Functions and GitHub Actions | Deployed Worker base URL |
+| CLOUDFLARE_API_TOKEN | Supabase Edge Functions | Workers AI translation and existing RealtimeKit calling integration |
+| nexo_service_role_key | Supabase Vault | Authorizes scheduled push and expiry Edge Function calls |
+
+The Supabase project URL and publishable key are non-secret Worker variables in wrangler.jsonc. Never put a service-role key in Android, GitHub source, Worker public variables, or the APK.
+
+## Translation
+
+The nexo-message-translate Edge Function is deployed with JWT verification enabled. It reads messages under the caller's RLS context and uses Cloudflare Workers AI. English-to-Bengali uses @cf/ai4bharat/indictrans2-en-indic-1B; other supported language pairs use @cf/meta/m2m100-1.2b.
+
+The required provider secret is CLOUDFLARE_API_TOKEN in Supabase Edge Function secrets. If it is missing or lacks Workers AI permissions, the app shows a translation configuration error without affecting message send/receive.
+
+## Push and expiry scheduling
+
+The database migration enables pg_cron and pg_net and installs the service-role-only helper public.nexo_messenger_schedule_workers(). It does not schedule jobs until the service-role secret is safely present in Vault.
+
+In Supabase SQL Editor, store the existing service-role JWT in Vault, then schedule:
+
+~~~sql
+select vault.create_secret('<SUPABASE_SERVICE_ROLE_JWT>', 'nexo_service_role_key');
+select public.nexo_messenger_schedule_workers();
+~~~
+
+The helper schedules push delivery every minute and message expiry cleanup every five minutes. Confirm the jobs in Database -> Cron and verify their latest run status.
+
+# Source: docs/NEXO_NEWS_FEED_DEVELOPMENT_PLAN_AND_AUDIT_20261229.md
+
+# NEXO News Feed Development Plan and Baseline Audit
+
+**Date:** 29 December 2026  
+**Repository:** `djashiq94/NEXO-Android`  
+**Branch audited:** `main`  
+**Audit scope:** Android Home/News Feed source, tracked SQL/migrations, active NEXO Supabase database  
+**Mode:** Read-only production audit plus source-only hardening and disposable PostgreSQL acceptance. No production schema, ACL, migration ledger, data, or Storage changes were performed.
+
+## Executive summary
+
+NEXO already has a substantial News Feed foundation. The current Android Home uses the cursor-based feed RPC and exposes For You, Friends, Following, Latest and Favorites. The backend has authenticated feed preference RPCs, private/RPC-only feed preference tables, audience-aware feed filtering, a deterministic recommendation score and a fixed ranking timestamp for cursor pagination.
+
+The next development effort should **extend the existing feed, not rebuild it**. Before any new schema work, resolve the known migration-history/provenance gap and close the legacy offset-feed privacy issue. Then complete acceptance and performance work on existing capabilities before adding the missing post-composition and discovery features.
+
+## 1. Priority roadmap
+
+### P0 — Baseline integrity and privacy gates (blocking)
+
+1. Reconcile the posts/feed schema and migration provenance between tracked migrations, transfer/baseline migrations and the live database.
+2. Keep the legacy `nexo_posts_get_feed(integer,integer)` endpoint from becoming an alternate privacy path. Its live definition is SECURITY DEFINER, callable by authenticated users, and lacks the shared `nexo_posts_can_view_post`, mutual-block and active-account checks present in the current cursor feed. Implement the already documented forward-only correction only after baseline reconciliation and isolated replay.
+3. Preserve the current RPC-only data boundary: do not grant direct authenticated table access to posts, reactions, comments, attachments or feed preference tables as a shortcut.
+4. Repeatable synthetic PostgreSQL 17 tests now cover the legacy offset RPC, cursor pagination/ranking, two-viewer cross-RPC visibility parity, and comment/reaction privacy. Live Auth/PostgREST two-account tests remain pending dedicated non-production credentials.
+5. Dedicated Android workflow [#7](https://github.com/djashiq94/NEXO-Android/actions/runs/52673573615) passed source contracts and Android JVM unit tests. Keep physical-device acceptance explicitly pending until performed.
+
+**Exit criteria:** authoritative migration mapping, clean disposable replay for the relevant baseline and feed migrations, passing legacy/cursor privacy assertions, and reproducible Android CI.
+
+### P1 — Finish and harden the existing News Feed
+
+1. Synthetic PostgreSQL acceptance now verifies Latest and For You keyset pages, page boundaries, no gaps/duplicates, and all five scopes. Changing engagement/favorite state during an in-flight sequence and realistic-volume performance remain open.
+2. Fixed `ranking_as_of` propagation across recommended page 1/page 2 now passes synthetic PostgreSQL acceptance. Mutating favorite/show-more/show-less state between pages remains a separate acceptance case.
+3. Benchmark the candidate query at realistic post/reaction/comment volumes. Review correlated reaction/comment counts and visibility-helper costs before adding indexes or denormalized counters.
+4. Verify optimistic reaction/comment updates and rollback behavior, seven reactions, comment edit/delete, one-level replies, comment reactions and media attachment authorization.
+5. Empty/loading/error/retry, refresh and scroll restoration are implemented; a validated-connectivity observer now retries failed/in-flight initial feed loads after reconnection. The reconnect policy has JVM tests and Android workflow #7 passed; physical-device acceptance remains pending.
+6. Confirm Hide, Show more, Show less, 30-day Snooze, Favorites and Reset behavior across every feed scope and after sign-out/sign-in.
+7. Review recommendation quality. The current score is deterministic and primarily relationship-, recency- and aggregate-engagement-based; it is not a behavioral personalization model. Keep explanations honest and avoid implying signals (watch time, clicks, interests) that are not actually collected.
+
+**Exit criteria:** automated pagination/privacy/optimistic-state tests pass, query plan is acceptable, and two-account/device acceptance is recorded.
+
+### P2 — Complete the post composer and interaction model
+
+Build server contracts before UI controls. Suggested order:
+
+1. **People tagging and mentions:** post-to-member relation, mention parsing/validation, visibility-aware rendering, notifications, edit/delete cleanup, block/restrict handling and anti-spam limits.
+2. **Hashtags:** normalized tags and post-tag relation, canonicalization, duplicate handling, safe search/discovery RPC and moderation controls.
+3. **Feelings and activities:** controlled catalogue, optional entity reference, privacy-aware display and moderation.
+4. **Post polls:** poll, options and votes; one-vote/multi-vote rules, close time, edit rules, result visibility, idempotency and Realtime refresh. Do not confuse this with the separate Messenger group-chat poll feature.
+5. **Check-ins / location:** opt-in location selection, coarse-vs-precise visibility, explicit audience intersection, removal/edit behavior and no location exposure through previews/search unless authorized.
+6. **Scheduled posts:** timezone-aware schedule state, create/edit/cancel RPCs, idempotent publisher, retry/dead-letter handling and full privacy/account-status revalidation at publication time.
+7. **Rich link previews:** safe URL normalization, server-side metadata fetching with SSRF protections, cache/refresh policy and preview authorization.
+
+Existing text/photo/video posting, audience selection, drafts, edit/delete, repost attribution and post background styles should be reused. Background styles are already represented in the current post schema/client; do not rebuild them.
+
+### P3 — Discovery and feed relevance
+
+1. Add a dedicated Explore/Discover feed for public, privacy-authorized posts.
+2. Add trending topics/hashtags with spam resistance, minimum cohort thresholds and freshness windows.
+3. Add interest-based discovery only with transparent, user-controllable signals and privacy-safe storage.
+4. Add local discovery only with explicit location consent and coarse location by default.
+5. Expand unified search to posts, people, groups, channels and hashtags through authorization-aware RPCs; do not query private content directly.
+6. Add feed controls for topic/creator interests and a clear explanation of why suggested content appears.
+
+**Exit criteria:** every discovery result reuses the same visibility/block/profile-lock rules as the main feed and has abuse/ranking tests.
+
+### P4 — Creator and ecosystem capabilities
+
+1. Creator insights (reach, impressions, engagement and retention) with clear metric definitions and privacy thresholds.
+2. Richer Reels creator tooling, custom thumbnails and licensed audio only after provider/licensing and media-processing design.
+3. Live video, Events, Pages/business profiles, Marketplace and Memories as separately scoped product initiatives, not prerequisites for completing the core News Feed.
+
+## 2. Current implementation inventory
+
+| Capability | Audit classification | Evidence / boundary |
+|---|---|---|
+| For You, Friends, Following, Latest, Favorites | Implemented in source/backend | `LiveFeedScreen` scopes and `nexo_posts_get_feed_cursor` |
+| Keyset feed pagination | Implemented; acceptance pending | Cursor carries ranking/favorite/feedback/time/post ID; backend returns has-more and next cursor |
+| Recommendation explanation | Implemented | `recommendation_reason`, `is_suggested`, “Why this post?” UI |
+| Favorites, Hide, Show more/less, Snooze, Reset | Implemented | Authenticated preference RPCs and UI actions |
+| Text/photo/video posts and multi-media | Implemented | Existing post and attachment path |
+| Post background styles | Implemented | Existing background-style table/RPC/client model |
+| Audience controls and edit/delete | Implemented | Existing post RPCs; live/device acceptance remains required |
+| Seven post reactions | Implemented | Existing reaction RPC/client path |
+| Comments and one-level replies | Implemented | `parent_comment_id` and cursor-thread RPC; not unlimited nested threads |
+| Comment reactions and attachments | Backend/source foundation present | Live two-account/device acceptance remains open |
+| Stories | Implemented foundation | Existing Stories feed/create/view/share paths |
+| Reels | Implemented foundation | Reels use eligible published MP4 post attachments |
+| People tagging / post mentions | Missing | No matching live post-mention table/RPC found |
+| Hashtags / hashtag discovery | Missing | No matching live hashtag tables/RPC found |
+| Feelings / activities | Missing | No post activity contract found |
+| Post check-ins / location | Missing | No post-location contract found |
+| Scheduled posts | Missing | No scheduled-post table/publisher contract found |
+| Post polls | Missing | No post poll/options/votes tables found; Messenger polls are a separate feature |
+| Rich link previews | Not established | Requires explicit source/backend audit and contract |
+| Explore/trending feed | Missing/incomplete | No feed-trending topic contract found |
+| Creator analytics | Missing | No feed/creator insights contract established |
+| Live, Events, Marketplace, Pages, Memories | Separate ecosystem gaps | Not core-feed blockers |
+
+## 3. Android source audit
+
+- `app/src/main/java/com/nexo/community/LiveFeedScreen.kt` owns the Home feed UI, five feed tabs, page loading, scroll restoration, feed preference actions, post interactions, and the “Why this post?” explanation.
+- `app/src/main/java/com/nexo/community/PostsRepository.kt` defines `NexoFeedCursor`, validates scope-specific cursor fields, calls `nexo_posts_get_feed_cursor`, hydrates post background styles, and exposes preference RPC calls.
+- The For You cursor includes score, favorite priority, feedback priority, ranking snapshot timestamp, creation timestamp and post ID. Other scopes use timestamp + post ID.
+- Existing tests include feed content-state, optimistic reaction and cursor serialization coverage. `NexoFeedReconnectPolicy` and its JVM tests were added; dedicated Android workflow #7 compiled the app and passed JVM tests. Physical-device acceptance remains pending.
+- The existing acceptance checklist marks two-account and physical-device feed acceptance as pending. Preserve that status until actual testing.
+
+## 4. Live Supabase audit (read-only)
+
+**Project:** NEXO, ref `jkulhszqwgfuyqnqhnes`, PostgreSQL 17.12, active/healthy.
+
+### Feed tables and access boundary
+
+- Live tables include `posts`, `post_reactions`, `post_comments`, `post_attachments`, `post_comment_reactions`, `feed_member_favorites`, `feed_post_feedback` and `feed_member_snoozes`.
+- RLS is enabled on all eight inspected tables.
+- The inspected tables have no direct `anon` or `authenticated` table grants; their ACLs are limited to database owner/service role. The feed is therefore intentionally exposed through authenticated RPCs rather than direct table access.
+- No explicit `pg_policies` rows were present for those eight tables in the live catalog query. With no direct client table grants, this is not a reason to add broad grants; keep the RPC-only boundary unless a future design explicitly requires a narrowly scoped policy.
+- The live project is a newly migrated environment with very small current social row counts. Those counts are not representative performance evidence.
+- Read-only catalog recheck on 30 December confirmed `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` are also SECURITY DEFINER/authenticated-executable and their live bodies do not call `nexo_posts_can_view_post`, check active viewer status, or check blocks.
+
+### Current cursor RPC
+
+- `public.nexo_posts_get_feed_cursor` exists, is SECURITY DEFINER, has an empty search path, and is executable by authenticated users.
+- Its live body checks `auth.uid()`, active profile status, supported scope/page size, `nexo_posts_can_view_post`, mutual blocks, friend/following/favorites scope, hidden posts and active snoozes.
+- Recommended ranking uses relationship priority, recency and aggregate reactions/comments, with favorite and show-more/show-less priorities. The cursor preserves a fixed ranking timestamp to avoid score drift between pages.
+- This is a sensible baseline, but ranking quality, query cost and multi-page behavior still need representative automated and two-account acceptance.
+
+### Confirmed legacy privacy gap
+
+- `public.nexo_posts_get_feed(integer,integer)` still exists as SECURITY DEFINER and is executable by authenticated users.
+- Its live body does **not** contain `nexo_posts_can_view_post`, a `user_blocks` check, or an active-account check.
+- The current Android Home uses the cursor RPC, not this legacy offset RPC, but an authenticated caller or older client can still invoke the legacy endpoint. Treat this as a P0 server-side privacy gap.
+- A tracked forward-only remediation and isolated acceptance plan already exist. Do not apply it until migration baseline/order reconciliation is complete; do not blindly revoke the old RPC without assessing older-client compatibility.
+
+### Migration provenance
+
+- The live migration ledger contains the 26 December transfer/baseline sequence and later hardening/messaging migrations through `20261229110235 / nexo_messaging_private_helper_repoint`.
+- Historical tracked feed migrations dated 3–5 December are not individually represented by matching names/versions in this destination ledger, while their resulting feed objects/functions exist in the live database.
+- The repository documents the broader posts-foundation provenance problem: the original posts foundation source is not a proven replayable baseline, and transfer migrations may have established the current schema. Reconcile the final live definitions against the transfer SQL and tracked feature SQL before generating or applying any new feed migration.
+- This audit did not modify the migration ledger or attempt a replay.
+
+### Advisor signal
+
+- Current Supabase issues include the existing leaked-password-protection warning and a large set of authenticated SECURITY DEFINER findings. Many are intentional app RPCs; they require semantic review, not blanket revocation.
+- The feed RPCs intentionally use SECURITY DEFINER with explicit authentication/visibility checks and an empty search path. Keep this distinction in the review.
+
+## 5. Implementation gates and non-goals
+
+1. Do not add schema or production changes until migration provenance is reconciled and relevant migrations replay cleanly in a disposable environment.
+2. Do not weaken RLS or add direct table grants to make the Android UI work.
+3. Do not add UI controls before their server-side data, authorization, moderation, notification and deletion contracts exist.
+4. Do not replace the current cursor feed with offset pagination.
+5. Do not claim behavioral personalization until NEXO actually collects and validates the relevant signals.
+6. Do not mark device acceptance complete based on source inspection or CI alone.
+
+## 6. Audit outcome
+
+**Decision: SYNTHETIC PRIVACY/PAGINATION ACCEPTANCE PASSED; PRODUCTION MIGRATION AND P2 IMPLEMENTATION STILL GATED.**
+
+Both forward-only privacy candidates pass the isolated PostgreSQL 17 fixture, including cursor pagination and two-viewer legacy/cursor parity. The live legacy offset, comment and reaction RPCs remain vulnerable until those candidates are deployed. Production application is still blocked by unresolved Dec 3–5 migration provenance and the absence of dedicated non-production Auth/PostgREST credentials. P2+ composition work remains gated.
+
+## 7. References
+
+- `app/src/main/java/com/nexo/community/LiveFeedScreen.kt`
+- `app/src/main/java/com/nexo/community/PostsRepository.kt`
+- `supabase/migrations/20261205123009_20261205170000_nexo_feed_cursor_pagination.sql`
+- `supabase/migrations/20261205123234_20261205171000_nexo_feed_cursor_ranking_snapshot.sql`
+- `supabase/migrations/20261221100000_nexo_legacy_feed_privacy_hardening.sql`
+- `docs/LEGACY_POST_FEED_RPC_REMEDIATION.md`
+- `docs/POSTS_FOUNDATION_PROVENANCE.md`
+- `docs/FEATURE_SCHEMA_GAPS.md`
+- `docs/FACEBOOK_HOME_PROFILE_ACCEPTANCE.md`
+
+## 8. 30 December 2026 implementation and acceptance update
+
+### Completed synthetic acceptance
+- GitHub Actions [News Feed PostgreSQL validation #11](https://github.com/djashiq94/NEXO-Android/actions/runs/52671667004) passed on a disposable PostgreSQL 17 service.
+- Both forward-only candidates passed synthetic tests: `20261221100000_nexo_legacy_feed_privacy_hardening.sql` and `20261229120000_nexo_post_interaction_visibility_hardening.sql`.
+- The suite also installs the mapped final cursor-RPC definition as a test fixture (not a replay of the historical migration), and passes timestamp/ID keyset pagination, recommended priority order, ranking snapshot propagation, Friends/Following/Favorites scope rules, hidden/snoozed/profile-lock/block/repost-source filters, cursor validation, inactive-viewer denial, and legacy/cursor visibility parity for the same post matrix under two synthetic viewers.
+- This is synthetic PostgreSQL evidence, not a full authoritative Supabase migration replay or live PostgREST/Auth test. Candidate migrations remain unapplied in production.
+
+### P1 reconnect reliability
+- `LiveFeedScreen` now observes validated Android network availability through `ConnectivityManager.NetworkCallback`, unregisters on disposal, and refreshes the feed when connectivity returns if the prior load failed or the initial request was still in flight.
+- The retry policy is isolated in `NexoFeedReconnectPolicy.kt` with JVM tests for offline-to-online, in-flight initial load, healthy state, and no-transition cases.
+- Static source contract passes in News Feed PostgreSQL workflow #12. Independent Android workflow [#7](https://github.com/djashiq94/NEXO-Android/actions/runs/52673573615) passed Kotlin compilation and JVM unit tests. This remains code/CI acceptance only; do not mark physical-device runtime acceptance complete.
+
+### Live production recheck — read-only
+- `nexo_posts_get_feed(integer,integer)` remains SECURITY DEFINER, authenticated-executable, empty-search-path, and lacks shared visibility, active-viewer and block checks.
+- `nexo_posts_add_comment(uuid,text)` and `nexo_posts_toggle_reaction(uuid,text)` remain SECURITY DEFINER/authenticated-executable and also lack those shared visibility/active-viewer/block checks.
+- `nexo_posts_get_feed_cursor` continues to call the shared visibility helper and check active viewer/blocks.
+- The two candidate migration versions are absent from `supabase_migrations.schema_migrations`. No production migration was applied.
+- The existing APK release gate now requires explicit workflow dispatch approval. The earlier main-push workflow had already published release `0.2.3+2873`; this continuation did not alter its nine inventoried Storage APK objects or publish another release.
+
+## 9. 30 December 2026 — ACL parity, P2 gate, and live-test environment
+
+- The live catalog confirms explicit `authenticated` and `service_role` grants on the legacy offset feed, comment creation and reaction toggle RPCs. The forward-only candidates now explicitly preserve both grants while revoking `PUBLIC` and `anon`.
+- Static source checks and the complete disposable PostgreSQL 17 migration/behavior suite passed in [workflow #17](https://github.com/djashiq94/NEXO-Android/actions/runs/52675307252), including the new service-role ACL assertions. This is not a live PostgREST/Auth two-account test.
+- Production migration ledger still does not contain either candidate version. No production DDL, ACL, data, or migration ledger mutation has occurred.
+- The only existing Supabase development branch is `main` with status `MIGRATIONS_FAILED`; do not reset or use it. A new branch was quoted at **$0.01344/hour**. Explicit cost approval is required before creating it.
+- An un-applied profile-wall/tag-review migration appeared in a single-file commit. It was removed from `main` in commit `b0f3e358e8a0b2a690a808eaf1855edf6f0021f3` to enforce the P2+ composition gate. Do not reintroduce it until P0 provenance and live legacy privacy gates close.
+- Current priority remains P0 migration provenance and non-production live Auth/PostgREST validation; P1 device acceptance follows. P2+ composition remains gated.
+
+### Android CI correction note — 30 December 2026
+- Android News Feed workflow #17 failed Kotlin compilation on `MarketplaceRepository.loadListingImages` due to a missing return statement; the cursor/reconnect source-contract step passed.
+- The missing return was added in commit `e5cc37c8901bb013dfa1fa565b7473d3a1967249`. Workflow [#18](https://github.com/djashiq94/NEXO-Android/actions/runs/52675489908) is still running; current Android JVM acceptance for the latest code is pending.
+- A separate P2 profile-wall/tag SQL test fixture exists but is not wired into CI and was not executed. The corresponding P2 migration remains removed and unapplied.
+- The current Supabase branch record is still not a usable isolated Auth/PostgREST environment. Creating a fresh branch is quoted at $0.01344/hour and requires explicit cost approval.
+
+# Source: docs/POLICY_HELPER_ACL_ACCEPTANCE_MANIFEST.md
+
+# Policy-helper ACL and isolated acceptance manifest
+
+**Status:** source-audited; runtime-unverified; remediation gated  
+**Milestone:** Isolated Database Validation and Migration Readiness (OPEN)  
+**Last reviewed:** 26 December 2026  
+**Branch:** `main`
+
+## Purpose and guardrails
+
+This manifest converts the source-level SECURITY DEFINER findings into a deterministic acceptance plan. It is not an applied migration, a production ACL report, or evidence of successful runtime validation.
+
+- Use only a disposable, isolated PostgreSQL/Supabase-compatible environment with synthetic identities and records.
+- Do not connect these tests to production, import production data, or use live user tokens.
+- Do not change migration history, apply corrective ACL changes, or relocate functions until the baseline/provenance review and clean replay gate are satisfied.
+- Never revoke a helper's execution privilege while an RLS/Storage policy still references it. Policy rewrites and required schema/function privileges must be validated together.
+- Record the exact migration commit/order, PostgreSQL version, role, schema exposure configuration, command, exit status and cleanup outcome for every run.
+
+## Source inventory and required disposition
+
+| Family | Source migration(s) | Helper(s) | Current source-level ACL/call shape | Required disposition |
+|---|---|---|---|---|
+| Profile lock | `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | `nexo_profile_lock_blocks_view(uuid,uuid)` | SECURITY DEFINER, empty search_path; authenticated and service_role grants; eight internal SECURITY DEFINER callers | Deny direct authenticated/anon EXECUTE; preserve service_role and all eight owner-context callers. Existing SQL invariant already describes this contract. |
+| Story audience | `20261202094527_nexo_stories_foundation.sql`; `20261202094941_nexo_stories_internal_visibility_helper.sql`; later `20261205122651_20261205161000_nexo_story_visibility_grants.sql` | `nexo_stories_can_view(uuid,uuid)` | Arbitrary viewer UUID is not bound to auth.uid(); internal revoke is later reversed by authenticated grant; feed/RPC helpers call it internally | Remove direct authenticated/anon EXECUTE in a forward migration after replay; retain owner-context calls. Do not confuse this with the separate Storage path predicate. |
+| Story Storage | Same story foundation and later grant migration | `nexo_stories_can_view_storage_path(text)` | SECURITY DEFINER path predicate; used by Storage SELECT policy; authenticated grant | Preserve policy evaluation. Prefer private-schema relocation plus policy rewrite if PostgREST exposure is confirmed; otherwise document exact exposed-schema decision and test it. |
+| Comment-media Storage | `20261205120435_20261205152000_nexo_post_comment_media.sql` | `nexo_comments_can_upload_media(text)`, `nexo_comments_can_view_media(text)`, `nexo_comments_can_delete_media(text)` | SECURITY DEFINER, empty search_path; authenticated grants; each is referenced by its matching Storage INSERT/SELECT/DELETE policy and no other source caller was found | Treat as policy-only candidates. Move to private and rewrite policies together if supported by role privileges/schema usage; do not simply revoke authenticated EXECUTE. |
+| Profile albums | `20261203170106_nexo_profile_photo_albums.sql` and replacement `20261203172856_nexo_profile_featured_order_by_fix.sql` | `nexo_profile_albums_can_view_album(uuid)`, `nexo_profile_albums_can_upload(text)`, `nexo_profile_albums_can_view_media(text)`, `nexo_profile_albums_can_delete_media(text)` | SECURITY DEFINER, empty search_path; authenticated grants. Album visibility is used by SECURITY DEFINER album/featured functions; upload/view/delete predicates are used by Storage policies. | Deny direct client RPC access to internal album visibility helper where caller chain permits. For Storage predicates, use coordinated private-schema + policy rewrites or justify public exposure explicitly; preserve Storage role execution. |
+
+## Migration-order checkpoints
+
+1. Establish the authoritative pre-migration schema and resolve the untracked `posts_foundation` provenance blocker.
+2. Reconcile the tracked SQL set against the applied migration ledger. Do not treat filename ordering or lexical source scans as proof of replay.
+3. Replay the approved baseline into a newly disposable database and capture a clean catalog snapshot.
+4. Apply migrations in authoritative ledger order, including the story internal-helper revoke followed by the later story grant. Capture effective ACLs after each replacement boundary.
+5. Apply any approved corrective forward migration only after the source/replay mismatch is understood. Keep the migration additive and forward-only; never rewrite historical migration SQL.
+6. Capture final `pg_proc`, `pg_namespace`, `pg_roles`, `pg_class`, `pg_policy`, ownership, ACL and PostgREST exposed-schema evidence.
+7. Run the acceptance cases below, then repeat cleanup on both success and deliberate failure.
+
+## Ordered isolated acceptance cases
+
+### A. Catalog and ACL assertions
+
+- For each helper, assert exact schema, argument signature, SECURITY DEFINER flag, owner, volatility and empty `search_path`.
+- Assert the final direct EXECUTE ACL for PUBLIC, anon, authenticated and service_role independently using `has_function_privilege`.
+- Assert all intended SECURITY DEFINER callers remain owner-controlled and their function definitions still reference the helper.
+- Assert policy-only helpers are not exposed as client-callable RPCs if moved to `private`; verify schema USAGE and function EXECUTE for the role that actually evaluates Storage policies.
+- Assert final policy expressions reference the final helper schema/signature and preserve the intended command, bucket and role scope.
+- Assert no overload with a different signature accidentally remains exposed.
+
+### B. Profile-lock two-account cases
+
+Use synthetic users A and B with active profiles, then vary privacy, friendship and reciprocal block state.
+
+- A's own profile remains readable according to the product's self-access contract.
+- B cannot read A's locked profile-only fields when not an accepted friend.
+- Accepted friendship enables only the fields allowed by the privacy contract.
+- Either-direction block suppresses access.
+- Exercise member profile, DOB/private fields, friend list, profile media, post/feed/Reels, albums and pinned-post paths.
+- Authenticated and anon direct helper EXECUTE are denied; service_role remains allowed; all eight recorded callers continue working.
+
+### C. Story audience cases
+
+Create synthetic stories for public, friends and followers audiences with owner/viewer profile states and relationship variations.
+
+- Owner access, eligible public access, accepted-friend access and follower-direction access match the visibility contract.
+- Reverse follower direction does not grant access.
+- Either-direction block, expired story, inactive owner or inactive viewer denies access.
+- Story feed, reaction, reply and viewer-list RPCs still work for authorized callers.
+- Authenticated direct invocation of the arbitrary-viewer helper is denied; internal SECURITY DEFINER callers continue to work.
+- Storage media SELECT follows the same audience decision; unrelated users cannot infer private story paths through a client RPC.
+
+### D. Comment-media Storage cases
+
+- Upload accepts only the caller's own path and an active eligible comment on a visible active post.
+- Read accepts only registered, active attachments whose post is visible to the current caller.
+- Delete accepts the comment author or post author for registered attachments, and only the uploading owner for eligible unregistered cleanup objects.
+- Blocked, unrelated, inactive, malformed-path and cross-owner requests fail.
+- Verify INSERT/SELECT/DELETE policy roles and helper execution after any private-schema relocation.
+- Confirm direct RPC exposure matches the chosen schema-exposure design.
+
+### E. Profile-album Storage and RPC cases
+
+- Owner can create/manage own albums and upload/remove eligible items.
+- Public/friends/followers album visibility combines with owner profile visibility as implemented.
+- Reciprocal block and ineligible relationship deny reads.
+- Unregistered orphan cleanup remains restricted to the album owner and expected path.
+- Featured-item listing and candidate RPCs continue to honor album visibility and profile-lock rules.
+- Verify all three Storage policy commands after helper relocation and policy rewrite.
+
+### F. Lifecycle and cleanup
+
+- Run the suite from a clean disposable database.
+- Force a deliberate assertion failure after setup and prove cleanup still runs.
+- Prove success and failure leave no temporary database, role, schema, fixture identity or synthetic object behind.
+- Preserve complete logs and machine-readable pass/fail summaries.
+
+## Current evidence and blockers
+
+- Source migrations, existing SQL invariants and exact-name caller searches were inspected.
+- A static regression check is being added for the known story grant reversal and policy/helper linkage.
+- No disposable PostgreSQL migration replay, PostgREST request, Storage API request or two-account runtime suite has been executed for these helper families.
+- GitHub-hosted PostgreSQL jobs previously failed before runner allocation; the disposable Supabase Data API is restricted by `exceed_storage_size_quota`.
+- Full replay remains blocked by authoritative base-schema and posts-foundation provenance gaps.
+
+**Gate status:** no runtime acceptance case above is complete. The milestone remains OPEN.
+
+### Conversation-member policy helper
+
+| Family | Migration | Helper | Finding | Safe direction |
+|---|---|---|---|---|
+| Conversation membership RLS | `20261202104816_nexo_broadcast_channels.sql` | `nexo_messaging_can_view_conversation_member(uuid,uuid)` | SECURITY DEFINER, empty search_path, authenticated EXECUTE; referenced by the conversation_members SELECT policy. It checks caller membership and then a supplied target user's membership. Exact-name source search found no caller beyond that policy. | Treat as policy-only. Relocate to an unexposed schema and rewrite the policy together after replay; preserve the RLS evaluator's schema/function privileges. Verify direct PostgREST RPC is unavailable. Do not blindly revoke authenticated EXECUTE while the policy references it. |
+
+Add this helper to catalog/ACL assertions and the policy-helper acceptance suite. Synthetic cases must cover direct conversations, groups, channels, active/left memberships, admin visibility and unrelated target IDs. Validate both policy behavior and the absence of a public RPC endpoint.
+
+### Member follow-list profile-lock enforcement
+
+| RPC | Definition | Profile-lock enforcement | Finding |
+|---|---|---|---|
+| `nexo_get_member_friends(uuid,integer,integer)` | `20261202084009_nexo_member_friend_list_view.sql` | Explicitly patched by `20261204070906_nexo_profile_lock_privacy_enforcement.sql` | Expected lock gate present in replacement source. |
+| `nexo_get_member_follow_list(uuid,text,integer,integer)` | `20261202085012_nexo_member_follow_list_view.sql` | No equivalent patch found in the inspected enforcement migration or exact-name repository search. | Potential profile-lock bypass for follower/following lists; runtime behavior not yet tested. |
+
+**Required isolated cases:** locked target with public/friends/custom list visibility; both followers and following; eligible/ineligible friendship; either-direction block; inactive target; field redaction for listed users; verify both RPCs have consistent lock behavior. Keep this gap visible until a forward-only fix passes full replay and two-account PostgreSQL/PostgREST acceptance.
+
+### Follow-list profile-lock runtime reproduction (26 December 2026)
+
+- Disposable PostgreSQL 17.12 test used a transaction-scoped synthetic schema, two accounts (non-friend viewer A and locked target B), and a third listed member C. The source-derived lock helper returned `true` for A/B while the source-derived current follow-list RPC returned one row for both `followers` and `following` under public list visibility.
+- The eligible-friend case retained access; a reciprocal block caused the follow-list RPC to reject access.
+- The transaction ended in ROLLBACK. A post-run catalog query confirmed no temporary schema remained and the public schema remained untouched (zero application tables in this isolated project).
+- This reproduces the function-logic gap in a synthetic PostgreSQL fixture; it is not a full migration replay or PostgREST integration test, and does not prove the production deployed function body.
+- **Required next acceptance:** add a reusable fixture and assertions covering public/friends/custom list visibility, both directions, friend eligibility, reciprocal blocks, inactive target, listed-member field redaction and cleanup. Then validate the friends-list/follow-list parity after a forward-only candidate replacement in a disposable full replay. Keep production remediation gated.
+
+### Reusable follow-list fixture draft (26 December 2026)
+
+- Added `ci/postgres/follow_list_profile_lock_fixture.sql` and `ci/postgres/follow_list_profile_lock_assertions.sql`. The draft builds a synthetic Supabase-shaped schema, installs the source follow-list migration, and covers the known locked-target reproduction, both list directions, friendship, friends/custom audience gates, reciprocal blocks, inactive target, listed-member redaction and cleanup by disposable-database teardown.
+- The draft is **not accepted or wired into CI yet**. Initial direct execution attempts against the isolated PostgreSQL project exposed an unresolved assertion/runtime mismatch. The earlier focused manual reproduction remains valid evidence for the narrow locked non-friend/public-list case, but the broader reusable suite has not passed.
+- Workflow wiring was deliberately withheld until the fixture can pass end-to-end. Do not treat these draft SQL files as a completed regression suite or use them against production.
+
+# Source: docs/POSTS_FOUNDATION_BOOTSTRAP_DEPENDENCY_INVENTORY.md
+
+# Posts foundation bootstrap dependency inventory
+
+**Prepared:** 21 December 2026  
+**Branch:** `main`  
+**Status:** Source-level inventory; no bootstrap SQL or PostgreSQL replay has been executed.
+
+A local pre-history bootstrap cannot safely be implemented as a blind copy of `20261201120000_posts_foundation.sql`. The held source is an ordinary migration transaction that assumes a Supabase-compatible Auth schema, database roles, and pre-existing social graph/profile tables. The bootstrap must be a separately named local fixture, must be explicitly scoped to disposable loopback databases, and must never write to `supabase_migrations.schema_migrations`.
+
+The source inventory below is sufficient to define the base posts contract, but the native-stack Auth contract and exact earliest-history availability of every referenced social table remain runtime/source-order gates. Do not infer that the native PostgreSQL stack supplies Auth objects merely because the Auth service is excluded.
+
+## Foundation-owned objects
+
+### Tables, columns, constraints and indexes
+
+| Object | Foundation contract | Enforced relationships / constraints | Indexes |
+|---|---|---|---|
+| `public.posts` | `id uuid`, `author_id uuid`, `content text`, `visibility text`, `status text`, `created_at timestamptz`, `updated_at timestamptz`, `deleted_at timestamptz` | PK id; author_id → `auth.users(id)` ON DELETE CASCADE; visibility in public/friends/followers/only_me; status in active/hidden/deleted; trimmed content length 1–5000 | Partial `posts_feed_created_idx(created_at DESC)` for active/non-deleted rows; `posts_author_created_idx(author_id, created_at DESC)` |
+| `public.post_reactions` | `id uuid`, `post_id uuid`, `user_id uuid`, `reaction text`, `created_at timestamptz` | PK id; post_id → posts(id) ON DELETE CASCADE; user_id → auth.users(id) ON DELETE CASCADE; reaction in like/love/care/haha/wow/sad/angry; unique(post_id,user_id) | `post_reactions_post_idx(post_id)`; unique constraint index on (post_id,user_id) |
+| `public.post_comments` | `id uuid`, `post_id uuid`, `author_id uuid`, `body text`, `status text`, `created_at timestamptz`, `updated_at timestamptz` | PK id; post_id → posts(id) ON DELETE CASCADE; author_id → auth.users(id) ON DELETE CASCADE; status in active/hidden/deleted; trimmed body length 1–2000 | Partial `post_comments_post_created_idx(post_id, created_at ASC)` for active comments |
+
+All three tables have RLS enabled. The migration revokes all direct table privileges from `anon` and `authenticated`; it creates no table policies. Do not add broad table grants or policies in a bootstrap.
+
+### Foundation RPCs
+
+| RPC | Signature and return | Direct dependencies |
+|---|---|---|
+| `nexo_posts_create` | (text, text DEFAULT 'friends') → uuid | `auth.uid()`; posts(author_id,content,visibility) |
+| `nexo_posts_get_feed` | (integer DEFAULT 30, integer DEFAULT 0) → 11-column table: post_id, author_id, author_name, username, profile_photo_url, content, visibility, created_at, reaction_count, comment_count, viewer_reaction | posts; post_reactions; post_comments; profiles(id,first_name,last_name,username,profile_photo_url); friendships(user_one_id,user_two_id); user_follows(follower_id,following_id); `auth.uid()` |
+| `nexo_posts_toggle_reaction` | (uuid, text DEFAULT 'like') → table(reacted boolean,reaction_count bigint) | posts visibility columns; friendships; user_follows; post_reactions(post_id,user_id,reaction); `auth.uid()` |
+| `nexo_posts_add_comment` | (uuid,text) → uuid | posts visibility columns; friendships; user_follows; post_comments(post_id,author_id,body); `auth.uid()` |
+| `nexo_posts_delete` | (uuid) → boolean | posts(id,author_id,status,deleted_at,updated_at); `auth.uid()` |
+
+All five RPCs are SECURITY DEFINER with an empty search_path. The migration revokes EXECUTE from PUBLIC and anon, then grants EXECUTE to authenticated. There are no triggers in this foundation migration.
+
+## External prerequisites
+
+| Prerequisite | Evidence in source | Status / required action |
+|---|---|---|
+| Supabase Auth relation | Three author/user foreign keys reference `auth.users(id)` | Native stack currently excludes the Auth service. Verify whether its Postgres image still initializes this relation and required key/role ownership. If absent, create a minimal synthetic Auth contract only inside the disposable test databases. |
+| `auth.uid()` | Used by all five RPCs; comment-reader migration also uses it | Verify function presence and behavior on native stack. If absent, use a local request-claim shim matching the narrow fixture contract; never connect to remote Auth. |
+| Roles `anon`, `authenticated` | Foundation revokes/grants privileges to both | Verify existence before replay. Create NOLOGIN local roles only if absent and only in the disposable databases. |
+| `gen_random_uuid()`, `now()`, `btrim()`, `char_length()`, `greatest()`, `least()`, `count()` | Defaults, checks and RPC bodies | PostgreSQL built-ins/extensions must be available; verify rather than assume extension state. |
+| `public.profiles` | Feed RPC joins profiles and reads first_name, last_name, username, profile_photo_url | Must exist before creating the SQL-language feed RPC. Establish its actual migration order and exact columns. |
+| `public.friendships` | Feed, reaction and comment visibility checks read user_one_id/user_two_id | Must exist before feed SQL function creation; verify earliest mapped migration. |
+| `public.user_follows` | Feed, reaction and comment visibility checks read follower_id/following_id | Must exist before feed SQL function creation; verify earliest mapped migration. |
+
+## Ordered migration consumers and later overlays
+
+1. `20261201102602_nexo_posts_comments_read.sql` is the first mapped posts-dependent migration. It creates the comments reader against posts/comments and also requires profiles, friendships, user_follows, `auth.uid()`, and the authenticated/anon roles. The held foundation filename prefix is later than this consumer, so the base posts prerequisite must be installed before this migration in a fresh replay.
+2. `20261201160600_nexo_posts_media_attachments.sql` alters the posts status/content checks, creates attachments, and defines media/draft RPCs. It also uses Storage schema objects (`storage.buckets`, `storage.objects`, `storage.foldername(text)`) which are separate platform prerequisites and must be checked before the full replay.
+3. `20261202030807_nexo_posts_update_rpc.sql` adds the post-update surface; `20261202071000_nexo_posts_comment_management.sql` adds comment update/delete management. Their exact runtime dependencies must be retained in the ordered replay rather than copied into the pre-history bootstrap.
+4. `20261203164215_nexo_post_shares.sql` adds shared-post behavior and the shared visibility helper. `20261203164635_nexo_feed_reposts.sql` extends posts with shared-post linkage/constraints and adds repost/feed behavior.
+5. `20261203165034_nexo_repost_interaction_authorization.sql` replaces the foundation add-comment and toggle-reaction RPC bodies with shared visibility-helper checks. Do not freeze the older RPC implementations as the final accepted behavior.
+6. `20261205100949_nexo_post_background_styles.sql` calls `public.nexo_posts_create(text,text)`. This proves that the base create RPC, not just the three tables, is needed before this later migration.
+7. Later migrations add further schema such as nested-comment parent linkage, comment reactions, pinned/featured posts and related feed/profile functions. These belong to their original ordered migration files; do not pre-apply them in the bootstrap.
+
+The foundation `nexo_posts_get_feed` implementation is an older offset feed. The separate held candidate `20261221100000_nexo_legacy_feed_privacy_hardening.sql` must be applied only as a post-history forward-fix in the disposable acceptance phase before legacy-feed privacy assertions. The friend/group push candidate remains a separate post-history phase.
+
+## Bootstrap boundary and static safety requirements
+
+- The fixture must have a distinct name and location (for example, `ci/postgres/posts_foundation_pre_history_bootstrap.sql`), and its header must state that it is not a migration and is not evidence of production deployment.
+- It may create only the base posts objects and the minimum synthetic prerequisites demonstrably needed at that point in replay. It must not copy later schema overlays or silently reorder any of the 112 mapped migrations.
+- The runner must validate the loopback-only native database URL before opening any connection; no Supabase project URL, credentials, or remote fallback may be accepted.
+- Run the bootstrap before `20261201102602_nexo_posts_comments_read.sql`; assert the expected base objects and required dependencies exist before continuing.
+- Never insert, update, or delete a row in `supabase_migrations.schema_migrations` for the bootstrap.
+- Keep the three held candidates outside the 112 historical migration count. Apply the legacy-feed and friend/group candidates only in their separately named post-history acceptance phases.
+- Use synthetic users and request claims only. Do not import production rows, secrets, storage objects, or credentials.
+- Always destroy the disposable stack on success and failure; record teardown confirmation.
+
+## Verification boundary and unresolved questions
+
+This inventory was produced by GitHub source inspection of the held foundation migration, the first dependent comment-reader migration, the media/update/comment/share/repost/background migrations, and the existing narrow PostgreSQL fixtures. It is not a PostgreSQL parse, full dependency graph proof, migration replay, Auth runtime inspection, or successful native-stack run.
+
+Before writing bootstrap SQL:
+1. Verify exact migration order and source definitions for profiles, friendships and user_follows before the first posts-dependent migration.
+2. Verify native-stack roles, Auth relation/function, Storage schema/functions, and extension availability on an actual disposable stack. Current runner configuration excludes the Auth service; source review alone cannot prove what the database image initializes.
+3. Convert this matrix into static assertions that the bootstrap contains no migration-ledger writes, the runner invokes it before the first dependent migration, and only validated loopback endpoints are accepted.
+
+No production database was accessed or changed. No APK was built or released.
+
+## Additional baseline finding — pre-existing social graph schema
+
+The foundation and first comments-reader consumer also rely on `public.profiles`, `public.friendships`, and `public.user_follows`. A repository code-search pass for their base CREATE TABLE definitions surfaced the synthetic fixture definitions and references from migrations, but did not surface an authoritative mapped migration that creates these three base tables. This search result is a warning, not a complete proof of absence; the complete 112-file source inventory has not yet been mechanically scanned for every possible DDL spelling.
+
+Therefore the bootstrap design must not assume these relations are created by the 112 replay files before the first consumer. Before implementing it, trace their actual origin from the migration inventory and earlier project schema history. If their base DDL predates the 112-row ledger snapshot, they are part of the separately documented pre-history baseline contract and must be represented only with minimal synthetic local schema in the disposable replay. Include the exact columns needed by the foundation feed and all earlier migrations, not only the columns listed in this posts-specific matrix. This also means the pre-history baseline is potentially broader than the three posts tables plus RPCs.
+
+Do not treat a narrow `legacy_feed_privacy_fixture.sql` as evidence of the true production baseline: it is a synthetic, purpose-built fixture and already creates simplified profiles/friendships/follows/posts tables.
+
+## 21 December 2026 — Baseline provenance gate (expanded)
+
+A further repository-structure review strengthens the unresolved-baseline finding:
+
+- The tracked `supabase/` root contains only `functions/`, `migrations/`, and `tests/`; it has no tracked `seed.sql`, `config.toml`, or separate schema-baseline directory.
+- The migration plan explicitly records that the tracked repository lacks the original base DDL for profiles and related tables (see `docs/BACKEND_MIGRATION_PLAN.md`, Phase 2, item 3).
+- The focused legacy-feed fixture creates a deliberately minimal synthetic `profiles`, `friendships`, and `user_follows` schema. It is an isolated acceptance fixture, not recovered source DDL and not a complete bootstrap for all 112 migrations.
+- The first mapped posts-comments reader (10:26) already references `profiles`, `friendships`, and `user_follows`; the held posts foundation source is not a replacement for those baseline objects. The later 16:06 media migration additionally requires Storage schema/functions and storage objects.
+
+**Engineering gate:** stop before implementing any full-replay bootstrap. The missing base-schema provenance is a blocker, not permission to invent an approximate production baseline. The next safe route is to recover an authoritative schema-only baseline artifact from an approved source or create a carefully labeled synthetic baseline with an explicit, finite scope that cannot be represented as a replay of the full production history. If no authoritative artifact is available, limit the runner to the already isolated focused acceptance suites and report full replay as blocked.
+
+Do not query, export, or mutate production as part of this autonomous task. Any future read-only production catalog recovery must be explicitly scoped and approved separately; no production rows or secrets are needed.
+
+A cross-check of the two focused PostgreSQL fixtures and the Appwrite profile-slice snapshot confirms that neither is a recoverable production baseline:
+
+- `ci/postgres/friend_group_push_fixture.sql` explicitly calls itself a narrow Supabase-shaped schema, not a production dump. Its `profiles` relation contains only `id`, `account_status`, `first_name`, and `last_name`; it is purpose-built for the friend/group notification migration.
+- `ci/postgres/legacy_feed_privacy_fixture.sql` is a purpose-built privacy test fixture. It creates simplified `profiles`, `friendships`, `user_follows`, and posts relations, but does not create `auth.users` or reproduce the posts foundation's original foreign-key/RLS/ACL history. Its posts tables differ from the held foundation contract.
+- `appwrite/schema/profile-tables.json` explicitly says its profile slice was derived from Android serialization models, the minimal PostgreSQL push fixture, and repository security-audit notes. It contains only `profiles`, `member_private`, and `profile_privacy`; it is a target-provider design snapshot, not an authoritative Supabase schema export. It cannot establish the exact original PostgreSQL columns, constraints, indexes, triggers, policies, or relationship-table definitions.
+- `docs/DATABASE_ACCESS_REVIEW.md` is a read-only catalog/security summary, not a schema-only dump. It provides useful aggregate counts and object-specific security findings but does not supply the complete base DDL needed for replay.
+
+**Decision:** no checked-in artifact reviewed in this cycle can be promoted to the pre-history baseline. Do not copy either fixture or the Appwrite schema JSON into a full-replay bootstrap. Continue to require an approved schema-only source artifact or a deliberately limited synthetic baseline whose scope is explicit and whose acceptance claims do not imply production equivalence. No production export was initiated.
+
+## 26 December 2026 — Supabase platform/Auth dependency expansion
+
+A read-only GitHub code-search pass across `supabase/migrations/` expanded the platform contract beyond the original posts foundation. These counts are search-hit counts (files containing the queried token), not unique object counts or a complete SQL parser result:
+
+| Platform dependency | Search hits | Source implications |
+|---|---:|---|
+| `auth.users` | 14 files | Foreign-key targets for posts, stories, albums, device/security and other user-owned records. |
+| `auth.uid()` | 83 files | Caller identity dependency across a broad set of RPCs, policies and triggers. |
+| `auth.jwt()` | 2 files | MFA/session enforcement reads JWT claims, including AAL and role. |
+| `auth.mfa_factors` | 2 files | MFA policy and pre-request enforcement depend on Auth's factor catalog. |
+| `auth.sessions` | 1 file | Per-session management/revocation depends on Auth session records. |
+| `service_role` | 17 files | Several privileged functions explicitly grant or check the Supabase service role. |
+| `storage.objects` | 11 files | Media ownership/metadata, cleanup and access checks depend on Storage's object catalog. |
+| `storage.buckets` | 7 files | Migrations create/update bucket configuration. |
+| `storage.foldername(text)` | 7 files | Storage path policy/function dependency. |
+
+Additional platform-role contract found in source:
+- `anon` and `authenticated` are referenced by the foundation's revoke/grant statements and throughout migration ACL/policy definitions.
+- `authenticator` is altered by `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` to set `pgrst.db_pre_request`; this is a PostgREST integration contract, not just a PostgreSQL role-existence requirement.
+- `20261204064129_nexo_mfa_totp_and_aal_enforcement.sql` calls `auth.jwt()`, reads `auth.mfa_factors`, and installs restrictive policies including on `storage.objects`.
+- `20261204065511_nexo_per_session_management_and_revocation.sql` also reads Auth MFA/session state and therefore requires more than a stub `auth.uid()` function for meaningful replay.
+- The migrations use `gen_random_uuid()`; no tracked migration contains a `CREATE EXTENSION` statement. PostgreSQL 17 provides `gen_random_uuid()` as a core function, but the target runtime must still verify the function and other expected platform objects directly.
+
+### Native-stack implication
+
+The combined native runner starts PostgreSQL while excluding `auth`, `storage`, `rest`, and other Supabase services. Its configuration is not proof that the database image initializes any Auth or Storage schema objects. No live native-stack catalog was available to inspect. Consequently:
+1. A minimal `auth.uid()` shim alone is insufficient for full replay: the migration set also references `auth.users`, `auth.jwt()`, `auth.mfa_factors`, and `auth.sessions`, and expects role/PostgREST behavior.
+2. A minimal Storage table stub is insufficient for full replay: migrations call Storage path helpers and inspect ownership/metadata, while the MFA migration creates policies on `storage.objects`.
+3. The existing focused PostgreSQL fixtures remain narrow acceptance fixtures. Their success would not prove full Supabase Auth/Storage platform compatibility.
+4. Before any bootstrap SQL is written, enumerate every required Auth/Storage object and behavior by migration phase, then choose either a real isolated Supabase-compatible stack or a deliberately bounded synthetic platform contract. Label synthetic behavior explicitly and do not call it a full Supabase replay.
+
+### Verification boundary
+
+This is source-level discovery only, based on GitHub code-search results and inspection of the MFA, posts foundation, first posts consumer, media, feed-favorites and security migrations. Search counts are indicative; they do not prove absence of unreturned references or runtime availability. No PostgreSQL catalog was queried, no SQL parsed/executed, no migration replayed, and no test suite executed. The native runner remains unverified until a usable disposable runtime is available.
+
+# Source: docs/POSTS_FOUNDATION_PROVENANCE.md
+
+# Posts foundation provenance and replay gate
+
+**Reviewed:** 26 December 2026  
+**Branch:** `main`  
+**Milestone:** Isolated Database Validation and Migration Readiness (**OPEN**)  
+**Decision:** The 26 December 2026 statement below that the foundation was absent from the destination ledger is superseded by the 29 December read-only reconciliation. The live ledger contains `20261201120000 / posts_foundation`; see [News Feed migration provenance reconciliation](NEWS_FEED_MIGRATION_PROVENANCE_RECONCILIATION_20261229.md). This confirms the version/name ledger mapping, not byte-for-byte source equivalence or a clean-room replay.
+
+## Repository provenance established
+
+The posts foundation was introduced by commit
+[`a5b0127273f1788e76589a774f78f5454b913650`](https://github.com/djashiq94/NEXO-Android/commit/a5b0127273f1788e76589a774f78f5454b913650)
+(`Add secure posts, reactions and comments schema`, 1 December 2026
+10:16:43 UTC). The commit adds exactly one file:
+`supabase/migrations/20261201120000_posts_foundation.sql`.
+The commit metadata identifies the repository owner as author and committer.
+The available GitHub search for repository PRs matching `posts` returned no
+results, and code searches for the migration timestamp/name and migration
+ledger terms returned no results. These negative search results are limited
+to the connected GitHub search surface; they do not prove that no external
+deployment event or private record exists.
+
+No authoritative deployment record, migration-ledger row, schema dump,
+baseline SQL, seed, or Supabase configuration artifact has been produced in
+the repository evidence reviewed for this gate. The existing migration
+mapping distinguishes tracked SQL files from migration-ledger identities;
+a tracked file alone is not proof of application.
+
+**Provenance status: unresolved / not authorized for ordered replay.** Do not
+infer deployment from its filename, Git commit date, subsequent feature
+migrations, or the existence of a live object with a matching name. Do not
+insert a fabricated migration-ledger row, renumber the migration, or apply it
+to production.
+
+## Source dependency findings
+
+| Consumer | Dependency | Ordering consequence |
+|---|---|---|
+| `20261201102602_nexo_posts_comments_read.sql` | Creates/uses the comments-read path referencing `public.posts` and `public.post_comments`. Its timestamp sorts before the foundation. | The filename chronology is not replayable as-is without an independently proven pre-existing schema or a reconciled corrected migration history. |
+| `20261205100949_nexo_post_background_styles.sql` | Creates `post_background_styles` referencing `public.posts`, and calls `public.nexo_posts_create(text,text)`. | Requires both the foundation table and function before this migration executes. |
+| `20261221100000_nexo_legacy_feed_privacy_hardening.sql` | Replaces/guards the legacy feed RPC introduced by the foundation candidate. | Its isolated focused fixture validates a source-derived function contract, not proof that the foundation was deployed or that the complete preceding history is reproducible. |
+| Later post, media, reaction, comment and shared-visibility migrations | Depend on combinations of the posts tables, RPCs, policies and helpers introduced/replaced over time. | Must be inventoried against final definitions and exact prerequisites before a full replay. |
+
+The foundation itself also references platform/base objects not created by
+it, including `auth.users`, `auth.uid()`, `public.profiles`,
+`public.friendships`, and `public.user_follows`. Those prerequisites need
+authoritative baseline provenance; synthetic test shims can validate a
+focused function but cannot establish the deployed base schema.
+
+## Replay decision and required evidence
+
+1. Obtain an authoritative, sanitized schema-only baseline or documented
+   migration-ledger snapshot from the environment owner, with production
+   access/export handled only under explicit authorization. No live user
+   rows are needed.
+2. Reconcile that baseline with every ledger identity and tracked migration.
+   Record the exact source commit/hash for each deployed migration.
+3. Determine whether the posts foundation was actually deployed outside the
+   ledger, and if so obtain a verifiable deployment artifact/event. If it
+   was not deployed, design a corrected forward migration sequence rather
+   than silently moving historical timestamps or fabricating ledger rows.
+4. Build a disposable baseline from the authoritative artifact, then replay
+   the complete ordered migration set from a clean database. Capture
+   per-migration success/failure and catalog/ACL/policy/function checks.
+5. Run posts-specific two-identity authorization assertions, including
+   profile locks, reciprocal blocks, audience rules, shared-source
+   visibility, comment reads, background-style RPCs and legacy-feed
+   compatibility.
+6. Verify rollback/recovery and zero residual synthetic data. Separately
+   validate Auth, PostgREST, Storage, Realtime, cron/Vault/pg_net dependencies
+   in a Supabase-compatible disposable environment.
+
+## Evidence classification
+
+- **Verified:** GitHub commit/file provenance and source-level dependency
+  edges described above.
+- **Previously runtime-verified:** focused legacy-feed privacy assertions
+  executed against the isolated PostgreSQL 17.12 engine in a transaction
+  with explicit rollback (see
+  [disposable PostgreSQL execution evidence](DISPOSABLE_POSTGRESQL_EXECUTION_20261226.md)).
+- **Not verified:** foundation deployment provenance, authoritative
+  pre-migration base schema, complete ordered migration replay, full
+  Supabase platform integration, or production deployed function bodies.
+- **Unchanged blockers:** isolated Data API quota restriction and GitHub
+  Actions runner allocation failures. No quota/billing setting was changed.
+
+## Safety and milestone status
+
+No production database, live data, migration ledger, billing/quota setting,
+APK or release was changed. No new branch was created. This document is an
+evidence record, not permission to apply the foundation or any corrective
+migration. **Isolated Database Validation and Migration Readiness remains
+OPEN.**
+
+## Next target
+
+Reconcile the authoritative base-schema provenance for `profiles`,
+`friendships`, and `user_follows` and the Auth platform objects required
+by the first migration set. If no safe authoritative artifact is available,
+record the precise owner-provided evidence needed and continue the independent
+migration dependency matrix without fabricating a baseline.
+
+## Base social schema and platform prerequisite provenance (26 December 2026)
+
+The follow-on [Pre-history base schema and Supabase platform provenance matrix](BASE_SCHEMA_PROVENANCE_MATRIX.md) records the minimum source-confirmed fields referenced by the first migrations and distinguishes those references from authoritative DDL. It also expands the runtime prerequisites to Auth, Storage, PostgREST, Realtime and scheduled worker services. No base DDL artifact was recovered; do not implement a full-history bootstrap or claim production equivalence from synthetic fixtures.
+
+## Superseding destination-ledger check (29 December 2026)
+
+The current destination ledger contains `20261201120000 / posts_foundation`. The internal ledger row contains 28 stored statements with 8,618 total statement characters. The current `docs/MIGRATION_PROVENANCE_MATRIX_20261229.csv` marks this version/name as `LIVE_MAPPED`. The previous “absent from ledger” conclusion was correct for the 26 December checkpoint but is no longer current.
+
+The Dec 3–5 feed migrations remain individually absent from the destination ledger and are marked `PRE_TRANSFER_UNMAPPED` in the current matrix. Their active News Feed objects have been mapped at the consolidated transfer-object level in the 29 December reconciliation report. That mapping does not authorize replaying those historical migrations or prove their individual deployment events.
+
+# Source: docs/PRODUCTION_ADVISOR_REVIEW_20261213.md
+
+# Production Supabase Advisor Review — 13 December 2026
+
+**Project:** NEXO (`ruerfdxpbywfyqtgzopi`)  
+**Database:** PostgreSQL 17.12  
+**Review mode:** Read-only advisor and catalog inspection  
+**Status:** Findings reviewed; no production settings, policies, indexes, functions, data or migration history changed.
+
+## 1. Current warning summary
+
+A fresh Supabase project issue check returned:
+
+| Advisor issue | Current affected count | Review result |
+|---|---:|---|
+| Auth RLS Initialization Plan | 19 | All 19 policies were inspected in `pg_catalog.pg_policies`; each uses a row-independent `auth.uid()` call and is a candidate for the scalar-subquery optimization below. |
+| Duplicate Index | 1 | Two identical `message_reports` indexes were confirmed; no index was dropped. |
+| Leaked Password Protection Disabled | 1 | Supabase documents this Auth feature as Pro-plan-and-above; the connected organization is on the Free plan. This is a plan limitation, not an Android source-code defect. |
+| Signed-In Users Can Execute SECURITY DEFINER Function | 219 | This is an aggregate warning requiring per-function review. No blanket EXECUTE revokes were made. |
+
+The performance issue check was complete. The security issue check was complete. A separate current `get_issues(type=all, severity=critical)` check returned **zero critical issues**, with security, performance and health checks marked complete. These results are a point-in-time assessment and can change as the project changes.
+
+## 2. RLS initplan findings — 19 policies across 11 tables
+
+All policies below are permissive policies whose role array is `{authenticated}`. The current expressions were read from `pg_catalog.pg_policies`; the table, command, and predicates are reproduced here to preserve the reviewed scope.
+
+| Table | Policy | Command | Current predicate(s) |
+|---|---|---|---|
+| `account_settings` | Members can update own account settings | UPDATE | USING and WITH CHECK: `auth.uid() = user_id` |
+| `account_settings` | Members can view own account settings | SELECT | USING: `auth.uid() = user_id` |
+| `conversation_members` | Members can update own inbox controls | UPDATE | USING and WITH CHECK: `user_id = auth.uid() AND left_at IS NULL` |
+| `member_consents` | Members can record own consent | INSERT | WITH CHECK: `auth.uid() = user_id` |
+| `member_consents` | Members can view own consents | SELECT | USING: `auth.uid() = user_id` |
+| `member_notifications` | Members can read their own notifications | SELECT | USING: `recipient_id = auth.uid() AND deleted_at IS NULL` |
+| `member_private` | Members can update own private information | UPDATE | USING and WITH CHECK: `auth.uid() = user_id` |
+| `member_private` | Members can view own private information | SELECT | USING: `auth.uid() = user_id` |
+| `nexo_diagnostic_audit` | Users can read their own diagnostic audit events | SELECT | USING: `actor_id = auth.uid()` |
+| `nexo_security_events` | nexo_security_events_mark_own_read | UPDATE | USING and WITH CHECK: `user_id = auth.uid()` |
+| `nexo_security_events` | nexo_security_events_select_own | SELECT | USING: `user_id = auth.uid()` |
+| `profile_pinned_posts` | profile_pinned_posts_select_own | SELECT | USING: `user_id = auth.uid()` |
+| `profile_privacy` | Members can update own privacy settings | UPDATE | USING and WITH CHECK: `auth.uid() = user_id` |
+| `profile_privacy` | Members can view own privacy settings | SELECT | USING: `auth.uid() = user_id` |
+| `profiles` | Members can update own profile | UPDATE | USING and WITH CHECK: `auth.uid() = id` |
+| `profiles` | Members can view own profile | SELECT | USING: `auth.uid() = id` |
+| `user_devices` | Users can register own devices | INSERT | WITH CHECK: `auth.uid() = user_id` |
+| `user_devices` | Users can update own devices | UPDATE | USING and WITH CHECK: `auth.uid() = user_id` |
+| `user_devices` | Users can view own devices | SELECT | USING: `auth.uid() = user_id` |
+
+### Recommended source-level transformation
+
+Supabase's current RLS guidance explains that wrapping a row-independent helper call in a scalar subquery lets PostgreSQL plan it as an initPlan and cache its result per statement. It explicitly demonstrates `(select auth.uid())` and says this is appropriate only when the result does not depend on row data.
+
+For these 19 policies, the reviewed expression-only transformation is:
+
+- `auth.uid()` → `(select auth.uid())` in each existing USING expression.
+- The same replacement in each existing WITH CHECK expression for UPDATE policies.
+- Preserve the current comparison column, `left_at IS NULL`, `deleted_at IS NULL`, policy name, command, permissive mode and `authenticated` role unchanged.
+
+Examples:
+
+```sql
+-- Before
+auth.uid() = user_id
+
+-- Candidate expression
+(select auth.uid()) = user_id
+
+-- Before
+user_id = auth.uid() AND left_at IS NULL
+
+-- Candidate expression
+user_id = (select auth.uid()) AND left_at IS NULL
+```
+
+This is a candidate optimization, not an applied change. The next implementation must be a forward-only SQL migration, retain every policy's complete existing semantics and role scope, and be validated on a disposable non-production database before any production deployment. Do not bulk-edit live policies or directly execute DDL in production.
+
+## 3. Leaked-password protection — plan-gated
+
+The current security advisor reports `auth_leaked_password_protection` as disabled. Supabase's password-security documentation says leaked-password protection uses the HaveIBeenPwned Pwned Passwords service and is available on the Pro plan and above. The connected NEXO organization is on the Free plan, so this warning cannot be remediated by an Android code change or an SQL migration.
+
+The same Supabase documentation says password minimum length (at least 8 recommended) and required character classes are configurable separately. The current configured values were not exposed by the connected read-only Supabase tools during this review, so this record does not claim they are weak or strong. The owner can review those settings in the Supabase Auth dashboard; no Auth configuration was changed.
+
+## 4. Additional security warning — SECURITY DEFINER RPC inventory
+
+The current advisor reports **219** public SECURITY DEFINER functions executable by `authenticated`. A read-only catalog aggregate independently found:
+
+| Catalog check | Count |
+|---|---:|
+| Public SECURITY DEFINER functions | 269 |
+| Executable by `anon` | 0 |
+| Executable by `authenticated` | 219 |
+| Executable by `service_role` | 269 |
+| Functions with a `search_path` function configuration | 269 |
+
+The function-configuration breakdown was then read directly from `pg_proc.proconfig`:
+
+| Function search_path | Count | Authenticated-executable | Anon-executable |
+|---|---:|---:|---:|
+| `search_path=""` | 267 | 219 | 0 |
+| `search_path=pg_catalog` | 1 | 0 | 0 |
+| `search_path=pg_catalog, public, auth` | 1 | 0 | 0 |
+
+The two non-empty-path routines are `rls_auto_enable()` (pg_catalog only) and `nexo_capture_diagnostic_audit()` (pg_catalog, public, auth); both are service-role-only by their ACL, with no anon or authenticated EXECUTE. The latter resolves `auth.uid()` through the auth schema in its configured path and fully qualifies its public audit table. These two service-role-only functions still merit a separate owner/trigger-context review, but they are not part of the 219 authenticated-executable warning.
+
+The existence of an authenticated-executable SECURITY DEFINER RPC is not, by itself, proof of a vulnerability: NEXO deliberately exposes some user-facing RPCs that enforce authorization inside the function. The catalog confirms all 219 authenticated-executable functions use an empty search_path, which is a positive hardening result, but it does not establish that each function's authorization logic is correct. Each function still needs an individual review of its body, grants, caller authorization and exposed purpose. Do not blanket-revoke EXECUTE from all 219 functions; doing so could break intended application flows. The separate internal-helper grant issue already listed in the M0 plan must be addressed only after the migration baseline/dependency review.
+
+## 5. Additional performance warning — duplicate indexes
+
+The advisor reports one duplicate-index finding on `public.message_reports`. Catalog inspection confirmed these exact definitions:
+
+```sql
+CREATE INDEX idx_message_reports_status
+  ON public.message_reports USING btree (status, created_at DESC);
+
+CREATE INDEX idx_nexo_message_reports_review
+  ON public.message_reports USING btree (status, created_at DESC);
+```
+
+Both indexes reported `idx_scan = 0`, `idx_tup_read = 0`, and `idx_tup_fetch = 0`; each is 8 KiB. The database statistics reset timestamp was 19 November 2026 16:32 UTC, and the current database process started 13 December 2026 05:53 UTC. This means the zero counters cover the available statistics window since 19 November, but the window may not include every periodic/admin workload. No index was dropped. A future cleanup requires reviewing index definitions, all application query patterns, migration ownership and an observation period before proposing a drop in a separate migration.
+
+## 6. Changelog and documentation review
+
+- Supabase's current RLS guide was updated 7 December 2026 and documents the `(select auth.uid())` initPlan technique.
+- Supabase's current password-security guide says leaked-password protection is Pro-plan-and-above.
+- The 2026 Supabase changelog includes the CLI v3 breaking change that hosted-project operations now require explicit targeting/confirmation; the NEXO read-only migration helper uses an explicit `--remote` target and does not run database mutations.
+
+## 7. Scope and next gates
+
+- This review used Supabase issue reports and catalog-only SELECT queries. No application row data was read.
+- No production policy, function grant, index, Auth setting, migration, or storage object changed.
+- The 19-policy RLS review is complete; optimization implementation remains blocked on a disposable non-production replay/test environment and the full migration-baseline issue.
+- The leaked-password-protection warning is blocked by the current Free plan; minimum-length/character configuration remains unverified.
+- The 219 SECURITY DEFINER warnings need a separate per-function security review; the duplicate index needs a separate workload/ownership review.
+- Keep Milestone 0 open until the outstanding emulator, complete baseline, non-production and device acceptance gates are genuinely passed.
+
+# Source: docs/PROFILE_LOCK_HELPER_GRANT_REVIEW_20261213.md
+
+# Profile-lock Helper EXECUTE Review — 13 December 2026
+
+**Project:** NEXO (`ruerfdxpbywfyqtgzopi`)  
+**Review mode:** Read-only Postgres catalog inspection  
+**Status:** Proposed least-privilege grant change documented; no production ACL or function changed.
+
+## 1. Helper definition and current ACL
+
+Catalog inspection returned:
+
+- Signature: `public.nexo_profile_lock_blocks_view(uuid, uuid)` (second parameter has default `auth.uid()`).
+- Owner: `postgres`.
+- Language/volatility/security: SQL, STABLE, SECURITY DEFINER.
+- Function config: `search_path=""`.
+- Current ACL: `postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres`.
+- Direct EXECUTE checks: `anon=false`, `authenticated=true`, `service_role=true`.
+
+The body returns a boolean based on owner/viewer identity, existence of the owner's profile-privacy row, bidirectional block relationships and friendship status when the profile is locked. Because the helper accepts both owner and viewer IDs, direct client execution can query the relationship result for supplied identities. The intended design recorded in the M0 plan is to keep it internal and let the owning SECURITY DEFINER profile/read RPCs call it.
+
+## 2. Eight current SECURITY DEFINER callers
+
+A read-only scan of `pg_proc.prosrc` found eight callers. All are owned by `postgres`, are SECURITY DEFINER, and have `search_path=""`:
+
+| Caller | Signature |
+|---|---|
+| `nexo_can_view_member_profile_media` | `(text)` |
+| `nexo_get_member_friends` | `(uuid, integer, integer)` |
+| `nexo_get_member_profile` | `(uuid)` |
+| `nexo_posts_can_view_post` | `(uuid)` |
+| `nexo_posts_get_member_profile` | `(uuid, integer, integer)` |
+| `nexo_posts_get_member_reels` | `(uuid, integer, integer)` |
+| `nexo_profile_albums_can_view_album` | `(uuid)` |
+| `nexo_profile_pinned_post_get` | `(uuid)` |
+
+All eight callers currently remain executable by `authenticated` and `service_role`, with `anon` execution denied. Since these functions execute with their `postgres` owner privileges, their nested calls to this helper should continue to resolve through the owner's EXECUTE privilege after the direct `authenticated` grant is removed. This still needs a disposable PostgreSQL regression test before deployment.
+
+## 3. Proposed least-privilege ACL delta
+
+After the full migration baseline/provenance issue is resolved and the exact forward migration is tested on a disposable non-production database, the intended ACL delta is limited to:
+
+```sql
+REVOKE EXECUTE
+ON FUNCTION public.nexo_profile_lock_blocks_view(uuid, uuid)
+FROM authenticated;
+
+-- Preserve the existing service-role grant explicitly.
+GRANT EXECUTE
+ON FUNCTION public.nexo_profile_lock_blocks_view(uuid, uuid)
+TO service_role;
+```
+
+Do not revoke from `postgres`; the function owner retains owner privileges. The current catalog already denies `anon`, so no anon grant needs to be introduced. Do not alter the helper body, its SECURITY DEFINER property, its empty search_path, its argument defaults or the eight public caller functions as part of this ACL-only change.
+
+## 4. Required regression assertions before deployment
+
+On the isolated PostgreSQL replay:
+
+1. `has_function_privilege('authenticated', 'public.nexo_profile_lock_blocks_view(uuid,uuid)', 'EXECUTE')` is false.
+2. `has_function_privilege('anon', ...)` is false.
+3. `has_function_privilege('service_role', ...)` is true.
+4. The `postgres` function owner retains EXECUTE.
+5. All eight caller functions remain SECURITY DEFINER, owned by `postgres`, and configured with an empty search_path.
+6. All eight caller functions retain their intended client grants and still successfully exercise their profile-lock/block filtering paths under synthetic test identities.
+7. A negative direct authenticated RPC invocation of the helper is denied, while an authenticated caller invoking an authorized public caller still gets the expected filtered result.
+
+## 5. Gate
+
+This is a read-only review and ACL proposal, not a migration or production authorization. The actual change remains gated on the full ordered non-production baseline/replay and the regression suite above. No production database object, role grant, function, row, index, Auth setting, Storage object or migration ledger was changed.
+
+# Source: docs/SECURITY_DEFINER_AUDIT_20261227.md
+
+# NEXO SECURITY DEFINER Audit — 2026-12-27
+
+**Destination project:** `jkulhszqwgfuyqnqhnes`  
+**Method:** read-only PostgreSQL catalog inspection + repository SQL/source inspection.
+
+## Live catalog inventory
+
+The current destination contains **275 SECURITY DEFINER functions in the public schema**.
+
+| Metric | Current destination |
+|---|---:|
+| Public SECURITY DEFINER functions | 275 |
+| Private SECURITY DEFINER functions | 0 in the destination catalog at audit time |
+| Public SECURITY DEFINER functions executable by `authenticated` | 259 |
+| Public SECURITY DEFINER functions executable by `anon` | 4 |
+| Public SECURITY DEFINER functions executable by PUBLIC | 4 |
+
+The authenticated count is **not** a vulnerability count. Many are legitimate client RPC contracts that enforce their own authorization. The audit therefore separates normal client RPCs from policy-only/internal helpers.
+
+## Direct anon/PUBLIC exposure
+
+The four public-schema SECURITY DEFINER functions currently executable by `anon` are:
+
+1. `public.nexo_check_registration_availability(text,text,text)`
+2. `public.nexo_realtime_broadcast_feed_hint()`
+3. `public.nexo_realtime_broadcast_message_event()`
+4. `public.nexo_realtime_broadcast_notification_event()`
+
+All four are outside the intended client RPC surface.
+
+The new hardening migration revokes `PUBLIC`, `anon` and `authenticated` execution for these functions and retains trusted server execution.
+
+## Policy-only SECURITY DEFINER helpers selected for private-schema isolation
+
+The new migration isolates these policy/helper functions:
+
+- `nexo_albums_can_delete`
+- `nexo_albums_can_upload`
+- `nexo_albums_can_view`
+- `nexo_can_view_member_profile_media`
+- `nexo_comments_can_delete_media`
+- `nexo_comments_can_upload_media`
+- `nexo_comments_can_view_media`
+- `nexo_groups_can_delete_avatar`
+- `nexo_groups_can_upload_avatar`
+- `nexo_groups_can_view_avatar`
+- `nexo_messaging_can_delete_unregistered_media`
+- `nexo_messaging_can_upload_to_conversation`
+- `nexo_messaging_can_view_conversation_member`
+- `nexo_messaging_can_view_message`
+- `nexo_messaging_is_active_conversation_member`
+- `nexo_posts_can_delete_unregistered_media`
+- `nexo_posts_can_upload_media`
+- `nexo_posts_can_view_media`
+- `nexo_profile_albums_can_delete_media`
+- `nexo_profile_albums_can_upload`
+- `nexo_profile_albums_can_view_media`
+- `nexo_realtime_presence_can_publish`
+- `nexo_realtime_presence_can_view`
+- `nexo_stories_can_view_storage_path`
+
+These are used by RLS/Storage policy evaluation and should not be direct Data API RPC contracts.
+
+## Internal arbitrary-viewer helpers
+
+The migration also removes client execution from:
+
+- `public.nexo_profile_lock_blocks_view(uuid,uuid)`
+- `public.nexo_stories_can_view(uuid,uuid)`
+- `public.nexo_profile_albums_can_view_album(uuid)`
+
+Their existing SECURITY DEFINER callers continue to execute with their owner context.
+
+## MFA boundary
+
+The destination currently lacks the private MFA helper boundary expected by the repository security invariants. The new migration:
+
+- moves/retains `nexo_mfa_access_allowed()` and `nexo_mfa_pre_request()` in `private`;
+- removes client execution from any remaining public copies;
+- repoints MFA restrictive policies to the private helper;
+- configures `authenticator.pgrst.db_pre_request` to use `private.nexo_mfa_pre_request`;
+- locks both functions to an empty `search_path`.
+
+## Migration and test
+
+Migration:
+
+`supabase/migrations/20261227100000_nexo_security_definer_policy_helper_hardening.sql`
+
+Test coverage:
+
+`supabase/tests/security_invariants.sql`
+
+The migration was executed inside a transaction-scoped synthetic fixture on the separate `NEXO-Isolated-DB-Validation` project. The migration and assertions completed successfully; the transaction was rolled back.
+
+The current destination was **not** modified by this hardening migration during the audit. This preserves migration-ledger integrity and keeps deployment on the normal migration path.
+
+## Remaining audit scope
+
+The remaining 259 authenticated-executable SECURITY DEFINER functions require per-function classification as either:
+
+- legitimate client RPC with explicit caller authorization;
+- internal function that should be revoked;
+- policy helper that should move to `private`;
+- trigger/worker function that should be service-role/postgres only.
+
+This is a continuing P1 hardening stream. The current migration addresses the confirmed policy-only/internal exposure set without blindly revoking legitimate application RPCs.
+
+# Source: docs/SECURITY_DEFINER_RPC_CLASSIFICATION_20261227.md
+
+# Authenticated SECURITY DEFINER RPC classification — 2026-12-27
+
+Live destination project: `jkulhszqwgfuyqnqhnes`. Read-only catalog inventory found **221** public-schema SECURITY DEFINER functions executable by `authenticated`.
+
+Supabase documents that SECURITY DEFINER functions run with owner privileges and that execution grants form a separate API boundary; client-callable functions therefore require explicit authorization semantics. citeturn493893search0turn493893search1
+
+| Function | Arguments | Classification | Basis / action |
+|---|---|---|---|
+| `nexo_albums_add_item` | `p_album_id uuid, p_storage_path text, p_file_name text, p_mime_type text, p_file_size_bytes bigint` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_albums_create` | `p_conversation_id uuid, p_title text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_albums_is_active_member` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_albums_items` | `p_album_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_albums_list` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_albums_remove_item` | `p_item_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_are_friends` | `p_user_one uuid, p_user_two uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_auth_sessions_get_my` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_auth_sessions_revoke` | `p_session_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_block_user` | `p_blocked_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_cancel_friend_request` | `p_request_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_create` | `p_title text, p_description text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_discover` | `p_search text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_get_members` | `p_conversation_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_join` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_leave` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_channels_set_publisher` | `p_conversation_id uuid, p_target_user_id uuid, p_is_publisher boolean` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_cleanup_custom_friend_list_audience_on_unfriend` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_comments_get_orphan_media_paths` | `p_older_than timestamp with time zone, p_limit integer` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_contact_qr_get_or_create` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_contact_qr_resolve` | `p_contact_code text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_contact_qr_revoke` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_contact_qr_rotate` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_content_submit_comment_report` | `p_comment_id uuid, p_reason text, p_details text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_content_submit_report` | `p_post_id uuid, p_attachment_id uuid, p_reason text, p_details text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_content_withdraw_own_comment_report` | `p_report_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_create_message_privacy_settings_for_verified_user` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_discover_members` | `p_search text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_get_conversation_public_keys` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_get_my_key_envelopes` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_register_public_key` | `p_device_id uuid, p_key_id text, p_public_key text, p_algorithm text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_revoke_public_key` | `p_key_id text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_set_conversation` | `p_conversation_id uuid, p_enabled boolean` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_encryption_store_key_envelope` | `p_conversation_id uuid, p_user_id uuid, p_device_id uuid, p_key_version integer, p_encrypted_key_material text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_feed_get_favorites` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_feed_reset_preferences` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_feed_set_post_feedback` | `p_post_id uuid, p_action text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_feed_snooze_member` | `p_member_id uuid, p_days integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_feed_toggle_favorite` | `p_member_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_follow_user` | `p_following_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_friend_list_custom_audience_list` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_friend_list_custom_audience_save` | `p_viewer_user_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_blocked_users` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_incoming_friend_requests` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_member_follow_list` | `p_target_user_id uuid, p_list_type text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_member_friends` | `p_target_user_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_member_profile` | `p_member_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_my_friends` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_my_profile_counts` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_outgoing_friend_request` | `p_receiver_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_relationship_status` | `p_other_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_get_restricted_users` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_accept_invitation` | `p_invitation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_broadcast_invitation_event` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_groups_can_receive_invitation_broadcast` | `p_user_id uuid` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_groups_change_member_role` | `p_conversation_id uuid, p_member_id uuid, p_new_role text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_create` | `p_title text, p_description text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_decline_invitation` | `p_invitation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_get_my_invitations` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_get_pending_invitations` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_invite` | `p_conversation_id uuid, p_invited_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_leave` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_remove_member` | `p_conversation_id uuid, p_member_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_revoke_invitation` | `p_invitation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_set_invite_policy` | `p_conversation_id uuid, p_policy text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_groups_update_profile` | `p_conversation_id uuid, p_title text, p_description text, p_avatar_path text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_guard_pending_message_request` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_handle_verified_user` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_is_user_blocked_by_me` | `p_other_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_is_user_restricted_by_me` | `p_other_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_add_reaction` | `p_message_id uuid, p_reaction text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_can_send_private_message` | `p_sender_id uuid, p_recipient_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_can_use_typing_channel` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_delete_message` | `p_message_id uuid, p_delete_for text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_edit_text` | `p_message_id uuid, p_new_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_forward_text` | `p_source_message_id uuid, p_destination_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_chat_theme` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_my_message_requests` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_my_starred_messages` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_or_create_direct_conversation` | `p_user_one uuid, p_user_two uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_pinned_messages` | `p_conversation_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_get_unread_counts` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_mark_conversation_read` | `p_conversation_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_mark_delivered` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_mark_read` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_pin_message` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_remove_reaction` | `p_message_id uuid, p_reaction text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_reply_text` | `p_conversation_id uuid, p_reply_to_message_id uuid, p_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_respond_to_message_request` | `p_request_id uuid, p_accept boolean` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_search_messages` | `p_conversation_id uuid, p_search_query text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_send_attachment` | `p_conversation_id uuid, p_storage_path text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_send_post_share` | `p_conversation_id uuid, p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_send_text` | `p_conversation_id uuid, p_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_send_text` | `p_conversation_id uuid, p_body text, p_client_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_set_chat_theme` | `p_conversation_id uuid, p_theme text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_set_disappearing_timer` | `p_conversation_id uuid, p_timer_seconds integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_star_message` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_start_direct_conversation` | `p_recipient_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_submit_report` | `p_reason text, p_details text, p_message_id uuid, p_reported_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_unpin_message` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_unstar_message` | `p_message_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_update_privacy` | `p_allow_messages_from text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_messaging_update_read_receipts` | `p_show_read_receipts boolean` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_get_audit_history` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_get_comment_reports` | `p_status text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_get_content_reports` | `p_status text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_get_message_reports` | `p_status text, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_is_platform_admin` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_record_action` | `p_action_type text, p_target_type text, p_target_id uuid, p_reason text, p_metadata jsonb` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_review_content_report` | `p_report_id uuid, p_new_status text, p_resolution_note text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_moderation_review_message_report` | `p_report_id uuid, p_new_status text, p_resolution_note text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_can_publish_system` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_daily_birthdays` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_delete` | `p_notification_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_get_feed` | `p_limit integer, p_offset integer, p_category text, p_unread_only boolean` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_get_my_muted_conversations` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_get_preferences` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_get_unread_count` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_mark_all_read` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_mark_read` | `p_notification_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_mark_unread` | `p_notification_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_on_follow` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_mention` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_message` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_missed_call` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_post_comment` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_post_reaction` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_on_story_view` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_notifications_publish_system` | `p_title text, p_body text, p_priority smallint` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_set_conversation_mute` | `p_conversation_id uuid, p_muted_until timestamp with time zone` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_notifications_update_preferences` | `p_preferences jsonb` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_add_comment` | `p_post_id uuid, p_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_add_comment_reply` | `p_post_id uuid, p_body text, p_parent_comment_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_can_view_post` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_cleanup_comment_reactions_after_comment_status` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_posts_cleanup_comment_reactions_after_post_visibility` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_posts_create` | `p_content text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_create_draft` | `p_content text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_create_repost` | `p_post_id uuid, p_comment text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_create_with_background` | `p_content text, p_visibility text, p_background_style text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_delete` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_delete_comment` | `p_comment_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_discard_draft` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_enqueue_comment_media_cleanup` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_posts_enqueue_post_comment_media_cleanup` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_posts_get_attachments` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_background_styles` | `p_post_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_by_id` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_comment_attachments` | `p_comment_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_comment_reaction_summaries` | `p_comment_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_comments_threaded` | `p_post_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_comments_threaded_cursor` | `p_post_id uuid, p_after_created_at timestamp with time zone, p_after_comment_id uuid, p_limit integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed` | `p_limit integer, p_offset integer` | **Unsafe Direct-RPC Exposure** | Legacy feed RPC lacks the shared post visibility helper; preserve it for separate compatibility-safe remediation. |
+| `nexo_posts_get_feed_cursor` | `p_scope text, p_limit integer, p_after_score double precision, p_after_favorite_priority integer, p_after_feedback_priority integer, p_after_created_at timestamp with time zone, p_after_post_id uuid, p_ranking_as_of timestamp with time zone` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed_favorites` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed_recommended` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed_recommended_base` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed_scoped` | `p_limit integer, p_offset integer, p_scope text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_feed_scoped_base` | `p_limit integer, p_offset integer, p_scope text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_member_media` | `p_member_user_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_member_profile` | `p_member_user_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_member_reels` | `p_member_user_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_get_video_feed_scoped` | `p_limit integer, p_offset integer, p_scope text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_publish_draft` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_register_attachment` | `p_post_id uuid, p_storage_path text, p_file_name text, p_mime_type text, p_file_size_bytes bigint, p_sort_order integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_register_comment_attachment` | `p_comment_id uuid, p_storage_path text, p_file_name text, p_mime_type text, p_file_size_bytes bigint, p_sort_order integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_toggle_comment_reaction` | `p_comment_id uuid, p_reaction text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_toggle_reaction` | `p_post_id uuid, p_reaction text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_update` | `p_post_id uuid, p_content text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_posts_update_comment` | `p_comment_id uuid, p_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_presence_can_publish` | `p_target_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_presence_can_view` | `p_target_user_id uuid, p_visibility_type text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_presence_get_last_active` | `p_target_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_presence_update_last_active` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_create` | `p_title text, p_description text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_delete_empty` | `p_album_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_items` | `p_album_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_list` | `p_member_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_register_item` | `p_album_id uuid, p_storage_path text, p_file_name text, p_mime_type text, p_file_size_bytes bigint, p_sort_order integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_remove_item` | `p_item_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_reorder_items` | `p_album_id uuid, p_item_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_albums_update` | `p_album_id uuid, p_title text, p_description text, p_visibility text, p_cover_item_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_featured_add` | `p_item_type text, p_source_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_featured_candidates` | `p_owner_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_featured_list` | `p_member_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_featured_remove` | `p_featured_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_featured_reorder` | `p_item_ids uuid[]` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_pin_post` | `p_post_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_pinned_post_get` | `p_member_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_profile_unpin_post` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_push_claim_batch` | `p_batch_size integer` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_deactivate_other_devices` | `p_keep_device_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_push_defer` | `p_notification_id uuid, p_next_attempt_at timestamp with time zone, p_reason text` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_enqueue_to_active_devices` | `p_recipient_id uuid, p_notification_type text, p_title text, p_body text, p_payload jsonb` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_get_my_delivery_status` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_push_get_my_devices` | `` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_push_mark_delivered` | `p_notification_id uuid` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_mark_failed` | `p_notification_id uuid, p_failure_reason text` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_recover_stale_jobs` | `p_stale_minutes integer` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_push_register_device` | `p_device_token text, p_platform text, p_device_name text, p_app_version text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_push_remove_device` | `p_device_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_respond_friend_request` | `p_request_id uuid, p_decision text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_restrict_user` | `p_restricted_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_security_events_get_my` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_security_events_mark_read` | `p_event_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_send_friend_request` | `p_receiver_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_store_registration_metadata` | `` | **Policy-Only / Internal Helper** | No Android client caller found; trigger/worker/scheduled path. Include in forward-only ACL hardening. |
+| `nexo_stories_create` | `p_story_type text, p_caption text, p_visibility text, p_media_path text, p_mime_type text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_create_post_share` | `p_post_id uuid, p_caption text, p_visibility text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_delete` | `p_story_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_feed` | `p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_get_reactions` | `p_story_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_get_replies` | `p_story_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_get_viewers` | `p_story_id uuid, p_limit integer, p_offset integer` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_mark_viewed` | `p_story_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_reply` | `p_story_id uuid, p_body text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_stories_set_reaction` | `p_story_id uuid, p_reaction text` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_unblock_user` | `p_blocked_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_unfollow_user` | `p_following_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_unfriend_user` | `p_other_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+| `nexo_unrestrict_user` | `p_restricted_user_id uuid` | **Intentional Client API** | App-facing RPC or authorization-aware API; retain pending deeper per-function semantic review. |
+
+## Remediation drafted
+
+Forward-only migration: `supabase/migrations/20261227110000_nexo_revoke_internal_security_definer_client_execute.sql`. It targets only the 26 clearly internal/trigger/worker routines, revoking `public`, `anon`, and `authenticated` EXECUTE while retaining `postgres`/service_role execution. It deliberately does not revoke legitimate client RPCs such as `nexo_notifications_can_publish_system` or `nexo_push_deactivate_other_devices`.
+
+The known unsafe legacy `nexo_posts_get_feed(integer,integer)` remains a separate remediation item; do not blanket-revoke it because current Android Home uses the protected cursor feed path and compatibility behavior still needs isolated two-account validation.
+
+## Validation status
+
+- Live catalog inventory: **VERIFIED BY TEST / READ-ONLY CATALOG** — 221 functions enumerated.
+- New ACL migration: **CODE ONLY / NOT APPLIED**.
+- Isolated disposable validation DB: **NOT AVAILABLE**; do not recommend live application yet.
+- Existing full `supabase/tests/security_invariants.sql`: previously **VERIFIED BY LIVE DESTINATION SQL TEST** before this new migration; rerun is required after any application.
+
+# Source: docs/SEMANTIC_PLATFORM_DEPENDENCY_REVIEW.md
+
+# Semantic Auth, Storage and Platform Dependency Review
+
+**Status: PARTIAL — selected high-impact dependency chains traced from migration definitions, policies, functions and jobs. Full 117-source call-graph review and runtime validation remain OPEN.**
+
+This review supplements the lexical matrix in [MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md](MIGRATION_AUTH_STORAGE_PLATFORM_DEPENDENCY_MATRIX.md). A direct-token match is not a complete dependency; a negative token result is not evidence of independence.
+
+## Confirmed source-level dependency chains
+
+| Entry point / migration | Indirect dependency chain | Runtime implication |
+|---|---|---|
+| 20261204064129_nexo_mfa_totp_and_aal_enforcement.sql and 20261204065511_nexo_per_session_management_and_revocation.sql | Restrictive public-table, Storage and Realtime policies call the shared nexo_mfa_access_allowed() helper. The helper evaluates auth.uid(), JWT AAL/session claims, auth.mfa_factors and auth.sessions. The later session migration replaces both the helper and pre-request hook definitions with live-session checks. | Needs genuine Auth sessions, MFA factor state, JWT claims and policy evaluation. SQL-only claim shims cannot prove Auth lifecycle or request behavior. |
+| 20261204064551_nexo_mfa_realtime_enforcement.sql | Realtime messages restrictive policy calls the shared MFA/session helper; Realtime does not pass through the PostgREST pre-request hook. | Needs Realtime policy evaluation plus authenticated channel join/delivery. A successful REST request does not validate Realtime. |
+| 20261226100000_nexo_mfa_internal_function_hardening.sql | Moves both MFA helpers from public to private, repoints named public MFA policies, updates the Storage restrictive policy, and configures authenticator.pgrst.db_pre_request to invoke the private hook. Existing policy references depend on the function object, not a textual schema name. | Needs schema exposure/configuration, role ACL, actual PostgREST hook invocation, and Storage policy checks. Catalog checks alone are insufficient. |
+| 20261202000333_nexo_posts_unregistered_media_cleanup.sql | Storage DELETE policy calls nexo_posts_can_delete_unregistered_media(); that SECURITY DEFINER helper uses auth.uid(), storage.foldername(), storage.objects owner metadata, and public.post_attachments to prevent deletion of registered media. The policy's registered-media branch independently joins public.post_attachments to public.posts and checks author ownership. | Requires Storage metadata semantics and real Storage API deletion tests with synthetic objects; a PostgreSQL fixture can test only a deliberately faithful metadata/policy substitute. |
+| 20261202094527_nexo_stories_foundation.sql | Story visibility is not a single-table check: nexo_stories_can_view() joins owner/viewer profiles, checks both account_status values, checks reciprocal user_blocks, then applies friendships or follower direction according to story visibility. nexo_stories_can_view_storage_path() resolves a Storage object path to a story and delegates to that audience helper. nexo_stories_feed() also delegates to the same helper. Story creation validates the authenticated active profile and verifies storage.objects bucket, path, owner and metadata size. The expiry cron reads vault.decrypted_secrets and calls net.http_post for the worker. | Needs Auth identity, profiles, blocks, friendships, follows, Storage object ownership/metadata, Vault, Cron and controlled pg_net HTTP capture. A feed-only SQL test does not prove Storage path authorization. |
+| 20261203064624_nexo_push_event_driven_dispatch.sql | Notification trigger/function callers enqueue device rows through nexo_push_enqueue_to_active_devices(); it filters active devices and active profiles, reads two Vault secrets, and submits net.http_post. A transaction-local setting coalesces dispatch requests; enqueue failure is intentionally non-fatal because scheduled fallback processing remains. | Requires trigger transaction tests, synthetic Vault secrets and local-only HTTP capture. Queue persistence, HTTP enqueue and worker delivery are distinct assertions. The complete upstream trigger call graph remains to be enumerated. |
+| 20261202052806_nexo_call_lifecycle_reliability.sql | pg_cron invokes nexo_calls_expire_stale_invitations() directly; the function updates call and participant terminal states. | Requires pg_cron execution-context and idempotent state-transition tests; does not require a worker secret for this specific expiry job. |
+| 20261202064310_nexo_call_provider_cleanup_queue.sql | A call_sessions status transition trigger creates durable cleanup jobs. Service-role-only RPCs claim, complete and fail jobs; the scheduled job reads Vault secrets and invokes the external cleanup worker through net.http_post. Provider integration is a separate worker boundary. | Validate trigger/queue retry semantics in PostgreSQL, then test the provider worker separately with a disposable provider stub. Cron/Vault/pg_net are required for scheduled dispatch, not for the trigger's durable enqueue itself. |
+
+## Newly traced transitive chains (26 December 2026)
+
+### Story audience and media authorization
+
+Source inspection of the complete story foundation migration established these dependency edges:
+
+- nexo_stories_feed() → nexo_stories_can_view(story_id, auth.uid()).
+- nexo_stories_can_view_storage_path(path) → matching public.stories.media_path → nexo_stories_can_view(story_id, auth.uid()).
+- nexo_stories_can_view() → public.profiles (owner and viewer active state), public.user_blocks (both block directions), public.friendships (either normalized pair orientation) and public.user_follows (viewer follows story owner).
+- nexo_stories_create() → auth.uid() + active public.profiles + storage.objects lookup by bucket/path/owner + metadata size.
+- Storage policies call the path helper; the helper then applies the same story audience rules as the feed.
+
+This means a Storage authorization fixture must include the complete social relationship and account-status dependency, not just a fake storage.objects row. It also means story visibility can regress through a helper dependency even when the Storage policy expression itself is unchanged.
+
+### Session revocation and MFA request enforcement
+
+Source inspection of the per-session migration established:
+
+- nexo_push_register_device() → auth.uid() + active public.profiles + auth.jwt()->>'session_id' → public.user_devices.auth_session_id.
+- nexo_auth_sessions_get_my() → current JWT session_id + auth.sessions (including expiry and refresh metadata).
+- nexo_auth_sessions_revoke() → current JWT session guard + target auth.sessions row lock + disables matching public.user_devices + deletes the target auth.sessions row + writes public.nexo_security_events.
+- The migration replaces nexo_mfa_pre_request() to require a syntactically valid session claim and a matching live Auth session for authenticated Data API requests, in addition to the verified-factor/AAL2 check established earlier.
+- The later private-function hardening migration moves the final hook/helper definitions and repoints policy references. Migration-order analysis must therefore resolve the final function body and schema, not stop at the original MFA migration.
+
+These are direct Auth-platform dependencies. A SQL-only test can inspect state-transition logic but cannot prove that deleting an Auth session invalidates a previously issued JWT on the next PostgREST request.
+
+## Security invariant regression corrected
+
+The forward-only MFA hardening migration moves the helper functions to private, but supabase/tests/security_invariants.sql still referenced the old public signatures and expected the hook's old client-role grants.
+
+Updated the invariant source to:
+- Resolve both helpers under private.
+- Assert that the old public RPC signatures are absent.
+- Assert the private hook execute grants for anon, authenticated and service_role (internal PostgREST request-role contract).
+- Assert the private policy helper is executable by authenticated/service_role but not anon.
+- Assert the authenticator role setting points to private.nexo_mfa_pre_request.
+- Exercise the private helper/hook for the existing revoked-session synthetic-claim assertions.
+
+This is a source correction only. The SQL invariant suite has **not** been executed against PostgreSQL or Supabase after the edit.
+
+## Remaining semantic review
+
+1. Trace every SECURITY DEFINER function called by policies, triggers, RPCs and scheduled jobs, including transitive helper calls, across all 112 ledger migrations.
+2. Resolve all trigger-to-function and policy-to-function edges, including notification event producers and the complete upstream caller set for push enqueue.
+3. Review dynamic SQL, extension functions, ownership, grants, search_path, schema exposure and function replacement order; token scans alone do not cover these.
+4. Review migration-order effects where later migrations replace functions or policies, including the three held tracked-only candidates.
+5. Turn each platform edge into a disposable runtime assertion once a usable Auth/PostgREST/Storage/Realtime/Cron/Vault/pg_net environment is available.
+
+## Evidence boundary
+
+- Source files were fetched from GitHub main and inspected; the security invariant file was edited to match the current private-helper contract.
+- The newly documented story and session chains are source-level dependency findings, not executed assertions.
+- No PostgreSQL SQL suite, migration replay, Auth API request, Storage API operation, Realtime delivery, cron execution, Vault lookup or pg_net request was run as part of this source review.
+- The disposable Data API remains blocked by the previously observed HTTP 402 exceed_storage_size_quota; hosted PostgreSQL runner allocation remains unavailable.
+- No production database, live data, production secret, billing/quota setting, APK or release was touched.
+- The active Isolated Database Validation and Migration Readiness milestone remains OPEN.
+
+## Notification producer and audit-trigger graph (26 December 2026)
+
+Source inspection of the notification migrations adds these producer-to-writer edges:
+
+- Friend-request insert trigger → recipient notification preference → nexo_notifications_record().
+- Friend-request acceptance trigger → sender preference → nexo_notifications_record() → nexo_push_enqueue_to_active_devices() when the writer returns a notification ID. The subsequent push-block-guard migration explicitly changes the earlier implementation so a suppressed inbox event cannot still enqueue a push; final-state analysis must use the replacement function.
+- Group invitation insert trigger → invited-user group preference + conversation title → nexo_notifications_record(). This migration version writes the inbox row; later candidate migrations must be reviewed separately before claiming push coverage.
+- Message insert trigger → conversation type + active conversation members + per-user preferences + conversation mute settings + member mute state + direct-message restriction state → nexo_notifications_record(). This producer does not itself call push enqueue in the inspected definition.
+- Post reaction/comment triggers → active, non-deleted post author + recipient preference → nexo_notifications_record() → push enqueue only when the central writer returns an ID.
+- Follow insert trigger → following-user preference → central writer → push enqueue.
+- Missed-call status transition trigger → unjoined invited participants + calls preference → central writer → push enqueue.
+- Mention triggers on posts/comments → username lookup + post visibility/friendship/follower checks + block checks + mention preference → central writer → push enqueue.
+- Story-view insert trigger → story owner/expiry + story-view preference + reciprocal block check → central writer. The story-view table's intended write path is the story-mark-viewed RPC, which first checks the shared story audience helper.
+- Daily birthday cron → active profiles + member_private DOB + profile_privacy DOB visibility + friendship + recipient preference → central writer → push enqueue. Its date boundary is explicitly Asia/Dhaka; scheduler execution and timezone behavior need isolated runtime assertions.
+- System announcement RPC → admin predicate (nexo_platform_admins + active profile) → announcement row → active recipients/preferences → central writer → push enqueue.
+
+The shared nexo_notifications_record() is a second-line gate: it rejects missing/invalid recipient data, self-events, inactive recipients, inactive actors, and either-direction blocks before inserting/upserting the unread grouped notification. Push callers that test its returned ID inherit that suppression. The first friend-acceptance implementation did not gate push on this return value; the later push-block-guard migration fixes that ordering. This is a concrete migration-replacement dependency, not merely a token match.
+
+The notification audit trigger added to public.member_notifications calls nexo_capture_diagnostic_audit(). That SECURITY DEFINER trigger function calls auth.uid(), records only actor/table/operation/changed-column names/transaction ID, and deliberately omits unauthenticated service/background writes. Its dynamic installation loop attaches the audit trigger to public tables existing at that migration point; later-created tables are not automatically covered unless a later migration adds a trigger explicitly. The separate member_notifications trigger is an explicit later attachment.
+
+Runtime test implications:
+- Verify both the final replacement trigger function and actual trigger bindings after the entire migration sequence; testing the earlier definition alone would miss the push-suppression fix.
+- Exercise notification writer suppression (inactive actor/recipient, self-event, reciprocal block), preference off, mute/restriction, grouped inbox upsert, and push enqueue as separate assertions.
+- Verify cron job registration separately from execution, and use synthetic DOB/privacy/friendship rows only.
+- Validate audit attribution and changed-column metadata with synthetic rows; assert that values and sensitive row payloads are not persisted.
+- None of these producer chains has been runtime-executed in this review.
+
+## Profile-lock helper privilege and owner-context dependency (26 December 2026)
+
+The profile-lock migration defines `public.nexo_profile_lock_blocks_view(uuid,uuid)` as a `SECURITY DEFINER` helper with an empty search path. Its second argument defaults to `auth.uid()`, but the function body evaluates the supplied viewer UUID and does not require that value to equal the authenticated caller.
+
+The migration explicitly grants EXECUTE to `authenticated` and `service_role` after revoking PUBLIC/anon. That makes the helper directly callable as an authenticated RPC with caller-selected owner/viewer UUID pairs. The read-only catalog review recorded in `docs/DATABASE_ACCESS_REVIEW.md` confirms the live ACL at audit time was authenticated=true, anon=false, service_role=true. This is a narrow privacy-information exposure candidate, not evidence of exploitation.
+
+The helper is an internal dependency of eight SECURITY DEFINER callers, all recorded as postgres-owned in the catalog review:
+
+1. `nexo_can_view_member_profile_media(text)`
+2. `nexo_get_member_friends(uuid,integer,integer)`
+3. `nexo_get_member_profile(uuid)`
+4. `nexo_posts_can_view_post(uuid)`
+5. `nexo_posts_get_member_profile(uuid,integer,integer)`
+6. `nexo_posts_get_member_reels(uuid,integer,integer)`
+7. `nexo_profile_albums_can_view_album(uuid)`
+8. `nexo_profile_pinned_post_get(uuid)`
+
+The existing `supabase/tests/security_invariants.sql` already expresses the intended least-privilege contract: authenticated and anon must not execute the helper directly; service_role retains EXECUTE; all eight callers remain postgres-owned SECURITY DEFINER functions and retain the helper reference. This is a test contract only. The inspected migration history still contains the authenticated grant, and no corrective forward migration has been deployed or added as part of this review.
+
+**Safe remediation boundary:** do not alter the connected production ACL and do not insert an unverified migration into the unreconciled history. Once the migration baseline is reconciled and a disposable replay is available, prepare a narrow forward migration revoking direct authenticated EXECUTE while preserving the owner-context helper calls. Validate both the ACL and all eight caller paths before any production deployment is considered.
+
+Runtime acceptance assertions:
+- authenticated and anon direct EXECUTE are false; service_role EXECUTE is true;
+- each of the eight callers remains SECURITY DEFINER, postgres-owned, and references the helper;
+- two-account tests prove profile, DOB, friend-list, post/feed/Reels, album/media and pinned-post visibility still enforce lock/block/friend rules;
+- no client-facing endpoint exposes the helper's arbitrary viewer parameter through another wrapper.
+
+The source-level security invariant exists, but neither it nor the eight caller paths were executed in PostgreSQL during this review. Keep this item classified as **source-confirmed, runtime-unverified, remediation gated by migration reconciliation**.
+
+## Storage-policy helper exposure and caller graph (26 December 2026)
+
+Source review of `20261205120435_20261205152000_nexo_post_comment_media.sql` identified three SECURITY DEFINER predicates in the exposed `public` schema:
+
+- `nexo_comments_can_upload_media(text)` checks the caller's Auth identity, the three-segment storage path (caller UUID / post UUID / comment UUID), comment authorship/status, active post state, allowed reply depth and shared post visibility.
+- `nexo_comments_can_view_media(text)` checks whether the supplied path belongs to an active comment attachment whose post passes `nexo_posts_can_view_post()`. It does not independently reject a null Auth identity; its effective identity boundary is inherited from the post-visibility helper.
+- `nexo_comments_can_delete_media(text)` permits deletion for a registered attachment's comment author or post author; otherwise it permits only a caller-owned, unregistered object under the caller's expected path structure.
+
+The same migration grants EXECUTE on all three functions to `authenticated`. Repository-wide exact-name code search found their only source references are the three Storage RLS policies (INSERT, SELECT and DELETE) in that migration; no other migration, RPC or application caller was found. They therefore appear to be Storage-policy implementation helpers rather than intended client RPCs. Because they are in `public` and authenticated-callable, they are eligible for direct PostgREST RPC exposure where the public schema is exposed. The boolean path predicates may provide a narrow path/authorization oracle; this is a hardening candidate, not evidence of exploitation or demonstrated data disclosure.
+
+**Remediation direction (not applied):** after migration provenance is reconciled and isolated replay is available, consider moving these policy-only helpers to the existing unexposed `private` schema and updating the three Storage policy expressions. Preserve the required `USAGE` and `EXECUTE` permissions for the Storage policy evaluation role; do not simply revoke authenticated EXECUTE while the policies still reference the public functions. Verify the actual API schema-exposure configuration before treating schema relocation as sufficient.
+
+Runtime acceptance assertions:
+- the three Storage policies reference the final private helper signatures and preserve their INSERT/SELECT/DELETE scopes;
+- authenticated Storage upload/read/delete requests still pass and fail for the intended synthetic owner, comment author, post author, visible viewer, blocked viewer, and unrelated viewer cases;
+- registered comment media cannot be deleted by an unrelated caller, and unregistered cleanup remains limited to the uploading owner;
+- the helper signatures are not exposed as public PostgREST RPC endpoints, while policy evaluation retains required role/schema privileges;
+- all three functions retain SECURITY DEFINER, an empty search_path, and the intended caller-identity/path checks.
+
+**Evidence boundary:** migration source inspection and exact-name repository search only. No SQL, PostgreSQL, Storage API or PostgREST runtime test was executed. The milestone remains OPEN.
+
+## Story and profile-album policy helper exposure; migration replacement conflict (26 December 2026)
+
+### Story audience helper — authenticated arbitrary-viewer predicate
+
+The story foundation defines `public.nexo_stories_can_view(p_story_id, p_viewer_id default auth.uid())` as STABLE SECURITY DEFINER with an empty search_path. Its body evaluates the supplied viewer UUID and does not bind it to `auth.uid()`. It returns a boolean after evaluating story expiry, both profiles' active state, reciprocal blocks, friendship orientation or follower direction.
+
+The migration sequence contains a concrete grant regression:
+- `20261202094941_nexo_stories_internal_visibility_helper.sql` revokes EXECUTE from PUBLIC, anon **and authenticated**, explicitly describing the arbitrary-viewer helper as internal.
+- `20261205122651_20261205161000_nexo_story_visibility_grants.sql` later grants EXECUTE back to authenticated on both `nexo_stories_can_view(uuid,uuid)` and `nexo_stories_can_view_storage_path(text)`.
+
+The later migration therefore reverses the earlier internal-only ACL for the arbitrary-viewer helper. Exact-name source search found the helper is used by the story feed, storage-path predicate and SECURITY DEFINER story RPCs (including reactions/replies and viewer listing); no client feature needs to supply an arbitrary viewer UUID. This is a source-confirmed potential story-audience relationship oracle, not evidence of exploitation or story-content disclosure.
+
+**Remediation direction (not applied):** after migration order and provenance are reconciled, prepare a forward-only migration that removes authenticated direct EXECUTE from `nexo_stories_can_view(uuid,uuid)`, retaining the owner-context calls from SECURITY DEFINER functions. Keep the Storage policy's separate path predicate working; consider relocating that policy-only predicate to `private` with a corresponding Storage policy rewrite if schema exposure is verified. Do not revoke the path predicate's role privileges without first preserving policy evaluation.
+
+### Profile-album policy predicates
+
+The profile-album migration defines four SECURITY DEFINER helpers with empty search_path: `nexo_profile_albums_can_view_album(uuid)`, `nexo_profile_albums_can_upload(text)`, `nexo_profile_albums_can_view_media(text)` and `nexo_profile_albums_can_delete_media(text)`. It grants all four to authenticated. Source inspection shows the album-visibility helper is called by SECURITY DEFINER album/featured-item functions and the media-view helper; the other three are used by Storage INSERT/SELECT/DELETE policies. The three Storage predicates bind checks to `auth.uid()` and the caller's path/album owner, while the album visibility predicate uses the current caller's profile visibility, block and friendship/follower state.
+
+These helpers are also eligible for direct RPC exposure in the public schema. The album-visibility helper appears internal and does not require a client direct grant if its SECURITY DEFINER callers retain owner-context execution. The three policy predicates have the same policy-execution constraint as comment-media helpers: move them to an unexposed schema and rewrite the policies together rather than blindly revoking authenticated EXECUTE.
+
+### Isolated acceptance requirements
+
+- Story helper: authenticated direct EXECUTE denied; anon denied; required SECURITY DEFINER callers retain owner-context execution; two-account tests prove story feed, reactions, replies, viewer listing and Storage media access remain correct for public/friends/followers, blocked, expired and inactive-profile cases.
+- Profile albums: direct RPC access to internal visibility helper denied; Storage upload/view/delete policies still evaluate for owner, eligible viewer, blocked viewer and unrelated viewer; registered media cannot be removed by unrelated callers.
+- Catalog assertions verify owner, SECURITY DEFINER, empty search_path, final ACL, private-schema usage and exact final policy expressions after ordered replay.
+- These are source-level migration findings only. No SQL, PostgreSQL, PostgREST or Storage API runtime test was executed; no migration or ACL was changed.
+
+## Conversation-member RLS helper — direct RPC exposure candidate (26 December 2026)
+
+Source inspection of `20261202104816_nexo_broadcast_channels.sql` identified `public.nexo_messaging_can_view_conversation_member(uuid,uuid)` as a policy-only predicate with a broader direct-call surface:
+
+- It is SECURITY DEFINER with an empty search_path and is granted EXECUTE to `authenticated`.
+- The `conversation_members` SELECT policy calls it for each candidate row, passing the row's conversation and target user IDs.
+- Its body verifies that the caller is an active member of the conversation, then returns whether the caller-selected target user is also an active member. For non-channel conversations it returns true for any target member; for channels it additionally restricts target identities to self or channel admins.
+- Exact-name repository search found only the function definition/grant and its RLS policy as source callers. No Android or other RPC caller was found.
+
+The policy needs the predicate to evaluate other rows, so a blind authenticated EXECUTE revoke would break policy evaluation. However, because the same function is exposed in `public`, an authenticated client can call it directly with arbitrary conversation and target-user IDs, turning the RLS helper into a membership-probing RPC. This is a source-confirmed exposure candidate, not evidence of exploitation or a demonstrated disclosure of message content.
+
+**Remediation direction (not applied):** after migration baseline reconciliation and disposable replay, move this policy-only helper into the unexposed `private` schema (or another verified non-API schema), rewrite the SELECT policy to reference it, and grant only the schema/function privileges required for RLS evaluation. Verify the actual PostgREST exposed-schema configuration. Do not simply revoke authenticated execution while the policy still references the public function.
+
+**Isolated acceptance:** confirm the final policy references the private helper; authenticated users can still select only rows allowed by the policy; direct `/rpc/nexo_messaging_can_view_conversation_member` is unavailable through PostgREST; synthetic direct/group/channel membership cases preserve expected participant visibility; unrelated and non-member targets cannot be probed; owner, SECURITY DEFINER, empty search_path, schema USAGE and effective policy-role EXECUTE are verified after full ordered replay.
+
+**Evidence boundary:** source inspection and exact-name GitHub search only. No SQL/Python suite, PostgreSQL runtime, PostgREST request or two-account test was executed. No migration, ACL, production database or live data was changed. The milestone remains OPEN.
+
+## Member follow-list profile-lock enforcement gap (26 December 2026)
+
+Source review found a likely privacy enforcement inconsistency between the member friends-list and member follow-list RPCs:
+
+- `nexo_get_member_friends(uuid,integer,integer)` is explicitly patched in `20261204070906_nexo_profile_lock_privacy_enforcement.sql` to call `nexo_profile_lock_blocks_view(p_target_user_id, v_viewer_id)` and reject access when the target profile is locked for the viewer.
+- `nexo_get_member_follow_list(uuid,text,integer,integer)`, defined in `20261202085012_nexo_member_follow_list_view.sql`, checks account status, friend-list visibility, friendship/custom audience, reciprocal blocks and per-listed-member field redaction, but the inspected function body does not call the profile-lock helper.
+- Exact-name repository search found the follow-list RPC used by `FriendsRepository.loadMemberFollowList`; the profile-lock enforcement migration contains a targeted replacement for the friends-list RPC but no equivalent follow-list replacement.
+
+**Potential impact:** a viewer who should be denied access to a locked member's profile may still obtain the target's follower/following list when the separate friend-list visibility setting permits it. This is a source-level authorization gap candidate; no live request or two-account runtime test has demonstrated exposure. The product contract must confirm whether profile lock is intended to cover follow lists (the adjacent friends-list patch strongly suggests it is).
+
+**Remediation direction (not applied):** after migration baseline reconciliation, add a forward-only replacement of `nexo_get_member_follow_list` that applies the same profile-lock gate immediately after validating that the target profile exists and before returning any relationship rows. Preserve its existing public RPC signature, pagination, audience checks, reciprocal-block checks, and field-level redaction. Validate both `followers` and `following` list types for locked/unlocked profiles, accepted/unaccepted friendship, custom audience, reciprocal blocks, inactive accounts and self-access behavior. Do not edit the historical migration or apply a production change.
+
+**Evidence boundary:** migration and Android caller source inspection plus exact-name repository search only. No Python suite, PostgreSQL runtime, PostgREST request or synthetic two-account test was executed. Milestone remains OPEN.
+
+## Member follow-list profile-lock gap — disposable PostgreSQL reproduction (26 December 2026)
+
+The existing non-production Supabase project `NEXO-Isolated-DB-Validation` (PostgreSQL 17.12, Mumbai) was checked before execution. Its public schema had no NEXO application tables or follow-list RPC, so the test did not modify or rely on an existing application schema.
+
+A transaction-scoped, schema-isolated fixture was created with synthetic viewer A, locked target B and listed member C. It used the source-derived profile-lock helper and a faithful schema-qualified copy of the current follow-list RPC definition from `20261202085012_nexo_member_follow_list_view.sql`. The real `auth.uid()` function was driven by a synthetic request claim. The SQL transaction ended in ROLLBACK.
+
+**Observed PostgreSQL result:** the lock helper returned `true` for non-friend A viewing locked B, but the current follow-list RPC returned C for both `followers` and `following` when B's independent `friend_list_visibility` was `public`. An eligible A-B friendship made the lock helper return `false` and preserved access. An A-B block caused the RPC to reject access. No assertion raised an exception.
+
+Post-run catalog verification confirmed the temporary schema was absent, the public schema still had zero application tables, and `public.profiles` remained absent. This is actual PostgreSQL 17.12 execution evidence for the source-derived function in an isolated synthetic schema. It is **not** a full migration replay, proof of the deployed production function, or PostgREST/API integration test.
+
+**Conclusion:** the suspected source-level gap is now reproduced at the PostgreSQL function-logic level. Keep remediation gated on authoritative baseline reconciliation and full ordered disposable replay. The next acceptance step is a reusable fixture covering friends/follow list parity, public/friends/custom audiences, both list directions, inactive targets, reciprocal blocks, listed-user field redaction and cleanup. Do not apply a production migration or change production data.
+
+## Migration-level prerequisite closure and remaining untraced edges (26 December 2026)
+
+The linked migration-by-migration platform prerequisite matrix now overlays the lexical inventory with the migration-specific effective dependencies established by this semantic review. It explicitly classifies the four tracked-only candidates and the forward-only MFA hardening source, and separates PostgreSQL fixture coverage from Auth, PostgREST, Storage, Realtime and scheduled-worker requirements.
+
+### Final-state replacement rules for replay
+
+- Resolve the last definition of each replaced function and the last policy/trigger binding after all applicable migrations. In particular: the story helper's internal revoke is later reversed by the story-visibility grant migration; the friend-accept push implementation is corrected by the push-block guard; the per-session migration replaces the original MFA pre-request hook; and the MFA hardening candidate moves the final helper/hook to private.
+- Treat push queue persistence, Vault lookup, pg_net enqueue, scheduled worker execution and external delivery as distinct gates. The friend/group candidate inherits Vault/pg_net requirements through the shared enqueue helper even though those platform tokens are absent from the candidate file itself.
+- Treat Storage object metadata/policy evaluation as distinct from ordinary PostgreSQL tables. A synthetic storage.objects row can test predicate logic but cannot prove Storage API ownership or signed URL behavior.
+- Treat Realtime publication membership, SQL authorization and actual authenticated channel delivery as separate gates; PostgREST request success is not a substitute for Realtime authorization.
+- Treat auth.uid()/claim shims as SQL fixture support only. They do not validate signed JWT trust, Auth factor/session lifecycle, PostgREST role mapping or request-hook invocation.
+
+### Residual semantic work
+
+This pass closes the platform prerequisite classification for the source edges documented above, but it does not claim every transitive call edge across every migration has been exhaustively proven. The remaining semantic audit must still inspect dynamic SQL, all policy-to-function references, all trigger bindings after replacement, extension ownership/configuration, schema exposure, function ACLs and later migration replacements. Any untraced call edge remains unverified rather than being classified as independent.
+
+No migration was reordered, no tracked-only source was inserted into the ledger, no SQL was applied to production, and no runtime gate was inferred from static inspection. The milestone remains OPEN.
+
+# Source: docs/STORY_HIGHLIGHTS_DESIGN.md
+
+# Story Highlights — implementation contract
+
+**Status:** Design prepared; implementation is blocked pending migration-history reconciliation.  
+**Product behavior:** Profile owners can create named, permanent Story Highlight collections, choose a cover, order collections and items, and choose an audience. Other members see only collections and items they are authorized to view.
+
+## Non-negotiable lifecycle rules
+
+1. Stories remain 24-hour content. Highlighting a Story must never extend its expires_at, clear deleted_at, or change the Story feed's expiry rules.
+2. A Highlight owns an independent copy of media. The copy lives in the existing private nexo-story-media bucket under the owner's namespace, e.g. <user-id>/highlights/<uuid>/<filename>. The Story expiry worker may delete the original Story object without deleting the Highlight copy.
+3. Text Stories copy their text into the Highlight item. Image/video Stories copy the media object and retain the validated MIME type. Reference-only post_share Stories are not eligible for Highlights in the first release because their original-post privacy can change independently.
+4. Deleting or expiring the source Story does not delete the Highlight item. The source Story ID is nullable and becomes null when the source row is hard-deleted. The copied content remains subject to the stored source audience.
+5. Removing an item, deleting a collection, or deleting the account queues copied media for cleanup. A worker removes Storage objects first and deletes queue rows only after successful removal. A failed Storage deletion remains retryable.
+6. Never expose a Storage path or a long-lived public URL. Highlight reads use authenticated RPCs and short-lived signed URLs after a live authorization check.
+
+## Audience and privacy model
+
+Each collection stores the audience selected by its owner (public, friends, or followers). Each item also stores the audience of its source Story at the moment it is highlighted. A viewer must pass both audience checks at read time, and must not be blocked in either direction. Friend/follower relationships and account status are evaluated live; an audience that becomes narrower because a relationship changes must immediately stop granting access. The collection audience can narrow access but can never widen the source Story audience.
+
+Profile-lock/privacy checks must be applied consistently with the existing member-profile visibility contract. A hidden or locked profile must not leak collection titles, covers, item counts, captions, media paths, or viewer identities.
+
+## Proposed schema and RPC surface
+
+- story_highlights: owner, title (1–40 chars), collection visibility, optional cover item ID, stable sort position, timestamps.
+- story_highlight_items: collection, nullable source Story ID, copied media path (nullable for text), Story type (text, image, video), copied caption, MIME type, source visibility, stable item position, timestamps.
+- story_highlight_media_cleanup_queue: unique Storage path and enqueue timestamp; inaccessible directly to client roles.
+- Authenticated RPCs:
+  - nexo_stories_get_highlight_sources(): owner-only list of the caller's still-live, non-deleted, non-share Stories that may be highlighted.
+  - nexo_stories_create_highlight(title, story_id, copied_media_path): create a collection and first item atomically; validate ownership, active account, live Story, exact source audience, media type, owner-prefixed copied path and existence of the copied Storage object.
+  - nexo_stories_add_highlight_item(highlight_id, story_id, copied_media_path): append an eligible Story only when its source audience can be safely intersected with the collection audience; reject duplicates and enforce collection/item limits.
+  - nexo_stories_get_highlights(member_id) and nexo_stories_get_highlight_items(highlight_id): return only rows passing live owner, block, audience and profile-visibility checks.
+  - nexo_stories_set_highlight_cover(highlight_id, item_id), nexo_stories_reorder_highlights(ids), nexo_stories_reorder_highlight_items(highlight_id, ids): owner-only operations that validate complete, duplicate-free membership before changing order.
+  - nexo_stories_remove_highlight_item(highlight_id, item_id) and nexo_stories_delete_highlight(highlight_id): owner-only removal with cleanup queueing.
+- Storage read authorization must extend the existing nexo_stories_can_view_storage_path helper to resolve either an active Story media path or an authorized Highlight item path. Existing Story authorization must remain unchanged.
+- Storage insert/delete policies remain owner-prefix scoped. No direct anon or authenticated table grants are added; tables use RLS and all client access goes through narrow RPCs.
+- The expiry worker must keep its existing Story cleanup semantics and add a separate bounded pass for the Highlight cleanup queue. It must never select Highlight objects based on Story expiry.
+
+## Android delivery
+
+- Add repository models and RPC methods for source selection, collection CRUD, item loading, cover selection and ordering.
+- Add a profile Highlights strip to both own and other-member profiles. Owner controls (create/add/remove, cover, reorder, delete) are shown only on the owner's profile; other members receive read-only cards.
+- Add a compact create dialog (title, eligible Story picker, audience selector) and a viewer that uses signed media URLs. Explain that effective access is the intersection of the Highlight audience and each source Story's audience.
+- Keep the section absent when the viewer cannot view profile details. Do not infer permission from a hidden UI control; the RPC and Storage policy remain authoritative.
+- Add JVM/Compose tests for models, limits, ordering, empty states, owner controls and hidden-profile behavior, plus two-account integration assertions for owner/friend/follower/non-friend/blocked users, audience narrowing, source expiry/deletion and cleanup retry.
+
+## Migration-history gate
+
+The live project and repository were compared on 5 December 2026: 110 tracked migration files and 110 live migration records. A normalized feature-name comparison maps 109 live records to tracked SQL sources; one tracked file (posts_foundation) has no live-name match and one live record (nexo_call_lifecycle_reliability, version 20261202052806) has no tracked source. However, only 35 entries match both the exact 14-digit version and migration name; 74 mapped migrations have version/name timestamp drift. The inbox-summary source was recovered as supabase/migrations/20261201175904_nexo_messaging_inbox_summaries.sql. See docs/MIGRATION_RECONCILIATION.csv for the per-file mapping. The migration history must be reconciled using the per-file mapping in docs/MIGRATION_RECONCILIATION.csv before applying another social-schema migration.
+
+The connected tools can inspect and apply remote SQL but do not provide the required local supabase migration new / supabase db pull / migration repair / local replay workflow in this session. Do not use apply_migration to bypass that gate, and do not make client-only UI that claims Highlights are saved. The inbox-summary migration source has been reconstructed from the live pg_proc definition and ACL; the remaining call-lifecycle migration source must be recovered or safely baselined. The migration map shows 74 additional files whose feature names map but whose version numbers differ from the applied history. Once a linked CLI environment is available, reconcile versions with the CLI's migration repair workflow, review a full local replay, run security advisors, then generate/deploy the Highlights migration and verify its RPC/Storage contract.
+
+# Source: docs/SUPABASE_CROSS_ACCOUNT_MIGRATION_INVENTORY.md
+
+# NEXO Cross-Account Supabase Migration — Destination Readiness and Source Inventory
+
+**Assessment date:** 26 December 2026  
+**Status:** Destination reachable; application migration NOT READY  
+**Scope:** Read-only destination catalog/configuration inspection and repository source inventory  
+**Production boundary:** The original production project was not queried, exported, modified, paused, or reconfigured during this assessment. No live data or secrets were copied.
+
+## 1. Destination identity and health
+
+| Field | Verified value |
+|---|---|
+| Supabase organization | `NEXO` |
+| Organization ID | `xzxvwxnguftennvkooxv` |
+| Destination project | `NEXO` |
+| Project ref | `jkulhszqwgfuyqnqhnes` |
+| Region | `ap-northeast-1` (Tokyo) |
+| Status | `ACTIVE_HEALTHY` |
+| PostgreSQL | `17.12.0.012` |
+
+**Region correction:** This destination project is in Tokyo. The separate pre-existing `NEXO-Isolated-DB-Validation` project is the one in Mumbai (`ap-south-1`). Do not confuse the two projects.
+
+The destination organization ID differs from the original NEXO organization's ID, so the new project is under the separately connected destination organization.
+
+## 2. Destination catalog preflight
+
+All checks below were read-only. The destination has Supabase platform schemas and managed objects, but no NEXO application schema has been replayed.
+
+| Area | Observed state | Readiness |
+|---|---|---|
+| Project/database | Active, PostgreSQL 17.12 | PASS |
+| Core roles | `anon`, `authenticated`, `service_role`, `authenticator`, `postgres` present | PASS |
+| Auth platform schema | Present; `auth.users` has 0 rows | Platform present; NEXO Auth config unverified |
+| NEXO application relations | No tables/views/materialized views in `public` | EMPTY as expected |
+| Project migration ledger | Supabase project migration list is empty | EMPTY |
+| Auth platform migration history | 85 platform migration records | Not NEXO migration history |
+| Storage platform schema | Present; 0 buckets and 0 objects | EMPTY |
+| Storage platform migration history | 84 platform migration records | Not NEXO migration history |
+| Realtime platform schema | Present; `supabase_realtime` publication exists | Platform present |
+| Realtime publication membership | No tables currently published | NOT CONFIGURED |
+| Realtime platform migration history | 101 platform migration records | Not NEXO migration history |
+| Vault | `supabase_vault` installed; 0 secret metadata rows | EMPTY |
+| `pg_cron` | Available version 1.6.4; not installed | BLOCKED |
+| `pg_net` | Available version 0.20.4; not installed | BLOCKED |
+| PostgREST pre-request hook | `pgrst.db_pre_request` absent; authenticator role config has no hook | NOT CONFIGURED |
+| Edge Functions | No functions deployed | EMPTY |
+| Security advisor | Two warnings for `public.rls_auto_enable()` EXECUTE grants to anon/authenticated | REVIEW REQUIRED |
+| Performance/health advisors | No findings; checks completed | PASS at this snapshot |
+
+Installed extensions observed: `plpgsql`, `pgcrypto`, `uuid-ossp`, `pg_stat_statements`, and `supabase_vault`. The extension catalog lists many more as available; availability is not installation.
+
+The `ensure_rls` DDL event trigger is active and invokes `public.rls_auto_enable()`. The Security Advisor flags that SECURITY DEFINER event-trigger function because its ACL includes anon and authenticated. Do not blindly remove the function or event trigger: review the warning and determine whether its direct EXECUTE grants can be narrowed without breaking the platform's automatic-RLS event-trigger behavior. No ACL change was made.
+
+The 41 relations returned by the all-schema table inventory are Supabase-managed Auth, Storage, Vault, and Realtime objects. Their internal migration rows are platform history, not evidence that NEXO migrations have run.
+
+### Not exposed by the available read-only integration
+
+The current connector did not expose authoritative values for Auth provider settings (email confirmation, OTP, JWT expiry/signing configuration), SMTP, Storage service settings, Realtime service settings, Edge Function secrets, or project-level network/integration configuration. These remain **unverified**, not assumed correct. No API key or secret was retrieved.
+
+## 3. Repository migration inventory
+
+Repository checkpoint inspected: `main`, latest observed commit `880fa4dc41affae7cc0939acef28a5195d22ea1a` (26 December 2026).
+
+The tracked SQL inventory is:
+
+- **117 SQL sources total**
+- **112** source identities mapped to the previously reconciled live migration ledger
+- **4 tracked-only candidates** whose deployment status must not be inferred from filenames:
+  - `20261201120000_posts_foundation.sql`
+  - `20261207090000_nexo_friend_request_group_invitation_push.sql`
+  - `20261221100000_nexo_legacy_feed_privacy_hardening.sql`
+  - `20261226120000_nexo_member_follow_list_profile_lock_enforcement.sql`
+- **1 forward-only hardening candidate**:
+  - `20261226100000_nexo_mfa_internal_function_hardening.sql`
+
+Do not fabricate migration-ledger rows, rewrite historical timestamps, or promote held candidates into the historical replay without authoritative provenance.
+
+### Critical baseline/provenance blocker
+
+The repository still lacks an authoritative pre-history schema baseline for the social foundation, including complete DDL and security metadata for `profiles`, `friendships`, `user_follows`, `profile_privacy`, and related objects. The earliest mapped migrations already consume some of these objects.
+
+No tracked `seed.sql`, `config.toml`, or authoritative schema-baseline directory was identified. The focused SQL fixtures and Appwrite target schema are deliberately synthetic/partial; they are not substitutes for production DDL. The deployment provenance of `posts_foundation` also remains unresolved.
+
+**Result:** Full ordered migration replay is blocked until a sanitized, authoritative schema-only baseline and matching migration-history evidence are recovered or a separately scoped synthetic bootstrap is explicitly approved as limited validation (not production-equivalent history).
+
+## 4. Edge Function source inventory
+
+Eight Edge Function entrypoints are tracked in `supabase/functions/`:
+
+1. `nexo-call-session` — call session/token and session-security path.
+2. `nexo-call-cleanup-worker` — call-provider resource cleanup; Cloudflare RealtimeKit integration.
+3. `nexo-message-expiry-worker` — message-expiry worker.
+4. `nexo-stories-expiry-worker` — story-expiry worker.
+5. `nexo-realtimekit-webhook` — verifies Cloudflare RealtimeKit webhook signatures.
+6. `nexo-app-update-publisher` — publishes update artifacts/manifest to Storage after GitHub workflow validation.
+7. `nexo-registration-check` — email/mobile registration-availability endpoint.
+8. `nexo-push-worker` — FCM push delivery.
+
+The destination currently has **zero deployed functions**. The tracked source audit from 7 December 2026 is a historical deployment snapshot, not a fresh live inventory of the original project. It recorded deployment drift for `nexo-push-worker` and a pending registration-check source hardening change; reconcile these before any deployment.
+
+Source-referenced runtime configuration includes Supabase URL/service-role credentials, the registration endpoint's publishable/anon key, `FCM_SERVICE_ACCOUNT_JSON`, Cloudflare API/account/RealtimeKit app credentials, and a GitHub token for update publishing. These are names/categories only; no values are recorded here. Recreate secrets on the destination through a secure dashboard/secret-management path after source/version review. Never commit them or put service-role/secret keys in the Android client.
+
+## 5. Storage inventory
+
+The source references these bucket identifiers:
+
+- `nexo-profile-media`
+- `nexo-message-media`
+- `nexo-story-media`
+- `nexo-profile-album-media`
+- `nexo-post-media`
+- `nexo-comment-media`
+- `nexo-app-updates`
+
+The destination currently has no buckets or objects. The source inventory does not prove that all seven buckets were created by tracked migrations; in particular, `nexo-message-media` is referenced and altered by later migrations, so its creation provenance must be reconciled. Bucket privacy, MIME allowlists, size limits, object ownership, signed upload/download behavior, and every Storage RLS policy must be reconstructed and tested together.
+
+The update bucket is a legacy Supabase update path; current Appwrite update hosting and the remaining Supabase fallback URLs must be reconciled before deciding whether its objects should be copied.
+
+### 5.1 APK artifact transfer and retention (owner requirement, 26 December 2026)
+
+- **Do not copy historical APK archives** from the original Supabase project, repository folders, old backups, or other storage providers into the destination.
+- The destination may receive **at most the four newest eligible APK files** required by the currently supported release/update flow. Determine recency from a fresh source Storage object listing and cross-check each candidate against the authoritative release manifest, version, ABI, checksum, and signing identity before transfer. A timestamp alone does not establish that an APK is a supported release.
+- If fewer than four eligible current APKs exist, retain fewer; do not fill the set with obsolete files. If the four newest objects are inconsistent with the current release manifest or ABI policy, stop and reconcile rather than copying them.
+- GitHub Actions currently reports zero retained workflow artifacts, and the repository Releases endpoint currently reports no releases/assets. These are not a substitute for inspecting the source Supabase update bucket.
+- The repository contains legacy APK cleanup scripts that target the original production project and hard-code an expected inventory of 316 APKs plus four exact keeper paths. They were not run. Treat that inventory as stale until a fresh, authorized Storage listing confirms it. Do not run their destructive apply mode as part of destination migration.
+- This retention rule governs **destination migration scope only**. It does not authorize deleting historical APKs from the original production bucket. Source cleanup is a separate destructive operation and remains untouched unless separately authorized.
+
+## 6. Platform dependency map
+
+| Platform area | NEXO dependency | Destination gap / required acceptance |
+|---|---|---|
+| Auth | `auth.users`, identities, `auth.uid()`, `auth.jwt()`, sessions, MFA/AAL and request claims | Configure Auth deliberately; test email confirmation, OTP, password login, JWT role/claim mapping, MFA, session revocation and user-ID preservation with synthetic accounts |
+| PostgREST | RPCs, RLS, grants, exposed schemas and the MFA/session pre-request hook | Configure `pgrst.db_pre_request` only after the final forward-only hook migration is reconciled; test real HTTP requests |
+| Storage | Seven source-referenced buckets, object ownership/metadata, signed URLs and policy helpers | Install buckets/policies and test upload/read/delete/ownership/orphan cleanup through Storage API |
+| Realtime | Private channels, broadcast/notification/call events and publication membership | Add only the required tables after migration review; test authenticated joins, authorization and actual delivery |
+| Vault | Worker URL/key lookup | Keep destination Vault empty until secure destination-specific configuration is approved |
+| Cron | Expiry, cleanup and daily notification schedules | Install/configure `pg_cron` only in destination after reviewing exact schedules and commands; test inert/synthetic jobs first |
+| pg_net | Push and worker HTTP dispatch | Install/configure `pg_net` only in destination; intercept test requests and prevent external delivery during validation |
+| Edge Functions | Eight source entrypoints | Reconcile source/deployment drift, JWT verification modes, imports and secret names; deploy to destination only after database prerequisites and synthetic acceptance |
+| External services | Firebase Cloud Messaging, Cloudflare RealtimeKit, GitHub Actions/update publishing | Use dedicated test credentials/endpoints; do not redirect production webhooks or push traffic during readiness work |
+
+SQL fixtures can validate selected function logic, triggers, catalog state and ACLs. They cannot prove Auth API/JWT behavior, PostgREST hook invocation, Storage service semantics, Realtime delivery, scheduled execution, or real outbound HTTP/FCM/Cloudflare behavior.
+
+## 7. Safe migration sequence
+
+1. **Freeze and preserve source evidence.** Keep the original project running and untouched. Obtain an approved sanitized schema-only export and matching migration ledger/history artifact through a controlled owner-approved route. Do not export user data in this phase.
+2. **Reconcile source history.** Resolve the pre-history social schema, posts-foundation provenance, the four tracked-only candidates and the forward-only MFA hardening source. Establish the final migration order and replacement definitions.
+3. **Prepare destination platform prerequisites.** Confirm supported extension versions and install only the required destination extensions; configure the PostgREST hook, Realtime publication and platform settings from reviewed source. Keep Vault empty and external dispatch inert.
+4. **Replay schema in a disposable/synthetic phase.** Apply the reviewed baseline and ordered migration set to a disposable environment first. Compare object definitions, constraints, indexes, RLS, policies, triggers, grants, functions and migration ledger.
+5. **Run service acceptance.** Use synthetic Auth accounts and dedicated test credentials to verify Auth/PostgREST, Storage, Realtime, Edge Functions, Cron/Vault/pg_net, push payload privacy, and Cloudflare call lifecycle. Verify rollback/recreation.
+6. **Plan data transfer separately.** Only after schema/service acceptance and explicit authorization, plan export/import of production Auth users, application rows, and Storage objects. Preserve stable user IDs and foreign keys; do not copy active sessions or assume existing JWTs remain valid under a new signing configuration. Never copy source Vault secrets blindly. Exclude historical APK archives; transfer no more than the four newest manifest-verified supported APK files, and do not delete source APKs.
+7. **Cut over last.** Update Android endpoint/publishable key and any update-manifest/fallback URLs only after destination parity, backup, rollback, and user-session renewal behavior are approved. Keep the old project available as rollback until acceptance is complete.
+
+## 8. Current decision and next target
+
+**Decision:** Destination identity and database reachability are verified. The destination is an empty Supabase platform shell, not a migrated NEXO backend. It is not ready for application migration or Android cutover.
+
+**Next engineering target:** recover the authoritative sanitized pre-history schema and matching migration-history evidence, then produce a reviewed ordered replay manifest. Keep the APK transfer allowlist capped at the four newest manifest-verified supported files; no historical APK archive is in migration scope. In parallel, prepare a destination-only platform prerequisite checklist for `pg_cron`, `pg_net`, PostgREST hook configuration, Realtime publication membership, Auth settings, Storage buckets and Edge Function secret names. Do not apply migrations, install extensions, create buckets, deploy functions, copy data, alter secrets, or switch the Android app until the relevant source and acceptance gates are satisfied.
+
+## 9. Verification and safety record
+
+- Destination project metadata, table inventory, installed extensions, migration ledger, Edge Function list, publication membership, Vault metadata, role presence, PostgREST pre-request setting and Security/Performance/Health advisors were inspected read-only.
+- Repository source and documentation were inspected on `main`.
+- No migration was applied; no destination DDL/configuration was changed.
+- No production query, export, write, pause, reset, or configuration change was made.
+- No user data, secrets, APK, or release artifact was copied or built.
+- No tests or full migration replay were run as part of this inventory.
