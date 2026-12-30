@@ -29,3 +29,7 @@ The migration contract uses a conservative `friends` default for profile visibil
 ## 07 — Date-of-birth visibility
 
 Date of birth remains governed by the server audience rule, with `only_me` as the conservative default. The preview model accepts null when the field is filtered.
+
+## 08 — Friend-list visibility
+
+Friend-list visibility remains a server decision, including custom audiences. The client does not enumerate or synthesize a custom audience during preview.
