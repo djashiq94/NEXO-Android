@@ -276,7 +276,7 @@ private fun VoiceMessageAttachment(
         }
     }
 
-    LaunchedEffect(attachment.id) {
+    LaunchedEffect(attachment.id, NexoSupabase.activeAccountSlotId()) {
         val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
         if (!signed.success || signed.data.isNullOrBlank()) {
             isLoading = false
@@ -440,7 +440,7 @@ private fun MessageImageAttachment(
     var openError by remember(attachment.id) { mutableStateOf(false) }
     var retryCount by remember(attachment.id) { mutableIntStateOf(0) }
 
-    LaunchedEffect(attachment.id, retryCount) {
+    LaunchedEffect(attachment.id, retryCount, NexoSupabase.activeAccountSlotId()) {
         signedUrl = null
         previewFailed = false
         val result = MessagingRepository.getAttachmentSignedUrl(attachment)
