@@ -76,30 +76,43 @@ object ProfileFeaturedRepository {
     private fun currentUserId(): String? =
         NexoSupabase.client.auth.currentUserOrNull()?.id
 
-    private suspend fun signMedia(item: NexoFeaturedContent): NexoFeaturedContent {
+    private suspend fun signMedia(
+        item: NexoFeaturedContent,
+        client: io.github.jan.supabase.SupabaseClient,
+        accountSlotId: String,
+        userId: String
+    ): NexoFeaturedContent {
         val bucket = item.mediaBucket?.takeIf { it.isNotBlank() }
         val path = item.mediaPath?.takeIf { it.isNotBlank() }
         val signed = if (bucket != null && path != null) {
             featuredValueOrNull {
-                NexoSupabase.client.storage.from(bucket).createSignedUrl(path, expiresIn = 60.minutes)
+                client.storage.from(bucket).createSignedUrl(path, expiresIn = 60.minutes)
             }
         } else null
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
         return item.copy(mediaUrl = signed)
     }
 
     suspend fun loadFeatured(memberUserId: String): Result<List<NexoFeaturedContent>> = featuredResult {
-        NexoSupabase.client.postgrest.rpc(
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+        client.postgrest.rpc(
             "nexo_profile_featured_list",
             buildJsonObject { put("p_member_user_id", memberUserId) }
-        ).decodeList<NexoFeaturedContent>().map { signMedia(it) }
+        ).decodeList<NexoFeaturedContent>().map { signMedia(it, client, accountSlotId, userId) }
     }
 
     suspend fun loadCandidates(): Result<List<NexoFeaturedContent>> = featuredResult {
-        val userId = currentUserId() ?: error("Please sign in again.")
-        NexoSupabase.client.postgrest.rpc(
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+        client.postgrest.rpc(
             "nexo_profile_featured_candidates",
             buildJsonObject { put("p_owner_id", userId) }
-        ).decodeList<NexoFeaturedContent>().map { signMedia(it) }
+        ).decodeList<NexoFeaturedContent>().map { signMedia(it, client, accountSlotId, userId) }
     }
 
     suspend fun add(itemType: String, sourceId: String): Result<Boolean> = featuredResult {
