@@ -17,3 +17,7 @@ A non-null viewer represents a selected member. Authorization must remain server
 ## 04 — Block exclusion
 
 Preview authorization must exclude blocked relationships on the server. The Android layer treats a failed or unavailable preview as unavailable rather than attempting a fallback query that could reveal data.
+
+## 05 — Profile-lock boundary
+
+Profile-lock behavior remains owned by the server preview contract. No client-side override is added for locked profiles.
