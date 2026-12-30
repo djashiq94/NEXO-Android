@@ -1133,7 +1133,7 @@ end;
 $$;
 
 -- Profile wall-post and tag-review privacy contracts.
-do $
+do $profile_tag_review$
 declare
     v_oid oid;
     v_security_definer boolean;
@@ -1218,6 +1218,6 @@ begin
         end if;
     end loop;
 end;
-$;
+$profile_tag_review$;
 
 rollback;
