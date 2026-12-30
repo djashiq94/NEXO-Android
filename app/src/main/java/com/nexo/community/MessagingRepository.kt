@@ -1324,7 +1324,7 @@ object MessagingRepository {
                 check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
                     "The active account changed. Please retry the upload."
                 }
-                val uploaded = NexoCloudflareMediaClient.upload(conversationId, safeName, mimeType, file)
+                val uploaded = NexoCloudflareMediaClient.upload(conversationId, safeName, mimeType, file, client)
                 try {
                     check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
                         "The active account changed. Please retry the upload."
@@ -1342,7 +1342,7 @@ object MessagingRepository {
                     )
                     return NexoMessagingResult(true, data = messageId)
                 } catch (sendError: Exception) {
-                    try { NexoCloudflareMediaClient.delete(conversationId, uploaded.storagePath) } catch (_: Exception) {}
+                    try { NexoCloudflareMediaClient.delete(conversationId, uploaded.storagePath, client) } catch (_: Exception) {}
                     throw sendError
                 }
             }
@@ -1409,18 +1409,30 @@ object MessagingRepository {
     private suspend fun downloadAttachmentWithRefresh(
         attachment: NexoMessageAttachmentRow
     ): File {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException("Please sign in again.")
         var lastError: Exception? = null
         repeat(3) { attempt ->
             currentCoroutineContext().ensureActive()
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
             val signed = getAttachmentSignedUrl(attachment)
             val url = signed.data?.takeIf { signed.success && it.isNotBlank() }
                 ?: throw IllegalStateException(signed.error ?: "Attachment could not be opened.")
             try {
-                return downloadAttachmentToTempFile(
+                val downloaded = downloadAttachmentToTempFile(
                     signedUrl = url,
                     fileName = attachment.fileName ?: "attachment",
                     expectedSize = attachment.fileSizeBytes ?: 0L
                 )
+                if (!NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    downloaded.delete()
+                    throw IllegalStateException("The active account changed. Please retry.")
+                }
+                return downloaded
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1499,6 +1511,10 @@ object MessagingRepository {
         destinationConversationId: String
     ): NexoMessagingResult<Int> {
         return try {
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val userId = client.auth.currentUserOrNull()?.id
+                ?: return NexoMessagingResult(false, error = "Please sign in again.")
             if (sourceMessage.id.isBlank() || destinationConversationId.isBlank() ||
                 sourceMessage.conversationId == destinationConversationId || sourceMessage.deletedAt != null
             ) {
@@ -1511,13 +1527,22 @@ object MessagingRepository {
             val attachments = attachmentResult.data.orEmpty()
             var forwardedCount = 0
             if (!sourceMessage.body.isNullOrBlank() && sourceMessage.messageType == "text") {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
                 val textResult = forwardTextMessage(sourceMessage.id, destinationConversationId)
                 if (!textResult.success) return NexoMessagingResult(false, error = textResult.error)
                 forwardedCount++
             }
             for (attachment in attachments) {
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
                 val temp = downloadAttachmentWithRefresh(attachment)
                 try {
+                    check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                        "The active account changed. Please retry."
+                    }
                     val sent = uploadAndSendAttachment(
                         conversationId = destinationConversationId,
                         originalFileName = attachment.fileName ?: "attachment",
@@ -1556,7 +1581,11 @@ object MessagingRepository {
                 "nexo-message-media" -> client.storage
                     .from(attachment.storageBucket)
                     .createSignedUrl(attachment.storagePath, expiresIn = 60.minutes)
-                "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(attachment.storagePath.split("/").getOrNull(1).orEmpty(), attachment.storagePath)
+                "nexo-r2" -> NexoCloudflareMediaClient.signedUrl(
+                    attachment.storagePath.split("/").getOrNull(1).orEmpty(),
+                    attachment.storagePath,
+                    client
+                )
                 else -> throw IllegalStateException("Invalid attachment storage location.")
             }
             check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
