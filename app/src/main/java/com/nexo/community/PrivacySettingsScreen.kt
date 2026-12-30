@@ -535,7 +535,7 @@ fun PrivacySettingsScreen(
                 )
             }
             profileReviewError?.let { message ->
-                NexoErrorState(message = message)
+                NexoErrorState(message = message, onRetry = { loadProfileReviewQueue() })
             }
             if (profileReviewLoaded && pendingProfilePosts.isEmpty() && pendingTags.isEmpty()) {
                 Text(
