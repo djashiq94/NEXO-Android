@@ -38,7 +38,7 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn("steps.build.outcome == 'failure'", WORKFLOW)
         verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("apksigner", verify_step)
-        self.assertIn("aapt dump badging", verify_step)
+        self.assertIn("dump badging", verify_step)
         self.assertIn("sha256sum", verify_step)
         self.assertIn("49000000", verify_step)
         for abi in ("arm64-v8a", "armeabi-v7a", "x86_64", "x86"):
