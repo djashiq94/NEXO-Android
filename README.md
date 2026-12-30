@@ -42,6 +42,11 @@
 - The destination's current ledger does not contain the pending P0 candidates `20261221100000`, `20261229120000`, `20261229160000`, or `20261229160100`. None has been applied. No production migration, data, or Storage object was changed.
 - **Phase B remains BLOCKED / NOT VERIFIED** until the authoritative source baseline/provenance is recovered or formally established and a complete disposable replay is possible. The focused Post/Story audience and News Feed PostgreSQL evidence remains separate from the full-suite acceptance.
 
+### Read-only release inventory
+- Destination release manifest currently reports version code `2026126034`, version name `0.2.3+3034`, universal APK size `41,455,904` bytes, and SHA-256 `9c77cdbcef6bedc6fdbb8078479f148354787c66190babdf255a02c1699b95d4`.
+- Read-only Storage inventory found 10 recognized NEXO APK objects across 3 distinct release versions (`2026125771`, `2026125773`, `2026126034`). The next release would be the fourth retained version, so the current inventory predicts zero obsolete objects for retention cleanup. This is inventory evidence only; no Storage objects were changed.
+- Supabase publication is deliberately gated behind `workflow_dispatch` with `publish_release=true`. The connected GitHub actions expose read/rerun operations but no workflow-dispatch action, so no release dispatch was initiated from this session.
+
 ### Next actions — resume in this order
 1. Check run #3105 on the latest code/workflow commit. Require all source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass.
 2. Add/verify an independent post-build artifact inspection for APK existence, package ID, version, signing certificate, size and SHA-256 before any release publication.
