@@ -10,6 +10,7 @@ POST_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/PostsRepository.
 STORY_REPOSITORY = (ROOT / "app/src/main/java/com/nexo/community/StoriesRepository.kt").read_text()
 FEED_UI = (ROOT / "app/src/main/java/com/nexo/community/LiveFeedScreen.kt").read_text()
 STORY_UI = (ROOT / "app/src/main/java/com/nexo/community/StoriesComponents.kt").read_text()
+REEL_CREATOR = (ROOT / "app/src/main/java/com/nexo/community/NexoReelCreator.kt").read_text()
 PRIVACY_UI = (ROOT / "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt").read_text()
 PROFILE_MODELS = (ROOT / "app/src/main/java/com/nexo/community/ProfileModels.kt").read_text()
 
@@ -90,6 +91,18 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn('editVisibility == "custom"', FEED_UI)
         self.assertIn("FriendsRepository.loadAllCustomFriendAudienceMembers()", FEED_UI)
         self.assertIn("loadPostCustomAudience(post.postId)", FEED_UI)
+
+    def test_reel_creator_uses_post_custom_audience_before_publish(self):
+        self.assertIn('"custom" to "Custom"', REEL_CREATOR)
+        self.assertIn('if (audience == "custom") "only_me" else audience', REEL_CREATOR)
+        self.assertIn("PostsRepository.setPostCustomAudience", REEL_CREATOR)
+        self.assertIn("customAudienceUserIds.isNotEmpty()", REEL_CREATOR)
+
+    def test_story_post_share_ui_passes_custom_audience_to_server_rpc(self):
+        self.assertIn("StoriesRepository.createPostShareStory(", FEED_UI)
+        self.assertIn("customAudienceUserIds = storyShareCustomAudienceIds", FEED_UI)
+        self.assertIn('storyShareVisibility == "custom"', FEED_UI)
+        self.assertIn("storyShareCustomAudienceIds.isNotEmpty()", FEED_UI)
 
     def test_android_story_composer_calls_custom_audience_rpcs(self):
         self.assertIn('"nexo_stories_create_with_custom_audience"', STORY_REPOSITORY)
