@@ -883,3 +883,9 @@ A repository implementation, deployment record, or source inspection alone does 
 - Dedicated News Feed Android workflow [#6 / 52673404427](https://github.com/djashiq94/NEXO-Android/actions/runs/52673404427), source commit `097904bec70026856d2743ad57c80ee5427172e5`: **PASS**. Both the News Feed cursor/reconnect source-contract step and `testArm64V8aDebugUnitTest` completed successfully.
 - This run includes the reconnect observer/policy, cursor tests, comment-media originating-client rollback correction, profile-timeline custom-audience callback correction, and the newer Reel custom-audience source changes present on that commit.
 - This is Android JVM/source compilation acceptance only; it did not assemble or publish release APKs and does not replace physical-device testing.
+
+
+### Android JVM workflow latest source checkpoint — 30 December 2026
+- Android workflow [#7 / 52673573615](https://github.com/djashiq94/NEXO-Android/actions/runs/52673573615), commit `3ef87c3186754de4b1856828ecbe516acf2409fd`: **PASS**. Both source-contract and `testArm64V8aDebugUnitTest` steps passed on a newer main checkpoint that also included subsequent Story/Reel custom-audience source changes.
+- Added a branch-scoped concurrency group with `cancel-in-progress: false` to the dedicated Android JVM workflow so future Kotlin changes serialize instead of competing for Gradle caches or cancelling one another.
+- This workflow compiles app Kotlin and runs JVM tests; it does not assemble release APKs, perform PostgREST/Auth tests, or replace device acceptance.
