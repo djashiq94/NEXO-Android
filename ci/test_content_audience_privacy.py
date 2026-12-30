@@ -115,8 +115,40 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn("defaultStoryVisibility", PROFILE_MODELS)
         self.assertIn("Default post audience", PRIVACY_UI)
         self.assertIn("Default Story audience", PRIVACY_UI)
-        self.assertIn("defaultPostVisibility = settings.defaultPostVisibility", PRIVACY_UI)
-        self.assertIn("defaultStoryVisibility = settings.defaultStoryVisibility", PRIVACY_UI)
+        self.assertIn("defaultPostVisibility = it", PRIVACY_UI)
+        self.assertIn("defaultStoryVisibility = it", PRIVACY_UI)
+
+        # These controls are represented in the local privacy model/UI, but the
+        # destination profile_privacy table has not been migrated for them yet.
+        # Do not serialize unsupported columns into the deployed update payload.
+        payload = PRIVACY_UI.split("NexoProfilePrivacyUpdate(", 1)[1].split(")", 1)[0]
+        for deployed_field in (
+            "profileVisibility",
+            "dobVisibility",
+            "friendListVisibility",
+            "onlineStatusVisibility",
+            "lastActiveVisibility",
+            "friendRequestPermission",
+            "followingPermission",
+            "allowNameDiscovery",
+            "allowUsernameDiscovery",
+            "profileLocked",
+        ):
+            self.assertIn(f"{deployed_field} =", payload)
+        for pending_field in (
+            "defaultPostVisibility",
+            "defaultStoryVisibility",
+            "whoCanPostOnProfile",
+            "whoCanTagMe",
+            "reviewProfilePostsBeforeAppearing",
+            "reviewTagsBeforeAppearing",
+            "workplaceVisibility",
+            "educationVisibility",
+        ):
+            self.assertNotIn(f"{pending_field} =", payload)
+
+        self.assertIn("hasPendingUnsupportedSettings", PRIVACY_UI)
+        self.assertIn("not yet available on the destination database", PRIVACY_UI)
 
     def test_migration_has_no_destructive_data_or_storage_operations(self):
         lowered = MIGRATION.lower()
