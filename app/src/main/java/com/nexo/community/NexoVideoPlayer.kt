@@ -152,6 +152,11 @@ private val nexoVideoThumbnailCache =
 
 private val nexoVideoThumbnailDecodeSemaphore = Semaphore(permits = 1)
 
+/** Drop account-private decoded media when the active account changes. */
+internal fun clearNexoVideoThumbnailCache() {
+    nexoVideoThumbnailCache.evictAll()
+}
+
 /**
  * Extracts a lightweight local poster from a content URI or private signed URL.
  * Retrieval runs off the UI thread, one decoder at a time, and reuses cached frames.
@@ -163,14 +168,17 @@ internal suspend fun loadNexoVideoThumbnail(
 ): Bitmap? {
     if (source.isBlank()) return null
 
-    nexoVideoThumbnailCache.get(source)
+    val owningAccountSlotId = NexoSupabase.activeAccountSlotId()
+    val cacheKey = "$owningAccountSlotId|$source"
+
+    nexoVideoThumbnailCache.get(cacheKey)
         ?.takeUnless { it.isRecycled }
         ?.let { return it }
 
     return nexoVideoThumbnailDecodeSemaphore.withPermit {
         // Another visible tile may have decoded this same URL while this caller
         // was waiting for the single native-decoder permit.
-        nexoVideoThumbnailCache.get(source)
+        nexoVideoThumbnailCache.get(cacheKey)
             ?.takeUnless { it.isRecycled }
             ?.let { return@withPermit it }
 
@@ -243,10 +251,14 @@ internal suspend fun loadNexoVideoThumbnail(
             }
         }
 
-        if (frame != null && !frame.isRecycled) {
-            // Do not recycle on composable disposal: other visible tiles may share
-            // this cached Bitmap. LruCache bounds retained decoded memory instead.
-            nexoVideoThumbnailCache.put(source, frame)
+        if (
+            frame != null &&
+            !frame.isRecycled &&
+            NexoSupabase.activeAccountSlotId() == owningAccountSlotId
+        ) {
+            // Do not allow a decode started under a previous account to repopulate
+            // the shared cache after an account switch.
+            nexoVideoThumbnailCache.put(cacheKey, frame)
         }
         frame
     }
@@ -302,11 +314,12 @@ internal fun NexoVideoPoster(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var thumbnail by remember(source) { mutableStateOf<Bitmap?>(null) }
-    var loading by remember(source) { mutableStateOf(true) }
+    val accountSlotId = NexoSupabase.activeAccountSlotId()
+    var thumbnail by remember(source, accountSlotId) { mutableStateOf<Bitmap?>(null) }
+    var loading by remember(source, accountSlotId) { mutableStateOf(true) }
     var isVisibleInViewport by remember { mutableStateOf(false) }
 
-    LaunchedEffect(source, isVisibleInViewport) {
+    LaunchedEffect(source, accountSlotId, isVisibleInViewport) {
         if (!isVisibleInViewport) {
             // Eager profile layouts keep off-screen composables alive. Drop their
             // local Bitmap reference so only the bounded shared cache retains it.
