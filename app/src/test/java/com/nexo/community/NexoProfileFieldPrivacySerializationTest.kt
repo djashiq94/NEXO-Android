@@ -3,6 +3,7 @@ package com.nexo.community
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +26,7 @@ class NexoProfileFieldPrivacySerializationTest {
         )
 
         val json = Json.parseToJsonElement(encoded).jsonObject
-        assertTrue(json.keys.containsAll(setOf(
+        assertEquals(setOf(
             "profile_visibility",
             "dob_visibility",
             "friend_list_visibility",
@@ -36,7 +37,7 @@ class NexoProfileFieldPrivacySerializationTest {
             "allow_name_discovery",
             "allow_username_discovery",
             "profile_locked"
-        )))
+        ), json.keys)
         assertTrue(json.keys.none { it in setOf(
             "workplace_visibility",
             "education_visibility",
