@@ -110,10 +110,13 @@ class ProfilePostTagReviewMigrationTests(unittest.TestCase):
             "Profile owner could not approve a pending profile post",
             "friend cannot post when profile permission is friends",
             "Profile post creation ignored the nobody setting",
+            "Disabled profile-post review did not publish an allowed wall post immediately",
             "Tagged member cannot retrieve a pending tag review",
             "Tagged member could not approve their tag",
             "Tag creation ignored the nobody setting",
             "Non-friend tagged a member whose tag permission is friends",
+            "Everyone tag permission did not allow a non-friend tag request",
+            "Disabled tag review did not publish an allowed tag immediately",
             "Approved tag granted access to an excluded custom-audience viewer",
             "Excluded viewer can retrieve approved tags for a restricted post",
         ):
