@@ -22,6 +22,19 @@ class NexoNavigationDestinationsTest {
     }
 
     @Test
+    fun everyNavigationTabIsReachableFromPrimaryBarOrDrawer() {
+        val reachableDestinations =
+            (NexoPhonePrimaryDestinations + NexoDrawerDestinations).toSet()
+
+        NexoTab.values().forEach { tab ->
+            assertTrue(
+                "${tab.name} must be reachable from the phone navigation bar or drawer",
+                tab in reachableDestinations
+            )
+        }
+    }
+
+    @Test
     fun secondaryDestinationsRemainInDrawerAndOutsidePhonePrimaryBar() {
         assertEquals(
             listOf(
