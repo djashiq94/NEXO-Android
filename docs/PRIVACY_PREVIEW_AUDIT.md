@@ -21,3 +21,7 @@ Preview authorization must exclude blocked relationships on the server. The Andr
 ## 05 — Profile-lock boundary
 
 Profile-lock behavior remains owned by the server preview contract. No client-side override is added for locked profiles.
+
+## 06 — Profile visibility default
+
+The migration contract uses a conservative `friends` default for profile visibility. The client does not invent a more permissive default.
