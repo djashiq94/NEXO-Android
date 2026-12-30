@@ -85,3 +85,7 @@ The `PostgrestException` schema-cache case is explicitly covered by JVM regressi
 ## 21 — Destination schema delta
 
 Read-only destination inspection previously showed the preview RPCs and work/education visibility columns absent. This remains a deployment blocker, not a reason to weaken the client.
+
+## 22 — Migration provenance
+
+The forward-only preview migrations are source candidates only. The source migration ledger/provenance remains insufficient for production deployment.
