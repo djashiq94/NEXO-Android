@@ -427,9 +427,16 @@ object StoriesRepository {
 
     suspend fun getSignedMediaUrl(path: String): String {
         require(path.isNotBlank()) { "Story media is unavailable." }
-        return NexoSupabase.client.storage
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in again.")
+        val url = client.storage
             .from(BUCKET)
             .createSignedUrl(path, expiresIn = 30.minutes)
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+        return url
     }
 
     suspend fun markViewed(storyId: String): Boolean {
