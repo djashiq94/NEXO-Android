@@ -1126,7 +1126,10 @@ fun PrivacySettingsScreen(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unable to save privacy settings."
+                            errorMessage = nexoUserMessage(
+                                e.message,
+                                "Unable to save privacy settings."
+                            )
                         } finally {
                             saving = false
                         }
