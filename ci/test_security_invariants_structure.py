@@ -126,7 +126,7 @@ class SecurityInvariantSqlStructureTests(unittest.TestCase):
             "public.nexo_profile_pinned_post_get(uuid)",
         )
         actual_callers = tuple(
-            re.findall(r"'(public\.[a-z0-9_]+\([^']*\))'::regprocedure", caller_block)
+            re.findall(r"'((?:public|private)\.[a-z0-9_]+\([^']*\))'::regprocedure", caller_block)
         )
 
         self.assertEqual(actual_callers, expected_callers)
