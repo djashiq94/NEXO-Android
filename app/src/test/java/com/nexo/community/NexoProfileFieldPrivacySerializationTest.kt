@@ -7,14 +7,12 @@ import org.junit.Test
 
 class NexoProfileFieldPrivacySerializationTest {
     @Test
-    fun privacyUpdateAlwaysSendsWorkplaceAndEducationAudienceValues() {
+    fun privacyUpdateSerializesOnlyColumnsPresentInDeployedProfilePrivacySchema() {
         val encoded = Json.encodeToString(
             NexoProfilePrivacyUpdate(
                 profileVisibility = "friends",
                 dobVisibility = "only_me",
-                friendListVisibility = "friends",
-                workplaceVisibility = "only_me",
-                educationVisibility = "friends",
+                friendListVisibility = "only_me",
                 onlineStatusVisibility = "friends",
                 lastActiveVisibility = "friends",
                 friendRequestPermission = "friends_of_friends",
@@ -25,8 +23,29 @@ class NexoProfileFieldPrivacySerializationTest {
             )
         )
 
-        assertTrue(encoded.contains("\"workplace_visibility\":\"only_me\""))
-        assertTrue(encoded.contains("\"education_visibility\":\"friends\""))
+        val json = Json.parseToJsonElement(encoded).jsonObject
+        assertTrue(json.keys.containsAll(setOf(
+            "profile_visibility",
+            "dob_visibility",
+            "friend_list_visibility",
+            "online_status_visibility",
+            "last_active_visibility",
+            "friend_request_permission",
+            "following_permission",
+            "allow_name_discovery",
+            "allow_username_discovery",
+            "profile_locked"
+        )))
+        assertTrue(json.keys.none { it in setOf(
+            "workplace_visibility",
+            "education_visibility",
+            "default_post_visibility",
+            "default_story_visibility",
+            "who_can_post_on_profile",
+            "who_can_tag_me",
+            "review_profile_posts_before_appearing",
+            "review_tags_before_appearing"
+        ) })
     }
 
     @Test
