@@ -17,7 +17,6 @@ on:
       - "gradle.properties"
       - "gradlew"
       - "gradlew.bat"
-      - "NEXO-Android-Icon-Resources.zip"
       - "**/*.kt"
       - "**/*.kts"
       - "**/*.java"
@@ -323,21 +322,17 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/java/com/nexo/community/MainActivity.kt
-          test -f NEXO-Android-Icon-Resources.zip
           echo "Project files verified successfully."
 
-      - name: Install NEXO icon resources
+      - name: Verify NEXO branding resources
         run: |
-          unzip -o NEXO-Android-Icon-Resources.zip -d .
-
-          echo "Checking launcher icon resources..."
-          test -f app/src/main/res/mipmap-mdpi/ic_launcher.png
-          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          test -f app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          echo "Checking checked-in NEXO branding resources..."
+          test -f app/src/main/res/drawable/nexo_logo.png
           test -f app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          test -f app/src/main/res/mipmap-anydpi-v26/nexo_launcher.xml
           test -f app/src/main/res/values/nexo_icon_colors.xml
 
-          echo "NEXO launcher icon resources verified."
+          echo "NEXO branding resources verified."
 
       - name: Run Android JVM unit tests
         run: ./gradlew testArm64V8aDebugUnitTest --stacktrace --console=plain

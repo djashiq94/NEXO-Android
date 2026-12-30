@@ -1262,16 +1262,12 @@ private fun NexoApp(
                                 Image(
                                     painter = painterResource(id = R.drawable.nexo_logo),
                                     contentDescription = "NEXO",
-                                    modifier = Modifier.size(48.dp).clip(CircleShape),
-                                    contentScale = ContentScale.Crop
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp),
+                                    contentScale = ContentScale.Fit
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                NexoHeadingText(
-                                    "NEXO",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
                                 Text(
                                     "Your World. Your People.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -2201,19 +2197,12 @@ private fun NexoTopBar(
                 painter = painterResource(id = R.drawable.nexo_logo),
                 contentDescription = "NEXO",
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop
+                    .width(132.dp)
+                    .height(36.dp),
+                contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                "NEXO",
-                modifier = Modifier.weight(1f),
-                fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-                letterSpacing = (-0.6f).sp
-            )
+            Spacer(Modifier.weight(1f))
 
             NexoIconActionButton(
                 image = Icons.Default.Search,

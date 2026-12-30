@@ -95,8 +95,7 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-echo "Restoring the approved NEXO launcher icon resources..."
-unzip -o NEXO-Android-Icon-Resources.zip -d .
+echo "Using the checked-in NEXO branding resources..."
 
 BUILD_SHA="$(git rev-parse HEAD)"
 VERSION_DAY="$(date -u +%Y%m%d)"
