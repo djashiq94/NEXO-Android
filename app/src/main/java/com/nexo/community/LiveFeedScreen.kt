@@ -528,6 +528,12 @@ fun LiveFeedScreen(
         }
     }
 
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
+        contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+    ) {
     if (!networkAvailable) {
         item {
             NexoSurfaceCard(
@@ -558,12 +564,6 @@ fun LiveFeedScreen(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
-        contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-    ) {
         item {
             NexoSurfaceCard {
                 Column(Modifier.padding(NexoSpacing.md)) {
