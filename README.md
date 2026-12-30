@@ -30,8 +30,8 @@
 - **Run #3093** (`390028809d1dae0b053b110c1f1f918312cdbc28`) failed at Kotlin compilation with `NAMED_PARAMETER_NOT_FOUND`; source correction is committed.
 - **Run #3097** (`32eb4b8322306e47ca2aed1cc5074284b550b922`) failed because the privacy contract test still expected unsupported DTO fields; test correction is committed.
 - **Run #3100** (`26742125ac235d7925b520269013be8d5782359e`) failed one publisher contract assertion because the test expected auto-publication on main pushes while the workflow now requires explicit dispatch. The test expectation was corrected.
-- **Run #3103** (`b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`) is **in progress**. All source/Edge Function/privacy/publisher contract steps have passed so far; Android JVM unit tests are the active step. No failure is currently reported.
-- **Run #3105** (`c9deed772fff271544e72e9137bae83bd2d7435c`) is **pending** and includes the optional-diagnostics optimization. Inspect it after the active run finishes.
+- **Run #3103** (`b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`, run ID `52689054022`) remains **in progress** at universal APK assembly. All migration/source/privacy/publisher contracts, Edge Function security and push tests, live Supabase security integration, live two-account social/messaging integration, polls/location authorization, Android JVM tests, instrumentation compilation and XML validation have passed. APK assembly has not yet completed; no release publication step has run.
+- **Run #3105** (`c9deed772fff271544e72e9137bae83bd2d7435c`, run ID `52689354557`) is **pending** and includes the additional publisher build-gate assertion and opt-in Gradle dependency diagnostics. Inspect it after the active run finishes.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - No new APK has been verified or published in this session. Do not claim otherwise.
 
@@ -43,8 +43,8 @@
 - **Phase B remains BLOCKED / NOT VERIFIED** until the authoritative source baseline/provenance is recovered or formally established and a complete disposable replay is possible. The focused Post/Story audience and News Feed PostgreSQL evidence remains separate from the full-suite acceptance.
 
 ### Next actions — resume in this order
-1. Check run #3103 until terminal. If it fails, inspect its exact failing step/log and fix the root cause before any retry.
-2. Check run #3105 on current HEAD. Require all source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass.
+1. Check run #3103 until terminal. Its source/security/live integration/JVM/instrumentation/XML gates are already green; diagnose universal APK assembly if it fails.
+2. Check run #3105 on the latest code/workflow commit. Require all source contracts, JVM tests, instrumentation compilation, XML validation and universal APK assembly to pass.
 3. Confirm the artifact is exactly one universal APK, signed with the shared NEXO debug key and with valid package/version metadata.
 4. After the build is green, perform an intentional release dispatch with `publish_release=true`; verify the Supabase object, manifest, remote byte size and SHA-256. Do not remove the currently published release before the new manifest/object are verified.
 5. Verify retention keeps the four newest distinct release versions, and smoke-test the manifest and updater parser. Physical-device install/update remains a separate gate.
