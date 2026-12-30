@@ -954,7 +954,7 @@ begin
         'public.nexo_can_view_member_profile_media(text)'::regprocedure,
         'public.nexo_get_member_friends(uuid,integer,integer)'::regprocedure,
         'public.nexo_get_member_profile(uuid)'::regprocedure,
-        'public.nexo_posts_can_view_post(uuid)'::regprocedure,
+        'private.nexo_posts_can_view_post_for_viewer(uuid,uuid)'::regprocedure,
         'public.nexo_posts_get_member_profile(uuid,integer,integer)'::regprocedure,
         'public.nexo_posts_get_member_reels(uuid,integer,integer)'::regprocedure,
         'public.nexo_profile_albums_can_view_album(uuid)'::regprocedure,
