@@ -126,16 +126,15 @@ data class NexoPrivateProfileDetailsUpdate(
 
 @Serializable
 data class NexoProfilePrivacyUpdate(
+    // Keep this payload aligned with the deployed public.profile_privacy
+    // columns. New privacy fields must be added only after their forward-only
+    // migration is validated and deployed.
     @SerialName("profile_visibility")
     val profileVisibility: String,
     @SerialName("dob_visibility")
     val dobVisibility: String,
     @SerialName("friend_list_visibility")
     val friendListVisibility: String,
-    @SerialName("workplace_visibility")
-    val workplaceVisibility: String,
-    @SerialName("education_visibility")
-    val educationVisibility: String,
     @SerialName("online_status_visibility")
     val onlineStatusVisibility: String,
     @SerialName("last_active_visibility")
@@ -149,19 +148,7 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("allow_username_discovery")
     val allowUsernameDiscovery: Boolean,
     @SerialName("profile_locked")
-    val profileLocked: Boolean,
-    @SerialName("default_post_visibility")
-    val defaultPostVisibility: String = "friends",
-    @SerialName("default_story_visibility")
-    val defaultStoryVisibility: String = "friends",
-    @SerialName("who_can_post_on_profile")
-    val whoCanPostOnProfile: String = "friends",
-    @SerialName("who_can_tag_me")
-    val whoCanTagMe: String = "friends",
-    @SerialName("review_profile_posts_before_appearing")
-    val reviewProfilePostsBeforeAppearing: Boolean = true,
-    @SerialName("review_tags_before_appearing")
-    val reviewTagsBeforeAppearing: Boolean = true
+    val profileLocked: Boolean
 )
 
 // =====================================================
