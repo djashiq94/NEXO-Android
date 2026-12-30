@@ -113,7 +113,7 @@ class LegacyFeedPrivacyMigrationTests(unittest.TestCase):
         self.assertRegex(
             self.lower,
             r"grant\s+execute\s+on\s+function\s+public\.nexo_posts_get_feed\s*"
-            r"\(integer\s*,\s*integer\)\s+to\s+authenticated\s*;",
+            r"\(integer\s*,\s*integer\)\s+to\s+authenticated\s*,\s*service_role\s*;",
         )
 
     def test_shared_visibility_helper_enforces_audience_blocks_and_shared_originals(self) -> None:
