@@ -9098,3 +9098,30 @@ The owner has since reported a successful Codespaces APK build after pulling the
 - [ ] Verify no regression in video upload, Story trimming/cropping/effects, Reel publishing, private Storage policy enforcement or signed URL expiry.
 
 The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-size calculations, privacy-safe video diagnostic metadata (including player lifecycle phases), and bounded poster-fallback eligibility. They do not prove hardware decoding, first-frame rendering, remote signed-URL behavior, Compose surface composition or device lifecycle acceptance. Keep all device and build checkboxes open until verified.
+
+
+### 30 December 2026 — Autonomous continuation checkpoint
+
+**Session action:** resumed from the First Execution Queue and inspected the live GitHub Actions state and job logs. All work remains on `main`.
+
+- Repository still contains one Markdown document: `README.md`.
+- Canonical Android workflow: `.github/workflows/android-debug.yml`; the focused PostgreSQL privacy workflow remains separate.
+- Android workflow concurrency now uses `cancel-in-progress: false`, so newer commits queue instead of cancelling an active Android build.
+- Dependency diagnostics are opt-in; Gradle dependency/build caches are active. A recent universal APK assembly completed in 3m26s with 36 tasks executed and 10 restored from cache.
+- Android JVM unit tests, instrumentation-test compilation, XML validation, version calculation and source/security contract checks passed in the latest observed build.
+- **Root cause found for build #3107:** the APK assembled successfully but its signer certificate did not match the shared key required for in-place updates. This was an artifact-signing configuration issue, not a Kotlin compile failure.
+- Forward fix committed: explicitly configure the Gradle debug signing configuration to use the restored shared NEXO keystore. A normalized signing-fingerprint comparison and its regression contract were added in subsequent commits.
+- **Verification in progress:** build #3108 (`4792e6ee554af7082a9978a9449e58182aec157d`) is currently running the universal APK build after successful JVM and instrumentation checks. Its artifact-signature verification and publication steps have not yet completed.
+- Build #3112 (`b3c0285c27defb2d1e1fcde098a75263b3a67714`) is queued behind the non-cancelling concurrency group and adds the signing-fingerprint regression assertion.
+- No APK publication is claimed. The publisher is gated behind an explicit `workflow_dispatch` with `publish_release=true`; the connected GitHub actions toolset available in this session does not expose workflow dispatch. Do not bypass this by making every documentation/code push publish a release.
+- Supabase publisher source currently uses a single universal APK manifest and retains artifacts from the four newest distinct release version codes. Cleanup is intended to run only after the new manifest has been read back and verified.
+- No production schema changes, destructive Storage operations or release object deletions were made in this session.
+
+**Next exact actions:**
+1. Inspect build #3108 to completion. Confirm the shared-key fingerprint check and universal APK signature verification both pass.
+2. Inspect queued build #3112 and confirm the signing regression test passes.
+3. If signing still fails, compare the configured Gradle signing report and APK signer output; do not rerun without resolving the discrepancy.
+4. Complete a manual release dispatch with `publish_release=true` when a supported authorized dispatch mechanism is available; verify Storage object bytes, SHA-256, manifest read-back and four-version retention before declaring release complete.
+5. Resume the P0 migration-provenance and disposable full-replay/security-invariant gates in the First Execution Queue. Do not deploy uncertain migrations to production.
+
+**Evidence labels:** source fixes committed; CI regression verification pending; Supabase publication not performed; physical-device update acceptance not performed.
