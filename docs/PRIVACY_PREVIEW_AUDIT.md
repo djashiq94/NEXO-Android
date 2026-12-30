@@ -101,3 +101,7 @@ The work/education migration contract is designed without profile-data backfill 
 ## 25 — No duplicate-system invariant
 
 The preview work reuses existing profiles, privacy, relationship, and audience structures. No parallel social graph or privacy store is authorized.
+
+## 26 — Filename integrity
+
+Migration filenames remain forward-only and must pass the repository migration filename/reconciliation guards before CI acceptance.
