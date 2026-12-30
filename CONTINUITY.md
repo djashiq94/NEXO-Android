@@ -3,8 +3,8 @@
 > Single source of truth for AI coding sessions. Update this file at the end of every meaningful PR or session. Do not invent features or tables not confirmed in the repo.
 
 ## Current Snapshot
-- **Last updated:** 2026-12-29 (Messenger poll/location authorization regression fixture)
-- **Active branch / commit:** `main` / `6038e0dcbd056d7b99fb7c5f4f58042ee5b01975` (HEAD immediately before this Messenger checkpoint commit)
+- **Last updated:** 2026-12-30 (Settings & Privacy visibility audit and replay dependency checkpoint)
+- **Active branch / commit:** `main` / `974ac6aadc703ddd3de65af7f3d2157107ca6afe` (Settings & Privacy continuation checkpoint)
 - **Current phase:** NEXO Profile P0 reliability/privacy hardening; Messenger P1 and global CI/security gates remain monitored
 
 ## Architecture Boundaries (Do Not Violate)
