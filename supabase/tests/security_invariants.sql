@@ -285,7 +285,8 @@ begin
       into v_definition;
     if position('user_blocks' in lower(v_definition)) = 0
        or position('nexo_profile_lock_blocks_view' in lower(v_definition)) = 0
-       or position('shared_post_id is null or private.nexo_posts_can_view_post_for_viewer' in lower(v_definition)) = 0
+       or position('shared_post_id is null' in lower(v_definition)) = 0
+       or position('private.nexo_posts_can_view_post_for_viewer(p.shared_post_id, p_viewer_id)' in lower(v_definition)) = 0
        or position('account_status = ''active''' in lower(v_definition)) = 0
        or position('post_custom_audience' in lower(v_definition)) = 0 then
         raise exception 'Internal News Feed visibility evaluator is missing block/profile-lock/custom/shared-source checks';
