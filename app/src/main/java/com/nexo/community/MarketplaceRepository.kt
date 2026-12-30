@@ -63,13 +63,19 @@ object MarketplaceRepository {
     }
 
     suspend fun loadListingImages(listingId: String): List<String> {
-        requireUserId()
-        val paths = NexoSupabase.client.from("marketplace_listing_images")
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: error("Please sign in to use Marketplace.")
+        val paths = client.from("marketplace_listing_images")
             .select { filter { eq("listing_id", listingId) } }
             .decodeList<NexoMarketplaceListingImage>()
             .sortedBy { it.sortOrder }
             .map { it.storagePath }
-        return paths.map { NexoSupabase.client.storage.from("nexo-marketplace-media").createSignedUrl(it, expiresIn = 30.minutes) }
+        val signed = paths.map { client.storage.from("nexo-marketplace-media").createSignedUrl(it, expiresIn = 30.minutes) }
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+            "The active account changed. Please retry."
+        }
+        signed
     }
 
     suspend fun deleteListingImage(listingId: String, storagePath: String) {
