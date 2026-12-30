@@ -176,7 +176,9 @@ fun PrivacySettingsScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (exception: Exception) {
-                previewError = exception.message ?: "Unable to generate your profile preview."
+                // Keep backend/RPC diagnostics out of the UI. The preview endpoint
+                // may be unavailable until the destination schema is migrated.
+                previewError = "We couldn’t load this profile preview. Your privacy settings remain in effect. Please try again later."
             } finally {
                 previewLoading = false
             }
