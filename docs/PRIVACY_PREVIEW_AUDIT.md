@@ -9,3 +9,7 @@ The Android client calls `nexo_get_my_profile_preview_v2(p_viewer_user_id)` and 
 ## 02 — Public preview semantics
 
 A null viewer represents the public audience. The client already sends JSON null for `p_viewer_user_id`; no client-side audience bypass is added.
+
+## 03 — Friend preview semantics
+
+A non-null viewer represents a selected member. Authorization must remain server-side; the client must never infer friendship as permission.
