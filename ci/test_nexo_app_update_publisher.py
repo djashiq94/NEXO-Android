@@ -21,8 +21,8 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn("Publish universal APK to Supabase Storage", WORKFLOW)
 
     def test_release_contract_is_exactly_one_universal_apk(self):
-        build_step = WORKFLOW.split("- name: Build exactly one universal APK", 1)[1].split("\\n      - name:", 1)[0]
-        verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\\n      - name:", 1)[0]
+        build_step = WORKFLOW.split("- name: Build exactly one universal APK", 1)[1].split("\n      - name:", 1)[0]
+        verify_step = WORKFLOW.split("- name: Verify universal APK artifact", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("assembleUniversalDebug", build_step)
         self.assertNotIn("assembleArm64V8aDebug", build_step)
         self.assertNotIn("assembleArmeabiV7aDebug", build_step)
