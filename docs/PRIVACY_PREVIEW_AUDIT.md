@@ -65,3 +65,7 @@ The viewer ID is an audience input, not an authorization credential. Server auth
 ## 16 — AAL2 boundary
 
 The destination `profile_privacy` policy includes the existing restrictive MFA/AAL2 helper. No preview or save fix may bypass that policy.
+
+## 17 — Save error recovery
+
+Privacy Save exceptions now pass through `nexoUserMessage`, so authorization failures provide session/two-step recovery guidance instead of raw backend text.
