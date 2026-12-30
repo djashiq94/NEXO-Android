@@ -73,6 +73,13 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn('visibility == "custom"', FEED_UI)
         self.assertIn("Custom audience", FEED_UI)
 
+    def test_android_post_edit_supports_custom_audiences(self):
+        self.assertIn("updatePostCustom(post.postId, content, audienceUserIds)", FEED_UI)
+        self.assertIn("onEdit(editDraft, editVisibility, editCustomAudienceIds)", FEED_UI)
+        self.assertIn('editVisibility == "custom"', FEED_UI)
+        self.assertIn("FriendsRepository.loadAllCustomFriendAudienceMembers()", FEED_UI)
+        self.assertIn("loadPostCustomAudience(post.postId)", FEED_UI)
+
     def test_android_story_composer_calls_custom_audience_rpcs(self):
         self.assertIn('"nexo_stories_create_with_custom_audience"', STORY_REPOSITORY)
         self.assertIn('"nexo_stories_create_post_share_custom"', STORY_REPOSITORY)
