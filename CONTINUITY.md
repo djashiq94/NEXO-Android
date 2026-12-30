@@ -755,3 +755,26 @@ A repository implementation, deployment record, or source inspection alone does 
 - Verified current tab content is already keyed by authenticated account ID through `NexoAccountTabContent`, so retained Home/feed, chat and other root-tab Compose state is isolated when switching between different users. No additional speculative UI-state changes were made.
 - Android Actions run `#2878` (run `52669648426`) was observed in progress for the current mainline after these changes; no pass/fail result is claimed at this checkpoint. The immediately preceding run for the cache implementation commit was cancelled by a newer push.
 - No APK publication, database mutation, migration, or production deployment was performed.
+
+
+## 30 December 2026 — News Feed isolated privacy acceptance and release gate
+
+### News Feed isolated PostgreSQL 17 validation
+- Added path-filtered workflow `.github/workflows/news-feed-postgres.yml` with an ephemeral `postgres:17` service, a fresh `nexo_legacy_feed_test` database and loopback-only test target validation. It runs independently of the Android workflow's cancel-in-progress concurrency group.
+- First four workflow attempts exposed test-fixture defects, not candidate migration failures: missing comment author/body fixture columns, a positional seed insert after adding those columns, failure to restore the synthetic viewer JWT before the inactive-viewer assertion, and missing generated UUID defaults on mutation fixture tables. These were corrected in tracked fixture/assertion source.
+- Workflow run [#5 / 52670331534](https://github.com/djashiq94/NEXO-Android/actions/runs/52670331534), commit `cb5d3221b5d971f7baf2dc45bd882e31edbffccf`: **PASS**. Source/target safety guards passed; the disposable PostgreSQL fixture installed source-derived visibility/profile-lock helpers, applied `20261221100000_nexo_legacy_feed_privacy_hardening.sql` and `20261229120000_nexo_post_interaction_visibility_hardening.sql`, and all legacy-feed + comment/reaction assertions passed.
+- Passed synthetic cases: exact legacy RPC STABLE/SECURITY DEFINER/empty-search-path/two-default/11-column contract; authenticated-only execution; active viewer; public/friends/followers/only-me audiences; profile lock; both block directions; hidden repost source; inactive/deleted author/post; discovery/photo redaction; aggregates; owner visibility; comment create; reaction create/replace/remove; and comment/reaction denial for locked, blocked, hidden-source and inactive-viewer cases.
+- Updated `docs/LEGACY_FEED_RPC_ACCEPTANCE.md` with run evidence and remaining gates.
+- Scope boundary: this is a focused synthetic PostgreSQL fixture, not full authoritative Supabase migration replay, not proof of live production function/ACL compatibility, and not a two-account PostgREST/Auth test. Cursor-RPC parity, page-boundary stability and ranking-snapshot tests remain open. Both candidate migrations remain **SOURCE ONLY / NOT APPLIED** in production.
+
+### APK publication approval gate
+- The main-push workflow had been publishing APKs despite the documented updater-transition approval gate. Updated `.github/workflows/android-debug.yml` so actual publication requires an explicit `workflow_dispatch` with `publish_release=true`; ordinary pushes still build/test but do not publish.
+- Renamed the non-publish notice to state that publication remains gated. Added a regression assertion in `ci/test_nexo_app_update_publisher.py` requiring the explicit manual-dispatch approval condition.
+- The already-published `0.2.3+2873` release remains untouched. Read-only Storage inventory still showed nine APK objects (four ABI variants from each of the newest two releases plus the current universal legacy artifact), exceeding the owner's eight-object retention target by one. No APK object was deleted and no updater/bootstrap decision was made; resolve this before the next manual release dispatch.
+
+### Remaining gates
+- Dec 3–5 per-migration applied-history provenance is still unresolved; never replay those historical migrations.
+- Run the cursor RPC against the same synthetic visibility matrix and assert pagination/ranking snapshot stability.
+- Deno live Supabase security and two-account tests remain **IGNORED** without dedicated non-production credentials; physical-device feed acceptance remains **NEEDS LIVE DEVICE**.
+- Production application of the two News Feed privacy candidates remains blocked until full provenance/compatibility review and dedicated two-account validation pass.
+- No production database schema, ACL, migration ledger, post data, or Storage object was changed in this continuation.
