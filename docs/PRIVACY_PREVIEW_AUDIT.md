@@ -25,3 +25,7 @@ Profile-lock behavior remains owned by the server preview contract. No client-si
 ## 06 — Profile visibility default
 
 The migration contract uses a conservative `friends` default for profile visibility. The client does not invent a more permissive default.
+
+## 07 — Date-of-birth visibility
+
+Date of birth remains governed by the server audience rule, with `only_me` as the conservative default. The preview model accepts null when the field is filtered.
