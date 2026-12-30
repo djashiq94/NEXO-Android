@@ -69,3 +69,7 @@ The destination `profile_privacy` policy includes the existing restrictive MFA/A
 ## 17 — Save error recovery
 
 Privacy Save exceptions now pass through `nexoUserMessage`, so authorization failures provide session/two-step recovery guidance instead of raw backend text.
+
+## 18 — Preview error recovery
+
+Preview failures use a safe audience-independent fallback stating that privacy settings remain in effect. Database diagnostics are not rendered.
