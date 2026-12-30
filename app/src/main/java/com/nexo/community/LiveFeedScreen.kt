@@ -1140,8 +1140,12 @@ fun LiveFeedScreen(
                         }
                         result
                     },
-                    onEdit = { content, audience ->
-                        val result = PostsRepository.updatePost(post.postId, content, audience)
+                    onEdit = { content, audience, audienceUserIds ->
+                        val result = if (audience == "custom") {
+                            PostsRepository.updatePostCustom(post.postId, content, audienceUserIds)
+                        } else {
+                            PostsRepository.updatePost(post.postId, content, audience)
+                        }
                         if (result.isSuccess && result.getOrDefault(false)) {
                             posts = posts.map { item ->
                                 if (item.postId == post.postId) item.copy(content = content.trim(), visibility = audience)
@@ -1290,7 +1294,7 @@ fun LivePostCard(
     onComment: suspend (String, String?, List<NexoCommentMediaUpload>) -> Result<Unit>,
     onEditComment: suspend (String, String) -> Result<Boolean>,
     onDeleteComment: suspend (String) -> Result<Boolean>,
-    onEdit: suspend (String, String) -> Result<Boolean>,
+    onEdit: suspend (String, String, Set<String>) -> Result<Boolean>,
     onDelete: () -> Unit,
     onRepostCreated: () -> Unit = {},
     onStoryShared: () -> Unit = {},
@@ -1351,6 +1355,12 @@ fun LivePostCard(
     var editDraft by remember(post.postId) { mutableStateOf(post.content) }
     var editVisibility by remember(post.postId) { mutableStateOf(post.visibility) }
     var editVisibilityMenu by remember(post.postId) { mutableStateOf(false) }
+    var editCustomAudienceFriends by remember(post.postId) {
+        mutableStateOf(emptyList<NexoCustomFriendAudienceMember>())
+    }
+    var editCustomAudienceIds by remember(post.postId) { mutableStateOf<Set<String>>(emptySet()) }
+    var originalEditCustomAudienceIds by remember(post.postId) { mutableStateOf<Set<String>>(emptySet()) }
+    var editAudienceLoading by remember(post.postId) { mutableStateOf(false) }
     var savingEdit by remember(post.postId) { mutableStateOf(false) }
     var editError by remember(post.postId) { mutableStateOf<String?>(null) }
     var authorPhotoUrl by remember(post.postId, post.profilePhotoUrl) { mutableStateOf<String?>(null) }
@@ -1615,8 +1625,27 @@ fun LivePostCard(
                                     editDraft = post.content
                                     editVisibility = post.visibility
                                     editError = null
+                                    editCustomAudienceIds = emptySet()
+                                    originalEditCustomAudienceIds = emptySet()
                                     editDialog = true
                                     deleteMenu = false
+                                    scope.launch {
+                                        editAudienceLoading = true
+                                        try {
+                                            editCustomAudienceFriends = FriendsRepository.loadAllCustomFriendAudienceMembers()
+                                            if (post.visibility == "custom") {
+                                                val loaded = PostsRepository.loadPostCustomAudience(post.postId).getOrThrow()
+                                                editCustomAudienceIds = loaded
+                                                originalEditCustomAudienceIds = loaded
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (exception: Exception) {
+                                            editError = exception.message ?: "Custom audience could not be loaded."
+                                        } finally {
+                                            editAudienceLoading = false
+                                        }
+                                    }
                                 }
                             )
                             if (post.sharedPostId == null) {
@@ -2055,6 +2084,7 @@ fun LivePostCard(
                                 "public" -> "Public"
                                 "followers" -> "Followers"
                                 "only_me" -> "Only me"
+                                "custom" -> "Custom"
                                 else -> "Friends"
                             },
                             onClick = { repostVisibilityMenu = true },
@@ -2068,7 +2098,8 @@ fun LivePostCard(
                                 "public" to "Public",
                                 "friends" to "Friends",
                                 "followers" to "Followers",
-                                "only_me" to "Only me"
+                                "only_me" to "Only me",
+                                "custom" to "Custom"
                             ).forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.second) },
@@ -2236,6 +2267,72 @@ fun LivePostCard(
                             }
                         }
                     }
+                    if (editVisibility == "custom") {
+                        Text(
+                            "Custom audience · only selected friends can view this post",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        when {
+                            editAudienceLoading -> NexoLoadingState(
+                                message = "Loading friends and saved audience…",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            editCustomAudienceFriends.isEmpty() -> Text(
+                                "You need active friends before creating a custom audience.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            else -> Column(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                editCustomAudienceFriends.forEach { friend ->
+                                    val selected = friend.userId in editCustomAudienceIds
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            editCustomAudienceIds = if (selected) {
+                                                editCustomAudienceIds - friend.userId
+                                            } else if (editCustomAudienceIds.size < 500) {
+                                                editCustomAudienceIds + friend.userId
+                                            } else editCustomAudienceIds
+                                        }.padding(vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = selected,
+                                            enabled = !savingEdit && (selected || editCustomAudienceIds.size < 500),
+                                            onCheckedChange = { checked ->
+                                                editCustomAudienceIds = if (checked) {
+                                                    editCustomAudienceIds + friend.userId
+                                                } else {
+                                                    editCustomAudienceIds - friend.userId
+                                                }
+                                            }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                listOfNotNull(friend.firstName?.trim(), friend.lastName?.trim())
+                                                    .filter { it.isNotBlank() }.joinToString(" ")
+                                                    .ifBlank { friend.username ?: "NEXO member" },
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            friend.username?.let { username ->
+                                                Text("@$username", style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "${editCustomAudienceIds.size}/500 selected",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         "Existing photos and videos will stay attached to this post.",
                         style = MaterialTheme.typography.bodySmall,
@@ -2248,12 +2345,15 @@ fun LivePostCard(
             },
             confirmButton = {
                 NexoTextButton(
-                    enabled = !savingEdit && (editDraft.trim() != post.content || editVisibility != post.visibility),
+                    enabled = !savingEdit && !editAudienceLoading &&
+                        (editVisibility != "custom" || editCustomAudienceIds.isNotEmpty()) &&
+                        (editDraft.trim() != post.content || editVisibility != post.visibility ||
+                            (editVisibility == "custom" && editCustomAudienceIds != originalEditCustomAudienceIds)),
                     onClick = {
                         scope.launch {
                             savingEdit = true
                             editError = null
-                            val result = onEdit(editDraft, editVisibility)
+                            val result = onEdit(editDraft, editVisibility, editCustomAudienceIds)
                             if (result.isSuccess && result.getOrDefault(false)) {
                                 editDialog = false
                             } else {
