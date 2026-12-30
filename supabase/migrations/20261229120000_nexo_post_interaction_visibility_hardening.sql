@@ -114,7 +114,7 @@ $function$;
 
 revoke all on function public.nexo_posts_add_comment(uuid, text) from public, anon;
 revoke all on function public.nexo_posts_toggle_reaction(uuid, text) from public, anon;
-grant execute on function public.nexo_posts_add_comment(uuid, text) to authenticated;
-grant execute on function public.nexo_posts_toggle_reaction(uuid, text) to authenticated;
+grant execute on function public.nexo_posts_add_comment(uuid, text) to authenticated, service_role;
+grant execute on function public.nexo_posts_toggle_reaction(uuid, text) to authenticated, service_role;
 
 commit;
