@@ -38,8 +38,8 @@
 - **Run #3108** (`4792e6ee554af7082a9978a9449e58182aec157d`, run ID `52691910106`) **FAILED only at the universal APK certificate gate** after `assembleUniversalDebug` succeeded. The restored shared keystore step passed, but the APK signer fingerprint still did not match. Its workflow revision predates the Gradle signing-report diagnostic, so it did not establish whether Gradle resolved the configured shared key. All preceding source, Edge Function, live Supabase security, two-account integration, JVM, instrumentation-compilation, XML and version-code checks passed. Publication was skipped.
 - **Run #3112** (run ID `52692017330`, head `b3c0285c27defb2d1e1fcde098a75263b3a67714`) **FAILED only at the APK signer fingerprint extraction**. The shared-key restore and Gradle signing-report fingerprint comparison passed; all source/security/live-integration/JVM/instrumentation/XML/version checks and universal APK assembly passed (4m37s). The expected public certificate fingerprint was present, but `ACTUAL_CERT` was empty because the workflow captured only stdout from `apksigner`; the report was not available to the parser. Publication was skipped. This is now identified as a verifier output-capture defect, not evidence of an incorrect keystore.
 - **Run #3113** (run ID `52693825221`, head `9f99033b851570d2002b946754e73f80615a1812`) failed because its improved diagnostics showed the expected key fingerprint but the parser still searched for the wrong label. The captured report proved the APK signer digest is exactly the shared-key fingerprint; the signing key and APK are consistent.
-- **Run #3114** (run ID `52693831778`, head `1c2fff6c24614b79effb7bd87ebf08d885657f3a`) is still running an older revision with the incorrect label parser; treat it as superseded evidence only. The current `main` parser uses the actual `V2 Signer: certificate SHA-256 digest:` label, captures both streams and validates all signer digests through a tested Python helper.
-- **Run #3117** (run ID `52694847174`, head `732886882e35ff9ce926eff04a03c41026c79563`) is pending behind #3114 and includes the corrected parser plus tests for actual V2 output, colon/case/CRLF normalization, missing digest, mismatched certificate and multiple signers. Runs #3115–#3116 were cancelled/replaced before execution; no test result is inferred from them.
+- **Run #3114** (run ID `52693831778`, head `1c2fff6c24614b79effb7bd87ebf08d885657f3a`) **FAILED at the old APK signer label parser** after successful universal APK assembly. It predates the current parser and is superseded; no new artifact passed its gate.
+- **Run #3117** (run ID `52694847174`, head `732886882e35ff9ce926eff04a03c41026c79563`) is queued and includes the corrected parser plus tests for actual V2 output, colon/case/CRLF normalization, missing digest, mismatched certificate and multiple signers. Runs #3115–#3116 were cancelled/replaced before execution; no test result is inferred from them.
 - Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - **No new APK has yet passed the complete artifact gate or been published.** Do not claim otherwise.
@@ -9127,6 +9127,12 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 5. Resume the P0 migration-provenance and disposable full-replay/security-invariant gates in the First Execution Queue. Do not deploy uncertain migrations to production.
 
 **Evidence labels:** source fixes committed; CI regression verification pending; Supabase publication not performed; physical-device update acceptance not performed.
+
+### 30 December 2026 — CI status correction (12:31 UTC)
+
+- Run #3114 completed with failure at the obsolete `Signer #1 ...` parser, after successful APK assembly. This is expected for that superseded commit and does not contradict the exact V2 digest evidence from #3113.
+- Latest source remains commit `732886882e35ff9ce926eff04a03c41026c79563`; #3117 (ID `52694847174`) is queued to run the correct V2 digest parser and its unit tests. No APK has passed the new parser/artifact gate yet, and publication remains untouched.
+
 
 ### 30 December 2026 — Continuation update (12:27 UTC)
 
