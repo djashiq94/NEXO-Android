@@ -16,6 +16,7 @@ on:
       - "ci/test_news_feed_cursor_contract.py"
       - "ci/test_content_audience_privacy.py"
       - "ci/test_settings_privacy_structure.py"
+      - "ci/test_profile_post_tag_review_migration.py"
       - "app/src/main/java/com/nexo/community/StoriesRepository.kt"
       - "app/src/main/java/com/nexo/community/NexoReelCreator.kt"
       - "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt"
@@ -39,6 +40,7 @@ on:
       - "ci/test_news_feed_cursor_contract.py"
       - "ci/test_content_audience_privacy.py"
       - "ci/test_settings_privacy_structure.py"
+      - "ci/test_profile_post_tag_review_migration.py"
       - "app/src/main/java/com/nexo/community/StoriesRepository.kt"
       - "app/src/main/java/com/nexo/community/NexoReelCreator.kt"
       - "app/src/main/java/com/nexo/community/PrivacySettingsScreen.kt"
@@ -101,6 +103,9 @@ jobs:
 
       - name: Run seven-group Settings and Privacy Checkup source contracts
         run: python3 ci/test_settings_privacy_structure.py
+
+      - name: Run profile post and tag review authorization source contracts
+        run: python3 ci/test_profile_post_tag_review_migration.py
 
       - name: Run News Feed cursor and reconnect source contracts
         run: python3 ci/test_news_feed_cursor_contract.py
