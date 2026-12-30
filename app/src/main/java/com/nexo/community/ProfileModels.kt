@@ -75,7 +75,15 @@ data class NexoProfilePrivacy(
     @SerialName("default_post_visibility")
     val defaultPostVisibility: String = "friends",
     @SerialName("default_story_visibility")
-    val defaultStoryVisibility: String = "friends"
+    val defaultStoryVisibility: String = "friends",
+    @SerialName("who_can_post_on_profile")
+    val whoCanPostOnProfile: String = "friends",
+    @SerialName("who_can_tag_me")
+    val whoCanTagMe: String = "friends",
+    @SerialName("review_profile_posts_before_appearing")
+    val reviewProfilePostsBeforeAppearing: Boolean = true,
+    @SerialName("review_tags_before_appearing")
+    val reviewTagsBeforeAppearing: Boolean = true
 )
 
 internal fun defaultNexoProfilePrivacy(userId: String): NexoProfilePrivacy =
@@ -145,7 +153,15 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("default_post_visibility")
     val defaultPostVisibility: String = "friends",
     @SerialName("default_story_visibility")
-    val defaultStoryVisibility: String = "friends"
+    val defaultStoryVisibility: String = "friends",
+    @SerialName("who_can_post_on_profile")
+    val whoCanPostOnProfile: String = "friends",
+    @SerialName("who_can_tag_me")
+    val whoCanTagMe: String = "friends",
+    @SerialName("review_profile_posts_before_appearing")
+    val reviewProfilePostsBeforeAppearing: Boolean = true,
+    @SerialName("review_tags_before_appearing")
+    val reviewTagsBeforeAppearing: Boolean = true
 )
 
 // =====================================================
