@@ -77,3 +77,7 @@ Preview failures use a safe audience-independent fallback stating that privacy s
 ## 19 — Diagnostic suppression
 
 The `PostgrestException` schema-cache case is explicitly covered by JVM regression testing. Technical markers are classified before generic `does not exist` wording.
+
+## 20 — Profile payload model
+
+`NexoOtherMemberProfile` contains the preview fields required by the current client: identity, media, basic profile fields, relationship flags, counts, and visibility booleans.
