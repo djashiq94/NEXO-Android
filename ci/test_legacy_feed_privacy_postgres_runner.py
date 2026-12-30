@@ -31,6 +31,21 @@ class TargetGuardTests(unittest.TestCase):
 class HelperSourceTests(unittest.TestCase):
  def test_assertions_fixture_is_available(self): self.assertTrue(ASSERTIONS.is_file())
  def test_post_interaction_migration_is_available(self): self.assertTrue(INTERACTIONS.is_file())
+ def test_cursor_fixture_and_assertions_are_available(self):
+  root=Path(__file__).resolve().parents[1]
+  self.assertTrue((root/"ci/postgres/news_feed_cursor_fixture.sql").is_file())
+  self.assertTrue((root/"ci/postgres/news_feed_cursor_assertions.sql").is_file())
+ def test_cursor_assertions_cover_pagination_snapshot_and_privacy(self):
+  root=Path(__file__).resolve().parents[1]
+  sql=(root/"ci/postgres/news_feed_cursor_assertions.sql").read_text(encoding="utf-8").lower()
+  for fragment in (
+   "latest timestamp/id pagination and terminal page",
+   "recommended priority ordering, keyset continuation, and ranking snapshot",
+   "friends/following/favorites scope boundaries",
+   "hidden/snoozed/profile-lock/block/shared-source privacy",
+   "cursor validation rejects incomplete, cross-scope, and invalid requests",
+  ):
+   with self.subTest(fragment=fragment): self.assertIn(fragment,sql)
  def test_helper_extraction_and_profile_lock_patch(self):
   root=Path(__file__).resolve().parents[1]
   base=extract_function(root/"supabase/migrations/20261203164635_nexo_feed_reposts.sql","nexo_posts_can_view_post")
