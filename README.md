@@ -33,7 +33,7 @@
 - **Run #3100** (`26742125ac235d7925b520269013be8d5782359e`) failed one publisher contract assertion because the test expected auto-publication on main pushes while the workflow now requires explicit dispatch. The test expectation was corrected.
 - **Run #3103** (`b3519695cf1dcdc6d6d82c6a3c695f62976f3df0`, run ID `52689054022`) **PASSED**. Migration/source/privacy/publisher contracts, Edge Function security and push tests, live Supabase security integration, live two-account social/messaging integration, polls/location authorization, Android JVM tests, instrumentation compilation, XML validation, version-code calculation and `assembleUniversalDebug` all passed. Universal APK assembly completed successfully in 4m 27s. Publication was correctly skipped for this push event.
 - **Run #3105** (`c9deed772fff271544e72e9137bae83bd2d7435c`, run ID `52689354557`) **PASSED**. All source/Edge Function/security/live-integration/JVM/instrumentation/XML checks and the universal APK build succeeded; publication was skipped because this was not a manual release dispatch.
-- **Run #3107** (`874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`, run ID `52690768180`) is **pending** and will validate the new APK artifact verification gate. Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
+- **Run #3107** (`874b5d4d53fb3c4e3b49580cc9f6f1c2ec8e89c3`, run ID `52690768180`) is **in progress** at universal APK assembly. All source contracts (including the new artifact-verification contract), Edge Function/security/live integration tests, Android JVM tests, instrumentation compilation and XML validation have passed. The build-failure propagation and APK signature/package/version/ABI/size/SHA-256 verification steps are next. Run #3106 was cancelled before job steps after its test assertion was corrected; it is not a code failure.
 - Earlier runs #3094–#3096, #3099, #3101, #3102 and #3104 were cancelled while a newer pending run replaced them; cancelled runs are not test passes or code failures.
 - No new APK has been verified or published in this session. Do not claim otherwise.
 
@@ -50,7 +50,7 @@
 - Supabase publication is deliberately gated behind `workflow_dispatch` with `publish_release=true`. The connected GitHub actions expose read/rerun operations but no workflow-dispatch action, so no release dispatch was initiated from this session.
 
 ### Next actions — resume in this order
-1. Check run #3107 on the latest workflow/test commit. Require the new artifact verification step to pass for package/version, signing certificate, 49 MB limit, all four ABIs and SHA-256.
+1. Check run #3107 until terminal. Its source, live integration, JVM, instrumentation and XML gates are already green; require the new artifact verification step to pass for package/version, signing certificate, 49 MB limit, all four ABIs and SHA-256.
 2. After that gate passes, inspect the actual universal APK artifact evidence before any release publication.
 3. Confirm the artifact is exactly one universal APK, signed with the shared NEXO debug key and with valid package/version metadata.
 4. After the build is green, perform an intentional release dispatch with `publish_release=true`; verify the Supabase object, manifest, remote byte size and SHA-256. Do not remove the currently published release before the new manifest/object are verified.
