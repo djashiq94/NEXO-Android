@@ -9322,3 +9322,13 @@ The 14 JVM test methods cover time formatting, viewport visibility, thumbnail-si
 
 **Evidence:** source-reviewed; CI/JVM/security gates passed; universal APK gate passed twice after branding changes; not published; not physical-device-verified.
 
+### 30 December 2026 — Privacy audit continuation: 30 commits completed
+
+- Continued autonomously from the privacy Profile/View-as-Others checkpoint through **30 new commits on `main`**.
+- Commits `42d5d65151d20199447b8d6cdb88a460135c2251` through `1d5f5398df3738e1272dfc7e27c2ab02df1b37bc` established a bounded privacy-preview audit trail in `docs/PRIVACY_PREVIEW_AUDIT.md`.
+- The 29 audit entries preserve the existing security boundaries: server-side audience authorization, block/profile-lock enforcement, conservative visibility defaults, authenticated-only RPC grants, empty search path for security-definer preview logic, `auth.uid()` ownership, AAL2 enforcement, safe Save/preview error handling, diagnostic suppression, destination schema gaps, migration provenance, no-backfill/no-duplicate-system rules, migration filename integrity, the single universal APK requirement, publication gating, and the current lack of physical-device verification.
+- These commits are documentation/audit evidence only; **no Supabase production database writes or migration deployments were performed**.
+- The latest README commit is the 30th commit in this continuation sequence. It intentionally triggers the normal Android CI workflow so the complete repository state can be validated after the audit update.
+- **Next exact action:** inspect the resulting CI run. If it passes, continue the next bounded engineering work from the privacy checkpoint; if it fails, fix only the demonstrated defect. Keep the destination preview migrations blocked until authoritative migration provenance and isolated RLS/AAL2 authorization validation are established. Do not publish an APK without an explicitly authorized manual `workflow_dispatch` with `publish_release=true`.
+
+**Evidence:** 30 commits completed on `main`; audit/source-reviewed; no production DB changes; CI for the final checkpoint commit pending; no physical-device verification.
