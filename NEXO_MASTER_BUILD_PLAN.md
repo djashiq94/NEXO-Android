@@ -12,6 +12,130 @@
 - Preserve frozen architecture boundaries, forward-only database migrations, RLS/privacy constraints, and explicit distinction between source-reviewed, isolated-tested, live-integrated and physical-device-verified behavior.
 - Never commit secrets, service-role keys, signing material, or user credentials.
 
+## NEXO product strategy — Facebook + Messenger benchmark and execution roadmap
+**Baseline reviewed:** complete 8,925-line master document, including continuity checkpoints, Messenger audit, News Feed audit, full app/database reconciliation, E2EE architecture, security reviews and acceptance records. **Strategy date:** 30 December 2026. This section supersedes older feature-priority suggestions wherever they conflict. Historical audit notes remain evidence, not the active roadmap.
+
+### Product direction
+Build NEXO as a privacy-first, integrated social network and communication app—not a pixel-for-pixel Facebook clone. Match the dependable everyday workflows people expect from Facebook and Messenger, then differentiate through clear audience controls, reliable media, fast messaging, transparent privacy and a coherent single-app experience. Do not add broad feature surfaces while core privacy, delivery and reliability gates remain open.
+
+### Benchmark: what leading products currently offer
+The current Facebook Android listing describes a personalized Feed, Reels, Marketplace, groups, friends, interactive search, AI assistance, profile customization, creator tools, Stories, messaging and voice/video calls. Meta's business materials also describe Pages/business presence, Live, shops and content planning/scheduling. Messenger's current Android listing describes cross-platform chat/calls, HD photos, shared group albums, QR connections, file sharing up to 100 MB, edit/unsend, disappearing messages, communities, creator broadcast channels, Stories, notes and Meta AI. Meta states that personal Messenger chats are protected by default end-to-end encryption, with secure storage/recovery options. Availability differs by country, account, platform and rollout; use these as benchmark categories, not a promise to copy every feature.
+- Facebook Android feature listing: https://play.google.com/store/apps/details?id=com.facebook.katana
+- Messenger Android feature listing: https://play.google.com/store/apps/details?id=com.facebook.orca
+- Meta: Messenger default E2EE: https://about.fb.com/news/2023/12/default-end-to-end-encryption-on-messenger/
+- Meta: HD photos, shared albums, QR connections and large files: https://about.fb.com/news/2024/04/hd-photos-shared-albums-and-more-on-messenger/
+- Meta Business Suite content planning and publishing: https://www.facebook.com/business/learn/lessons/introduction-meta-business-suite
+
+### NEXO vs Facebook and Messenger — evidence-based position
+Status labels below are intentionally conservative: **SOURCE PRESENT** means repository code/schema exists; it does not mean a complete live user experience. **PARTIAL / NEEDS ACCEPTANCE** means a feature exists but parity, integration or runtime proof remains incomplete.
+
+| Product area | NEXO baseline in the master plan | Benchmark gap / decision |
+|---|---|---|
+| Identity, profiles, friends/follows, blocks, profile lock | Core repositories, screens, tables and privacy controls exist; profile companion-row reliability and field-level privacy have active work. | Close reliability and two-account privacy acceptance first. Do not create a second friend graph or privacy store. |
+| Feed, posts, reactions, comments, reposts, media | Feed scopes, cursor pagination, ranking snapshot, favorites, comments/reactions, reposts, attachments and Reels/video paths exist in source. | Feed privacy and interactions are stronger blockers than new composer features. Finish P0 legacy/cursor parity, interaction authorization, reconnect/paging and physical-device acceptance. |
+| Stories and short video | Stories, story replies/reactions, video posts/Reels, editor and playback paths exist in source. Audience rules are being unified through Post/Story authorization. | Validate end-to-end creation, playback, expiration, audience, signed media and performance before adding more effects or creator tools. |
+| Groups and communities | Groups/invitations and group messaging foundations exist. | Improve group discovery, member/admin roles, moderation, community activity and realtime reliability after Messenger core acceptance. |
+| Messenger core | 1:1/group chat, inbox/search, requests, attachments, read receipts, disappearing-message foundation, translation/report/settings, polls and location backend/source work exist. | Significant acceptance gap: E2EE is explicitly NOT COMPLETE; real two-account/device messaging, polls/location, push and calling are not fully verified. Richer edit/unsend, shared albums, QR onboarding and community/broadcast formats are not established as complete. |
+| Voice/video calling and notifications | RealtimeKit call boundary, FCM wake-up notifications, call lifecycle and push worker exist in source/deployment records. | Two-physical-device incoming-call, background FCM, join/media, reconnect, termination and failure recovery are still required. |
+| Search and discovery | Friends/conversation search and Discover foundations exist. | No proven unified cross-domain search for people, posts, groups, Reels, Pages and Marketplace. Add only after core relevance/privacy contracts. |
+| Profiles, creator and business identity | Profile timeline, albums, featured items, pinned posts, media gallery and creator-oriented video paths exist. | Complete profile-wall/tag review safely; Pages/business identity, creator dashboards and scheduling are not complete parity. |
+| Marketplace, Events, Live and commerce | Marketplace source exists; other areas are not established as complete in the current audit. | Do not expand until core retention, trust, moderation, payments/legal and safety requirements have a separate approved product brief. |
+| Privacy, security and trust | RLS, private Storage, security-definer hardening and privacy test suites have substantial source/isolated evidence. | Full authoritative schema replay/security suite, dedicated two-account API/Storage tests and device acceptance remain gates. E2EE must not be claimed. |
+| Operations and release | Supabase destination, Edge Functions, single universal APK direction and update publisher are documented. | Keep one universal APK, verified Supabase publication, four latest releases retained, and update-install proof as release gates. |
+
+### Priority rules
+1. **Correctness before breadth.** A feature that can leak private content, send to the wrong person, lose messages or silently fail is a higher priority than a new feature.
+2. **One source of truth.** Extend existing Supabase tables, RPCs, RLS policies, repositories and UI. No parallel social graph, privacy engine, message store, or audience model.
+3. **Evidence before completion.** Separate source, isolated database, live backend, two-account and physical-device acceptance. Ignored tests, cancelled workflows and code presence are not passes.
+4. **No premature E2EE.** Select and qualify a maintained protocol/library, threat model, device/key lifecycle, encrypted attachments, secure backup/recovery and multi-device behavior before implementing. Never advertise E2EE until interoperability and adversarial tests pass.
+5. **Do not expand P2+ while P0 is open.** In particular, do not add scheduled posts, new post composer types, business/creator commerce, Live or Events until the gates below are closed and a feature-specific design/security review is accepted.
+
+### Ordered development roadmap
+
+#### Phase A — Stabilize the delivery and verification foundation (P0)
+- Keep all work on `main`; maintain one canonical Android workflow and the single universal APK release path.
+- Establish a non-cancelling, serialized CI path so ordinary commits do not cancel the only meaningful test run. Separate fast JVM/source checks from full APK publication without skipping required checks.
+- Measure build stages; use Gradle dependency/build caches, avoid redundant clean/assemble tasks, and publish only after the required test gates pass.
+- Verify APK package/version/signature/SHA-256, Supabase object bytes, manifest schema/cache headers, public download and four-release retention. Do not delete the current good release until a new one is verified.
+- Keep all release credentials in GitHub/Supabase secrets; no credentials in logs or repository.
+**Exit:** repeatable green current-main JVM + instrumentation compilation + XML + universal APK + remote publication; manifest and APK checksum verified; four releases retained.
+
+#### Phase B — Close the social privacy and data-integrity blockers (P0)
+- Recover or formally establish the authoritative pre-history schema-only baseline and migration provenance. Do not fabricate a baseline or run incomplete replay against production.
+- Reconcile exact migration order and destination ledger. Use only forward-only migrations; never rewrite applied history.
+- Execute the complete ordered disposable replay and full `supabase/tests/security_invariants.sql`, including the profile companion-row prerequisite and all four Settings/Privacy dependencies. Until that passes, keep the full suite marked NOT VERIFIED.
+- Run the content-audience and News Feed legacy/cursor/interaction suites against the same disposable baseline. The focused PostgreSQL workflows already recorded as passing remain focused evidence, not a substitute for the complete suite.
+- Verify public/friends/followers/custom/only-me audiences, profile lock, both block directions, hidden/snoozed/inactive content, repost source visibility, comments/reactions and Story/Reels media authorization.
+- Close P0 source integration for Post/Story/Reels audiences, custom-audience changes, profile companion rows and account-scoped media operations. Then run dedicated non-production two-account PostgREST + Storage tests.
+**Exit:** complete disposable migration replay and full SQL suite pass; two-account API/Storage allow/deny matrix passes; no production migration is applied without reviewed provenance and explicit deployment authorization.
+
+#### Phase C — Deliver a dependable Facebook-quality social core (P1)
+- Finish Feed: stable cursor pagination, reconnect/retry, no duplicate/missing items, optimistic rollback, favorites/recommended/following scopes and accessible loading/empty/error states.
+- Finish post interactions: create/edit/delete, comments/replies, reactions, reposts, media attachments, upload retry and visibility checks on every read/write route.
+- Finish Stories/Reels: create/edit/publish, playback first-frame readiness, signed-media expiry/retry, expiry lifecycle, reactions/replies, share-to-post, custom audience and profile surfaces.
+- Finish profiles: profile companion-row reliability, About field privacy, work/education, timeline, albums, featured/pinned items, profile preview and tag-review/profile-wall rules. Tagging must never grant access to hidden content.
+- Finish Friends/Groups: friend request/accept/reject, follow/unfollow, block/restrict, group membership/invitations, role authorization and notification preference behavior.
+- Run the documented two-account acceptance matrix on dedicated accounts, then physical-device acceptance for navigation, media, offline/retry, accessibility and performance.
+**Exit:** all core Facebook-style social workflows work end-to-end with two-account privacy proof and no unresolved P0 defects.
+
+#### Phase D — Reach Messenger-grade reliability and safety (P1)
+- Close two-device direct/group chat acceptance: send/deliver/read, ordering, idempotency, pagination, realtime bursts, offline queue/retry, account switching and session revocation.
+- Finish attachment lifecycle: photos/video/audio/document, bounded file sizes, upload/download progress, cancellation, retry, expiry and authorization. Add HD-photo option, shared group albums, QR/link contact exchange and large-file handling only after limits, storage cost and abuse controls are defined.
+- Finish message lifecycle parity: edit with a bounded window, unsend/delete semantics, replies/forwarding/pinning/starring, reactions, typing/online presence, disappearing-message timers and clear per-conversation settings. Preserve audit/report requirements and avoid ambiguous deletion semantics.
+- Complete polls and location sharing: group-only access, creator/admin close rules, expiry, location precision/retention, permission denial, foreground/background handling and realtime updates. Add device acceptance for actual GPS and map handoff.
+- Close push delivery: FCM token registration/rotation, notification preferences, deduplication, privacy-safe payloads, deep links, background delivery and cleanup.
+- Close calls: two-device incoming ring, answer/decline, RealtimeKit media join, mute/camera/speaker, network changes, reconnect, call end and provider cleanup.
+- **E2EE qualification and delivery is a separate security-critical workstream:** threat model; protocol/library review; per-device identity and signed prekeys; key verification/change warnings; direct and group ratchets; encrypted attachments/voice; secure multi-device history and recovery; lost-device/revocation; metadata minimization; abuse reporting without silent server plaintext access. Do not migrate existing plaintext messages in place. Add opt-in pilot only after independent cryptographic review, then staged default-on only when every supported chat type and recovery path is covered.
+**Exit:** two-account/two-device chat and call acceptance passes; push works in background; message lifecycle behavior is consistent; E2EE is either accurately labeled not available or independently reviewed and verified—never implied.
+
+#### Phase E — Improve discovery, relevance and community (P2)
+- Build unified search over people, posts, comments, groups, Reels and Marketplace only with authorization-aware indexes and result filtering; never leak private titles/snippets through search.
+- Improve group/community discovery, member roles, moderation/report queues, pinned announcements, events/calendar integration and community notification controls.
+- Improve feed ranking with transparent user controls (Favorites, Following, chronological/Latest, mute/snooze, “why am I seeing this?”) and measurable relevance; avoid opaque engagement-only optimization.
+- Add creator profile tools and post scheduling only after core publishing, draft, time-zone, edit/cancel, audience revalidation and background job reliability are proven.
+**Exit:** search/privacy tests pass for multiple viewers; discovery metrics and user controls are observable; moderation and abuse workflows are operational.
+
+#### Phase F — Extend into business, commerce and real-world services (P3)
+- Product discovery and Marketplace trust: listing lifecycle, categories, location radius, search/filter, seller reputation, reporting, moderation, fraud controls, contact safety and optional transaction integration.
+- Pages/business profiles: roles, ownership transfer, business verification, contact/action buttons, insights and scheduled publishing.
+- Events: create/discover/invite/RSVP, reminders, host/admin permissions and privacy.
+- Live: creator eligibility, ingest/playback architecture, moderation, reporting, network adaptation and cost limits.
+- Shops/commerce/payments only after legal, regional, tax, refund, fraud, payment-provider and customer-support design.
+**Exit:** each surface receives its own product requirements, threat model, operational cost model, moderation plan and staged rollout. No monolithic “Facebook clone” launch.
+
+#### Phase G — Quality, accessibility and scale (continuous)
+- Add performance budgets for cold start, feed first content, message send/receive, image/video first frame, memory, battery and network use.
+- Test TalkBack, font scaling, contrast, keyboard/focus, reduced motion and low-end Android devices.
+- Add observability with privacy-safe event names, bounded cardinality, redaction and retention limits. Keep necessary audit logs; do not disable security logging to save quota.
+- Test rate limits, spam/report abuse, media processing bounds, cleanup workers, backup/restore and incident recovery.
+- Roll out risky features behind server-controlled kill switches and staged cohorts; maintain rollback/compatibility contracts.
+
+### First execution queue — follow this exact order
+1. Establish a stable, non-cancelled current-main CI run and verify the universal APK publication contract end-to-end.
+2. Recover authoritative base-schema provenance; do not improvise a full replay baseline.
+3. Complete the full disposable replay and full security invariant suite, including companion-row prerequisites.
+4. Run dedicated two-account Post/Story/Reels privacy + PostgREST/Storage acceptance; resolve every denied/allowed matrix mismatch.
+5. Close Feed interaction and cursor privacy on live non-production accounts; retain isolated PostgreSQL results as a separate evidence tier.
+6. Complete the Facebook-quality social core and physical-device acceptance.
+7. Complete Messenger two-account/two-device, polls/location, push and calling acceptance.
+8. Start the E2EE protocol/library qualification track; no implementation shortcuts and no E2EE claims before review.
+9. Only then begin P2 unified search/community/creator capabilities, followed by P3 Pages/Marketplace/Events/Live/commerce.
+
+### Required feature status ledger
+At every build, update this ledger with exact commit, test run, environment and evidence:
+- Social P0 privacy + full schema replay: **OPEN — full authoritative baseline/replay not verified**.
+- Post/Story/Reels audience implementation: **SOURCE + focused isolated tests; live two-account/device acceptance open**.
+- News Feed legacy/cursor/interaction privacy: **focused disposable PostgreSQL passes recorded; live two-account/device acceptance open**.
+- Messenger core: **source present; two-account/two-device acceptance open**.
+- Polls/location: **source + transactional SQL evidence; live account/device/GPS acceptance open**.
+- Push/calling: **source/deployment + automated contracts; two-device delivery/media acceptance open**.
+- E2EE: **NOT COMPLETE**.
+- Pages/business/Events/Live/full Marketplace parity/unified search: **NOT COMPLETE / later roadmap**.
+- Release: **one universal APK; Supabase publication and four-release retention must be verified per release**.
+
+### Future-build operating contract
+Before changing code, read this strategy and the architecture/frozen-decision sections. Identify the highest-priority unblocked item in the first execution queue; inspect existing implementation and migrations before creating anything; establish the root cause/evidence; implement the smallest forward-only change; add source + isolated regression tests; run the relevant CI workflow; use a dedicated non-production account/device for live acceptance; update this section's status ledger and the chronological evidence log. Never jump to a lower-priority feature because it is more visible or easier. Never mark cancelled/ignored tests as passes. Never claim a feature is complete from source code alone. All work remains on `main`.
+
 ## Build and delivery roadmap
 
 ### Phase 0 — Repository and release baseline
