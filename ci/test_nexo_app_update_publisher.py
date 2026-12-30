@@ -42,7 +42,7 @@ class AppUpdatePublisherContractTests(unittest.TestCase):
         self.assertIn("cleanupOldReleases", SOURCE)
 
     def test_manifest_readback_precedes_retention_cleanup(self):
-        self.assertLess(SOURCE.index("Published universal APK manifest read-back failed"), SOURCE.index("cleanupOldReleases()"))
+        self.assertLess(SOURCE.index("Published universal APK manifest read-back failed"), SOURCE.index("const deleted = await cleanupOldReleases();"))
 
 
 if __name__ == "__main__":
