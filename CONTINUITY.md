@@ -894,3 +894,26 @@ A repository implementation, deployment record, or source inspection alone does 
 ### Serialized Android workflow and release inventory recheck — 30 December 2026
 - Android workflow [#8 / 52673921779](https://github.com/djashiq94/NEXO-Android/actions/runs/52673921779), commit `824ec961b694cf6891a00792b79ac286c43b375d`: **PASS** after adding the non-cancelling branch-scoped concurrency group. Source contracts and JVM unit tests completed successfully.
 - Read-only Supabase recheck after the publication-gate change: current release remains `0.2.3+2873`, version code `2026125773`, build SHA `48c3c2de4ecfa19d260a73ebb39d969ffe1d430d`; Storage still contains exactly nine APK objects, including one universal APK. No new release was published after the gate correction, and no Storage objects were changed.
+
+
+## 30 December 2026 — ACL parity and P2 gate enforcement
+
+### Forward-only News Feed privacy candidates
+- Rechecked live RPC ACLs read-only. Existing `nexo_posts_get_feed(integer,integer)`, `nexo_posts_add_comment(uuid,text)`, and `nexo_posts_toggle_reaction(uuid,text)` each have explicit EXECUTE grants to both `authenticated` and `service_role`; `anon` is not granted.
+- Updated both source-only privacy candidates to explicitly preserve `service_role` alongside `authenticated`, while revoking `PUBLIC` and `anon`:
+  - `20261221100000_nexo_legacy_feed_privacy_hardening.sql`
+  - `20261229120000_nexo_post_interaction_visibility_hardening.sql`
+- Expanded static and PostgreSQL integration assertions to require service-role EXECUTE on all three RPCs and anonymous denial.
+- Final disposable PostgreSQL 17 workflow [#17 / 52675307252](https://github.com/djashiq94/NEXO-Android/actions/runs/52675307252): **PASS**. Source/safety tests and full synthetic migration replay, legacy/cursor privacy assertions, interaction assertions, pagination and ranking-snapshot assertions all passed.
+- Intermediate runs #13 and #14 failed because the source contract still expected the previous authenticated-only grant syntax; this was corrected before final runs #15–#17, which passed. No failure was hidden or treated as a pass.
+- Live production remains unchanged and neither candidate version is applied.
+
+### P2 gate enforcement
+- A new un-applied migration `20261230110000_nexo_profile_post_tag_review_controls.sql` appeared in `main` (commit `902c6215cf4e1e95d41ea2d089b19a263d92800a`). It introduced profile-wall posting and tag-review composition capabilities, which are P2+ and violate the explicit gate while P0 provenance and live legacy privacy remain open.
+- Verified the commit changed only that one migration file and verified the live Supabase migration ledger did not contain its version.
+- Removed the source-only migration from `main` in commit `b0f3e358e8a0b2a690a808eaf1855edf6f0021f3`. No production migration or data was touched. Do not reintroduce this feature until P0 gates are formally closed.
+
+### Non-production Auth/PostgREST test environment
+- Supabase project `jkulhszqwgfuyqnqhnes` is ACTIVE_HEALTHY, but the only listed development branch is named `main` and reports `MIGRATIONS_FAILED`; it is not safe to reset or use for the two-account suite.
+- Queried current branch creation cost for organization `xzxvwxnguftennvkooxv`: **$0.01344/hour**. Creating a new temporary branch requires the user's explicit cost approval; no branch was created.
+- Production migration ledger re-read confirms the source candidate versions `20261221100000` and `20261229120000` are absent. The Dec 3–5 lineage remains unresolved and must not be replayed.
