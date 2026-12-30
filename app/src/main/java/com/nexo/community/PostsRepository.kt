@@ -841,19 +841,20 @@ object PostsRepository {
 
     private suspend fun rollbackCommentMediaUpload(
         commentId: String?,
-        storagePaths: List<String>
+        storagePaths: List<String>,
+        client: SupabaseClient
     ) {
         withContext(NonCancellable) {
             storagePaths.forEach { path ->
                 try {
-                    NexoSupabase.client.storage.from("nexo-comment-media").delete(path)
+                    client.storage.from("nexo-comment-media").delete(path)
                 } catch (_: Exception) {
                     // Retain the original upload/registration error; the cleanup worker handles registered leftovers.
                 }
             }
             commentId?.let { id ->
                 try {
-                    NexoSupabase.client.postgrest.rpc(
+                    client.postgrest.rpc(
                         function = "nexo_posts_delete_comment",
                         parameters = buildJsonObject { put("p_comment_id", id) }
                     ).decodeAs<Boolean>()
@@ -873,8 +874,12 @@ object PostsRepository {
     ): Result<Unit> {
         var commentId: String? = null
         val uploadedPaths = mutableListOf<String>()
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val userId = client.auth.currentUserOrNull()?.id ?: return Result.failure(
+            IllegalStateException("Please sign in again.")
+        )
         return try {
-            val userId = requireUserId()
             val cleanBody = body.trim()
             require(cleanBody.isNotEmpty()) { "Write a comment before attaching media." }
             require(cleanBody.length <= 2000) { "Comments can contain up to 2,000 characters." }
@@ -894,7 +899,7 @@ object PostsRepository {
             }
 
             val createdCommentId = if (parentCommentId == null) {
-                NexoSupabase.client.postgrest.rpc(
+                client.postgrest.rpc(
                     function = "nexo_posts_add_comment",
                     parameters = buildJsonObject {
                         put("p_post_id", postId)
@@ -902,7 +907,7 @@ object PostsRepository {
                     }
                 ).decodeAs<String>()
             } else {
-                NexoSupabase.client.postgrest.rpc(
+                client.postgrest.rpc(
                     function = "nexo_posts_add_comment_reply",
                     parameters = buildJsonObject {
                         put("p_post_id", postId)
@@ -912,8 +917,14 @@ object PostsRepository {
                 ).decodeAs<String>()
             }
             commentId = createdCommentId
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                "The active account changed. Please retry."
+            }
 
             media.forEachIndexed { index, item ->
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
                 val safeName = item.fileName
                     .substringAfterLast('/')
                     .substringAfterLast('\\')
@@ -929,9 +940,13 @@ object PostsRepository {
                     storagePath = storagePath,
                     mimeType = item.mimeType,
                     bytes = item.bytes,
-                    tempPrefix = "nexo_comment_"
+                    tempPrefix = "nexo_comment_",
+                    client = client
                 )
-                NexoSupabase.client.postgrest.rpc(
+                check(NexoSupabase.isCurrentAccount(client, accountSlotId, userId)) {
+                    "The active account changed. Please retry."
+                }
+                client.postgrest.rpc(
                     function = "nexo_posts_register_comment_attachment",
                     parameters = buildJsonObject {
                         put("p_comment_id", createdCommentId)
@@ -945,7 +960,7 @@ object PostsRepository {
             }
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
-            rollbackCommentMediaUpload(commentId, uploadedPaths)
+            rollbackCommentMediaUpload(commentId, uploadedPaths, client)
             throw cancelled
         } catch (exception: Exception) {
             rollbackCommentMediaUpload(commentId, uploadedPaths)
