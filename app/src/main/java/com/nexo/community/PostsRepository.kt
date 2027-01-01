@@ -43,7 +43,9 @@ data class NexoPost(
     @SerialName("recommendation_reason") val recommendationReason: String? = null,
     @SerialName("is_suggested") val isSuggested: Boolean = false,
     @kotlinx.serialization.Transient val isPinned: Boolean = false,
-    @SerialName("background_style") val backgroundStyle: String? = null
+    @SerialName("background_style") val backgroundStyle: String? = null,
+    @SerialName("feeling_activity") val feelingActivity: String? = null,
+    @SerialName("location_name") val locationName: String? = null
 )
 
 @Serializable
@@ -433,6 +435,84 @@ object PostsRepository {
     }
 
     @Serializable
+    private data class NexoPostMetaRow(
+        @SerialName("post_id") val postId: String,
+        @SerialName("feeling_activity") val feelingActivity: String? = null,
+        @SerialName("location_name") val locationName: String? = null
+    )
+
+    private suspend fun attachPostMetadata(posts: List<NexoPost>): List<NexoPost> {
+        if (posts.isEmpty()) return posts
+        return try {
+            val postIds = posts.map { it.postId }.distinct()
+            val metaByPostId = NexoSupabase.client.postgrest.rpc(
+                function = "nexo_posts_get_meta",
+                parameters = buildJsonObject {
+                    put("p_post_ids", JsonArray(postIds.map { JsonPrimitive(it) }))
+                }
+            ).decodeList<NexoPostMetaRow>().associateBy(NexoPostMetaRow::postId)
+            if (metaByPostId.isEmpty()) return posts
+            posts.map { post ->
+                val meta = metaByPostId[post.postId]
+                if (meta != null) {
+                    post.copy(
+                        feelingActivity = meta.feelingActivity,
+                        locationName = meta.locationName
+                    )
+                } else {
+                    post
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Feeling/location metadata is optional presentation data; never fail
+            // a feed or profile load if metadata lookup is temporarily unavailable.
+            posts
+        }
+    }
+
+    private suspend fun hydratePostPresentation(posts: List<NexoPost>): List<NexoPost> =
+        attachPostMetadata(attachBackgroundStyles(posts))
+
+    suspend fun setPostMeta(
+        postId: String,
+        feelingActivity: String?,
+        locationName: String?
+    ): Result<Boolean> = postsResult {
+        requireUserId()
+        require(postId.isNotBlank()) { "Choose a post." }
+        val cleanFeeling = sanitizeNexoFeeling(feelingActivity)
+        val cleanLocation = sanitizeNexoLocation(locationName)
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_posts_set_meta",
+            parameters = buildJsonObject {
+                put("p_post_id", postId)
+                if (cleanFeeling != null) put("p_feeling_activity", cleanFeeling)
+                if (cleanLocation != null) put("p_location_name", cleanLocation)
+            }
+        ).decodeAs<Boolean>()
+    }
+
+    private suspend fun applyPostMetaBestEffort(
+        postId: String,
+        feelingActivity: String?,
+        locationName: String?
+    ) {
+        val cleanFeeling = sanitizeNexoFeeling(feelingActivity)
+        val cleanLocation = sanitizeNexoLocation(locationName)
+        if (cleanFeeling == null && cleanLocation == null) return
+        val result = setPostMeta(postId, cleanFeeling, cleanLocation)
+        if (result.isFailure) {
+            NexoDiagnostics.record(
+                "post_meta_save_failed",
+                "postId=$postId",
+                result.exceptionOrNull()
+            )
+        }
+    }
+
+    @Serializable
     data class FavoriteMemberRow(@SerialName("member_id") val memberId: String)
 
     suspend fun loadFavoriteMembers(): Result<Set<String>> = postsResult {
@@ -489,7 +569,7 @@ object PostsRepository {
                     put("p_offset", offset.coerceAtLeast(0))
                 }
             ).decodeList<NexoPost>()
-            attachBackgroundStyles(posts)
+            hydratePostPresentation(posts)
         }
     }
 
@@ -531,7 +611,7 @@ object PostsRepository {
         ).decodeList<NexoFeedCursorRow>()
 
         val nextCursor = rows.firstOrNull()?.toNextCursor(scope)
-        val hydratedPosts = attachBackgroundStyles(rows.map(NexoFeedCursorRow::toPost))
+        val hydratedPosts = hydratePostPresentation(rows.map(NexoFeedCursorRow::toPost))
         Result.success(
             NexoFeedCursorPage(
                 posts = hydratedPosts,
@@ -568,7 +648,7 @@ object PostsRepository {
                         put("p_scope", if (scope == "latest") "all" else scope)
                 }
             ).decodeList<NexoPost>()
-            attachBackgroundStyles(posts)
+            hydratePostPresentation(posts)
         }
     }
 
@@ -617,28 +697,39 @@ object PostsRepository {
                 function = "nexo_posts_get_by_id",
                 parameters = buildJsonObject { put("p_post_id", postId) }
             ).decodeList<NexoPost>().firstOrNull()?.let { post ->
-                attachBackgroundStyles(listOf(post)).firstOrNull()
+                hydratePostPresentation(listOf(post)).firstOrNull()
             }
         }
     }
 
-    suspend fun createPost(content: String, visibility: String): Result<Unit> {
+    suspend fun createPost(
+        content: String,
+        visibility: String,
+        feelingActivity: String? = null,
+        locationName: String? = null
+    ): Result<Unit> {
         return postsResult {
             requireUserId()
             require(content.trim().isNotEmpty()) { "Write something before posting." }
             require(content.trim().length <= 5000) { "Posts can contain up to 5,000 characters." }
-            NexoSupabase.client.postgrest.rpc(
+            val postId = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_create",
                 parameters = buildJsonObject {
                     put("p_content", content.trim())
                     put("p_visibility", visibility)
                 }
             ).decodeAs<String>()
+            applyPostMetaBestEffort(postId, feelingActivity, locationName)
             Unit
         }
     }
 
-    suspend fun createPostCustom(content: String, viewerUserIds: Set<String>): Result<Unit> {
+    suspend fun createPostCustom(
+        content: String,
+        viewerUserIds: Set<String>,
+        feelingActivity: String? = null,
+        locationName: String? = null
+    ): Result<Unit> {
         return postsResult {
             requireUserId()
             val cleanContent = content.trim()
@@ -647,13 +738,14 @@ object PostsRepository {
             require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
                 "Choose between 1 and 500 friends for your custom audience."
             }
-            NexoSupabase.client.postgrest.rpc(
+            val postId = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_create_custom",
                 parameters = buildJsonObject {
                     put("p_content", cleanContent)
                     put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
                 }
             ).decodeAs<String>()
+            applyPostMetaBestEffort(postId, feelingActivity, locationName)
             Unit
         }
     }
@@ -661,7 +753,9 @@ object PostsRepository {
     suspend fun createPostWithBackgroundCustom(
         content: String,
         backgroundStyle: String,
-        viewerUserIds: Set<String>
+        viewerUserIds: Set<String>,
+        feelingActivity: String? = null,
+        locationName: String? = null
     ): Result<Unit> {
         return postsResult {
             requireUserId()
@@ -675,7 +769,7 @@ object PostsRepository {
             require(viewerUserIds.size in 1..500 && viewerUserIds.none(String::isBlank)) {
                 "Choose between 1 and 500 friends for your custom audience."
             }
-            NexoSupabase.client.postgrest.rpc(
+            val postId = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_create_with_background_custom",
                 parameters = buildJsonObject {
                     put("p_content", cleanContent)
@@ -683,6 +777,7 @@ object PostsRepository {
                     put("p_viewer_user_ids", JsonArray(viewerUserIds.map(::JsonPrimitive)))
                 }
             ).decodeAs<String>()
+            applyPostMetaBestEffort(postId, feelingActivity, locationName)
             Unit
         }
     }
@@ -741,7 +836,9 @@ object PostsRepository {
     suspend fun createPostWithBackground(
         content: String,
         visibility: String,
-        backgroundStyle: String
+        backgroundStyle: String,
+        feelingActivity: String? = null,
+        locationName: String? = null
     ): Result<Unit> {
         return postsResult {
             requireUserId()
@@ -754,7 +851,7 @@ object PostsRepository {
             require(backgroundStyle in NexoPostBackgroundStyles.ids) {
                 "Choose a valid post background."
             }
-            NexoSupabase.client.postgrest.rpc(
+            val postId = NexoSupabase.client.postgrest.rpc(
                 function = "nexo_posts_create_with_background",
                 parameters = buildJsonObject {
                     put("p_content", cleanContent)
@@ -762,6 +859,7 @@ object PostsRepository {
                     put("p_background_style", backgroundStyle)
                 }
             ).decodeAs<String>()
+            applyPostMetaBestEffort(postId, feelingActivity, locationName)
             Unit
         }
     }
