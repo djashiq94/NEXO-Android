@@ -3720,26 +3720,41 @@ fun ChatScreen(
                 }
 
                 else -> {
-                    val bubbleInputs = remember(messages.toList()) {
-                        messages.map { msg ->
-                            NexoBubbleGroupingInput(
-                                id = msg.id,
-                                senderId = msg.senderId,
-                                createdAt = msg.createdAt.orEmpty(),
-                                isDeleted = msg.deletedAt != null,
-                                isSystem = msg.messageType == "system"
+                    val bubblePositions by remember(messages) {
+                        derivedStateOf {
+                            computeNexoMessageBubblePositions(
+                                messages.map { msg ->
+                                    NexoBubbleGroupingInput(
+                                        id = msg.id,
+                                        senderId = msg.senderId,
+                                        createdAt = msg.createdAt.orEmpty(),
+                                        isDeleted = msg.deletedAt != null,
+                                        isSystem = msg.messageType == "system"
+                                    )
+                                }
                             )
                         }
                     }
-                    val bubblePositions = remember(bubbleInputs) {
-                        computeNexoMessageBubblePositions(bubbleInputs)
-                    }
-                    val readMessageIds = messageReceipts.entries
-                        .filter { it.value.readAt != null }
-                        .map { it.key }
-                        .toSet()
-                    val latestSeenOutgoingMessageId = remember(bubbleInputs, currentUserId, readMessageIds) {
-                        findLatestSeenOutgoingMessageId(bubbleInputs, currentUserId, readMessageIds)
+                    val latestSeenOutgoingMessageId by remember(messages, messageReceipts, currentUserId) {
+                        derivedStateOf {
+                            val readIds = messageReceipts.entries
+                                .filter { it.value.readAt != null }
+                                .map { it.key }
+                                .toSet()
+                            findLatestSeenOutgoingMessageId(
+                                messages = messages.map { msg ->
+                                    NexoBubbleGroupingInput(
+                                        id = msg.id,
+                                        senderId = msg.senderId,
+                                        createdAt = msg.createdAt.orEmpty(),
+                                        isDeleted = msg.deletedAt != null,
+                                        isSystem = msg.messageType == "system"
+                                    )
+                                },
+                                currentUserId = currentUserId,
+                                readMessageIds = readIds
+                            )
+                        }
                     }
                     Column(modifier = Modifier.fillMaxSize()) {
                         NexoChatHistoryPaginationStatus(

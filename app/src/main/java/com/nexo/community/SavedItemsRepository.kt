@@ -4,9 +4,16 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+@Serializable
+private data class NexoSavedItemIdRow(
+    @SerialName("item_id") val itemId: String
+)
 
 @Serializable
 data class NexoSavedCollection(
@@ -30,6 +37,37 @@ data class NexoSavedItem(
 )
 
 object SavedItemsRepository {
+
+    suspend fun loadSavedItemIds(
+        itemType: String,
+        itemIds: List<String>
+    ): Result<Set<String>> = try {
+        val cleanIds = itemIds.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isEmpty()) {
+            Result.success(emptySet())
+        } else {
+            val saved = mutableSetOf<String>()
+            cleanIds.chunked(100).forEach { chunk ->
+                val rows = NexoSupabase.client.postgrest.rpc(
+                    "nexo_saved_get_saved_item_ids",
+                    buildJsonObject {
+                        put("p_item_type", itemType)
+                        put("p_item_ids", JsonArray(chunk.map(::JsonPrimitive)))
+                    }
+                ).decodeList<NexoSavedItemIdRow>()
+                rows.forEach { saved.add(it.itemId) }
+            }
+            Result.success(saved)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Saved status could not be checked.")
+            )
+        )
+    }
 
     suspend fun toggleSaved(
         itemType: String,

@@ -50,11 +50,11 @@ fun NexoGlobalSearchScreen(
     var recentSearches by remember(currentUserId) {
         mutableStateOf(GlobalSearchRepository.loadRecentSearches(context, currentUserId))
     }
-    var results by remember { mutableStateOf<List<NexoGlobalSearchResult>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var results by remember(currentUserId) { mutableStateOf<List<NexoGlobalSearchResult>>(emptyList()) }
+    var isLoading by remember(currentUserId) { mutableStateOf(false) }
+    var errorMessage by remember(currentUserId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(query, selectedScopeKey) {
+    LaunchedEffect(currentUserId, query, selectedScopeKey) {
         val clean = normalizeNexoGlobalSearchQuery(query)
         if (clean == null) {
             results = emptyList()
@@ -68,7 +68,6 @@ fun NexoGlobalSearchScreen(
         val outcome = GlobalSearchRepository.search(query = clean, scope = selectedScope)
         outcome.onSuccess { rows ->
             results = rows
-            recentSearches = GlobalSearchRepository.recordRecentSearch(context, currentUserId, clean)
         }.onFailure { err ->
             errorMessage = err.message ?: "Search failed. Please try again."
         }
@@ -257,13 +256,11 @@ fun NexoGlobalSearchScreen(
                     NexoGlobalSearchResultCard(
                         item = item,
                         onClick = {
-                            scope.launch {
-                                recentSearches = GlobalSearchRepository.recordRecentSearch(
-                                    context,
-                                    currentUserId,
-                                    cleanQuery
-                                )
-                            }
+                            recentSearches = GlobalSearchRepository.recordRecentSearch(
+                                context,
+                                currentUserId,
+                                cleanQuery
+                            )
                             when (item.resultType) {
                                 "person" -> onOpenPerson(item.resultId)
                                 "post" -> onOpenPost(item.resultId)

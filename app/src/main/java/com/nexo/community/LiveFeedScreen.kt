@@ -194,6 +194,7 @@ fun LiveFeedScreen(
         mutableStateOf(lastRequestedFeedScope == feedScope && savedFeedFirstVisibleIndex > 0)
     }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
+    var savedPostIds by remember { mutableStateOf(emptySet<String>()) }
     var showResetFeedDialog by remember { mutableStateOf(false) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
@@ -465,6 +466,18 @@ fun LiveFeedScreen(
         }
         loadHomeStories()
         loadHomeFriends()
+    }
+
+    LaunchedEffect(posts.map { it.postId }) {
+        val visibleIds = posts.map { it.postId }.distinct()
+        if (visibleIds.isEmpty()) {
+            savedPostIds = emptySet()
+            return@LaunchedEffect
+        }
+        val result = SavedItemsRepository.loadSavedItemIds("post", visibleIds)
+        if (result.isSuccess) {
+            savedPostIds = result.getOrDefault(emptySet())
+        }
     }
 
     // Resolve notification targets with the server's existing visibility rule,
@@ -810,11 +823,18 @@ fun LiveFeedScreen(
                                                     check(audienceSaved) { "Your custom audience could not be saved." }
                                                 }
                                                 if (selectedFeeling != null || selectedLocation != null) {
-                                                    PostsRepository.setPostMeta(
+                                                    val metaResult = PostsRepository.setPostMeta(
                                                         postId = postId,
                                                         feelingActivity = selectedFeeling,
                                                         locationName = selectedLocation
                                                     )
+                                                    if (metaResult.isFailure) {
+                                                        NexoDiagnostics.record(
+                                                            "post_meta_save_failed",
+                                                            "postId=$postId",
+                                                            metaResult.exceptionOrNull()
+                                                        )
+                                                    }
                                                 }
                                                 val published = PostsRepository.publishPostDraft(postId).getOrThrow()
                                                 check(published) { "Your post could not be published." }
@@ -1039,6 +1059,10 @@ fun LiveFeedScreen(
                     post = post,
                     isOwnPost = post.authorId == currentUserId,
                     isHighlighted = post.postId == highlightedPostId,
+                    isSaved = post.postId in savedPostIds,
+                    onSavedChanged = { savedNow ->
+                        savedPostIds = if (savedNow) savedPostIds + post.postId else savedPostIds - post.postId
+                    },
                     onOpenMemberProfile = onOpenMemberProfile,
                     isAuthorFavorite = post.authorId in favoriteMemberIds,
                     onToggleFavorite = {
@@ -1358,6 +1382,8 @@ fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
     isHighlighted: Boolean,
+    isSaved: Boolean? = null,
+    onSavedChanged: ((Boolean) -> Unit)? = null,
     onOpenMemberProfile: (String) -> Unit = {},
     isAuthorFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
@@ -1375,8 +1401,18 @@ fun LivePostCard(
     onPinToggle: (Boolean) -> Unit = {}
 ) {
     var reactionMenu by remember(post.postId) { mutableStateOf(false) }
-    var isPostSaved by remember(post.postId) { mutableStateOf(false) }
+    var isPostSaved by remember(post.postId) { mutableStateOf(isSaved == true) }
     var savingPost by remember(post.postId) { mutableStateOf(false) }
+    LaunchedEffect(post.postId, isSaved) {
+        if (isSaved != null) {
+            isPostSaved = isSaved
+        } else {
+            val lookup = SavedItemsRepository.loadSavedItemIds("post", listOf(post.postId))
+            if (lookup.isSuccess) {
+                isPostSaved = post.postId in lookup.getOrDefault(emptySet())
+            }
+        }
+    }
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
     var commentDraft by remember(post.postId) { mutableStateOf("") }
     var replyingToComment by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
@@ -1704,6 +1740,7 @@ fun LivePostCard(
                                         if (result.isSuccess) {
                                             val savedNow = result.getOrDefault(false)
                                             isPostSaved = savedNow
+                                            onSavedChanged?.invoke(savedNow)
                                             shareStatus = if (savedNow) {
                                                 "Saved to your Saved items."
                                             } else {
@@ -2394,6 +2431,7 @@ fun LivePostCard(
                                     if (result.isSuccess) {
                                         val savedNow = result.getOrDefault(false)
                                         isPostSaved = savedNow
+                                        onSavedChanged?.invoke(savedNow)
                                         shareStatus = if (savedNow) "Saved to your Saved items." else "Removed from Saved items."
                                         shareDialog = false
                                     } else {

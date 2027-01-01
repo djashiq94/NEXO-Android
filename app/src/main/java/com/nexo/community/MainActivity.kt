@@ -914,6 +914,9 @@ private fun NexoApp(
                     val authenticatedUserId = authenticatedUser?.id
                     if (!authenticatedUserId.isNullOrBlank() && saveableUiOwnerId != authenticatedUserId) {
                         saveableUiOwnerId = authenticatedUserId
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                     }
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
                         NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email, sessionAccountSlotId)
@@ -1111,15 +1114,19 @@ private fun NexoApp(
 
     BackHandler(
         enabled = authUiState == AuthUiState.SignedIn &&
-            selectedConversationId == null &&
             (
                 showGlobalSearch ||
                 showSavedItems ||
-                selectedMemberUserId != null ||
-                editingPrivacySettings ||
-                legalDocument != null ||
-                editingProfile ||
-                selected != NexoTab.Home
+                (
+                    selectedConversationId == null &&
+                    (
+                        selectedMemberUserId != null ||
+                        editingPrivacySettings ||
+                        legalDocument != null ||
+                        editingProfile ||
+                        selected != NexoTab.Home
+                    )
+                )
             )
     ) {
         when {
@@ -1174,6 +1181,9 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -1186,6 +1196,9 @@ private fun NexoApp(
                     editingPrivacySettings = false
                     selectedMemberUserId = null
                     selectedConversationId = null
+                    showGlobalSearch = false
+                    showSavedItems = false
+                    showQuickCreateSheet = false
                     onContinueAfterVerification()
                 }
             }
@@ -1202,6 +1215,9 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                     },
                     onSwitchSavedAccount = onSwitchAccount
                 )
@@ -1275,6 +1291,9 @@ private fun NexoApp(
                                 onOpenSaved = {
                                     showSavedItems = true
                                     showGlobalSearch = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                     coroutineScope.launch {
@@ -1284,6 +1303,9 @@ private fun NexoApp(
                                 onOpenGlobalSearch = {
                                     showGlobalSearch = true
                                     showSavedItems = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                     coroutineScope.launch {
@@ -1321,6 +1343,8 @@ private fun NexoApp(
                                     )
                                     showGlobalSearch = true
                                     showSavedItems = false
+                                    selectedConversationId = null
+                                    legalDocument = null
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
@@ -1441,7 +1465,7 @@ private fun NexoApp(
                             ) {
                         if (showGlobalSearch) {
                             NexoGlobalSearchScreen(
-                                currentUserId = MessagingRepository.currentUserId(),
+                                currentUserId = saveableUiOwnerId,
                                 onBack = { showGlobalSearch = false },
                                 onOpenPerson = { memberId ->
                                     showGlobalSearch = false
@@ -1458,11 +1482,25 @@ private fun NexoApp(
                                 },
                                 onOpenChannel = { channelId, channelTitle ->
                                     showGlobalSearch = false
-                                    selectedConversationId = channelId
-                                    selectedConversationUserName = channelTitle
-                                    selectedConversationOtherUserId = null
-                                    selectedConversationIsGroup = true
-                                    selectedConversationIsChannel = true
+                                    coroutineScope.launch {
+                                        val joined = try {
+                                            ChannelRepository.join(channelId)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            false
+                                        }
+                                        if (joined) {
+                                            selectedConversationId = channelId
+                                            selectedConversationUserName = channelTitle
+                                            selectedConversationOtherUserId = null
+                                            selectedConversationIsGroup = true
+                                            selectedConversationIsChannel = true
+                                        } else {
+                                            selected = NexoTab.Channels
+                                            snackbarHostState.showSnackbar("Open Channels to view $channelTitle.")
+                                        }
+                                    }
                                 }
                             )
                         } else if (showSavedItems) {

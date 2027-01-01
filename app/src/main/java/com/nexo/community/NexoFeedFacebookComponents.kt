@@ -13,8 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,9 +138,14 @@ fun NexoFloatingReactionDock(
 ) {
     if (!visible) return
 
+    val density = LocalDensity.current
+    val yOffsetPx = remember(density) { with(density) { (-56).dp.roundToPx() } }
+    var animateIn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { animateIn = true }
+
     Popup(
         alignment = Alignment.BottomStart,
-        offset = IntOffset(0, -110),
+        offset = IntOffset(0, yOffsetPx),
         onDismissRequest = onDismiss,
         properties = PopupProperties(
             focusable = true,
@@ -146,7 +154,7 @@ fun NexoFloatingReactionDock(
         )
     ) {
         AnimatedVisibility(
-            visible = visible,
+            visible = animateIn,
             enter = fadeIn() + scaleIn(initialScale = 0.85f),
             exit = fadeOut() + scaleOut(targetScale = 0.85f),
             modifier = modifier
@@ -200,7 +208,7 @@ fun NexoFloatingReactionDock(
 }
 
 /**
- * Facebook-style multi-photo collage grid (1 / 2-split / 3-hero-stack / 4-grid with +N overlay).
+ * Facebook-style multi-photo collage grid (1 / 2-split / 3-hero-stack / 4-grid with expandable +N overlay).
  */
 @Composable
 fun NexoPostPhotoCollage(
@@ -209,6 +217,7 @@ fun NexoPostPhotoCollage(
     modifier: Modifier = Modifier
 ) {
     val layout = remember(photos.size) { NexoPhotoCollageLayout.compute(photos.size) }
+    var showAllPhotos by remember(photos) { mutableStateOf(false) }
     val gap = 4.dp
 
     when (layout.mode) {
@@ -263,12 +272,41 @@ fun NexoPostPhotoCollage(
                     horizontalArrangement = Arrangement.spacedBy(gap)
                 ) {
                     NexoCollageTile(photos[2], { onOpenPhoto(photos[2]) }, Modifier.weight(1f).fillMaxHeight())
+                    val hasHiddenOverflow = layout.overflowCount > 0 && !showAllPhotos
                     NexoCollageTile(
                         media = photos[3],
-                        onClick = { onOpenPhoto(photos[3]) },
+                        onClick = {
+                            if (hasHiddenOverflow) showAllPhotos = true
+                            else onOpenPhoto(photos[3])
+                        },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        overflowCount = layout.overflowCount
+                        overflowCount = if (hasHiddenOverflow) layout.overflowCount else 0
                     )
+                }
+                if (showAllPhotos && photos.size > 4) {
+                    photos.drop(4).chunked(2).forEach { extraRow ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(165.dp),
+                            horizontalArrangement = Arrangement.spacedBy(gap)
+                        ) {
+                            extraRow.forEach { photo ->
+                                NexoCollageTile(
+                                    media = photo,
+                                    onClick = { onOpenPhoto(photo) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                            }
+                            if (extraRow.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showAllPhotos = false }) {
+                            Text("Show fewer photos")
+                        }
+                    }
                 }
             }
         }
@@ -287,7 +325,11 @@ private fun NexoCollageTile(
             .clip(RoundedCornerShape(NexoRadii.small))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(
-                onClickLabel = "Open photo ${media.fileName.takeIf { it.isNotBlank() } ?: "attachment"}",
+                onClickLabel = if (overflowCount > 0) {
+                    "Show $overflowCount more photos"
+                } else {
+                    "Open photo ${media.fileName.takeIf { it.isNotBlank() } ?: "attachment"}"
+                },
                 role = Role.Button,
                 onClick = onClick
             )
@@ -376,7 +418,7 @@ fun NexoPostComposerMetaRow(
                         contentDescription = "Clear feeling",
                         modifier = Modifier
                             .size(16.dp)
-                            .clickable { onFeelingChanged(null) }
+                            .clickable(enabled = enabled) { onFeelingChanged(null) }
                     )
                 }
             } else null
@@ -410,7 +452,7 @@ fun NexoPostComposerMetaRow(
                         contentDescription = "Clear location",
                         modifier = Modifier
                             .size(16.dp)
-                            .clickable { onLocationChanged(null) }
+                            .clickable(enabled = enabled) { onLocationChanged(null) }
                     )
                 }
             } else null
@@ -422,7 +464,12 @@ fun NexoPostComposerMetaRow(
             onDismissRequest = { showFeelingDialog = false },
             title = { Text("How are you feeling?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     NexoPostFeelingCatalog.chunked(2).forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),

@@ -24,9 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.OffsetDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -67,8 +70,13 @@ data class NexoBubbleCorners(
     val bottomStartDp: Int
 )
 
-private fun parseBubbleEpochSeconds(raw: String): Long? =
-    runCatching { Instant.parse(raw).epochSecond }.getOrNull()
+private fun parseBubbleEpochSeconds(raw: String): Long? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    return runCatching { Instant.parse(trimmed).epochSecond }.getOrElse {
+        runCatching { OffsetDateTime.parse(trimmed).toEpochSecond() }.getOrNull()
+    }
+}
 
 private fun canGroupConsecutiveMessages(
     first: NexoBubbleGroupingInput,
@@ -77,12 +85,9 @@ private fun canGroupConsecutiveMessages(
 ): Boolean {
     if (first.isDeleted || second.isDeleted || first.isSystem || second.isSystem) return false
     if (first.senderId.isNullOrBlank() || first.senderId != second.senderId) return false
-    val firstTs = parseBubbleEpochSeconds(first.createdAt)
-    val secondTs = parseBubbleEpochSeconds(second.createdAt)
-    if (firstTs != null && secondTs != null && abs(secondTs - firstTs) > maxGapSeconds) {
-        return false
-    }
-    return true
+    val firstTs = parseBubbleEpochSeconds(first.createdAt) ?: return false
+    val secondTs = parseBubbleEpochSeconds(second.createdAt) ?: return false
+    return abs(secondTs - firstTs) <= maxGapSeconds
 }
 
 fun computeNexoMessageBubblePositions(
@@ -262,25 +267,39 @@ fun NexoSwipeToReplyContainer(
     val maxOffsetPx = with(density) { 78.dp.toPx() }
     val triggerThresholdPx = with(density) { 58.dp.toPx() }
     val dragOffset = remember { Animatable(0f) }
+    val latestOnReply by rememberUpdatedState(onReplyTriggered)
+
+    LaunchedEffect(enabled) {
+        if (!enabled && dragOffset.value != 0f) {
+            dragOffset.snapTo(0f)
+        }
+    }
 
     Box(
         modifier = modifier
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
+                var currentDragPx = 0f
                 var triggered = false
                 detectHorizontalDragGestures(
+                    onDragStart = {
+                        currentDragPx = 0f
+                        triggered = false
+                    },
                     onHorizontalDrag = { change, dragAmount ->
-                        val nextOffset = (dragOffset.value + dragAmount).coerceIn(0f, maxOffsetPx)
-                        if (nextOffset > 0f || dragOffset.value > 0f) {
+                        val nextOffset = (currentDragPx + dragAmount).coerceIn(0f, maxOffsetPx)
+                        if (nextOffset > 0f || currentDragPx > 0f) {
                             change.consume()
+                            currentDragPx = nextOffset
                             scope.launch { dragOffset.snapTo(nextOffset) }
                         }
-                        if (!triggered && nextOffset >= triggerThresholdPx) {
+                        if (!triggered && currentDragPx >= triggerThresholdPx) {
                             triggered = true
-                            onReplyTriggered()
+                            latestOnReply()
                         }
                     },
                     onDragEnd = {
+                        currentDragPx = 0f
                         triggered = false
                         scope.launch {
                             dragOffset.animateTo(
@@ -293,6 +312,7 @@ fun NexoSwipeToReplyContainer(
                         }
                     },
                     onDragCancel = {
+                        currentDragPx = 0f
                         triggered = false
                         scope.launch {
                             dragOffset.animateTo(

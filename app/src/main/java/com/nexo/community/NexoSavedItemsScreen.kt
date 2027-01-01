@@ -216,7 +216,8 @@ fun NexoSavedItemsScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (!saved.collectionName.isNullOrBlank()) {
                                         Spacer(Modifier.width(8.dp))

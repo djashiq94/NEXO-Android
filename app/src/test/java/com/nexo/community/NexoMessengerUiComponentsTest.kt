@@ -87,4 +87,32 @@ class NexoMessengerUiComponentsTest {
         assertEquals(listOf("c1", "c3"), filterNexoInboxConversations(conversations, NexoInboxFilter.UNREAD, emptySet()).map { it.conversationId })
         assertEquals(listOf("c2", "c3"), filterNexoInboxConversations(conversations, NexoInboxFilter.GROUPS, emptySet()).map { it.conversationId })
     }
+
+    @Test
+    fun postgresOffsetTimestampsGroupWithinThreeMinutesAndSplitBeyond() {
+        val inputs = listOf(
+            NexoBubbleGroupingInput("m1", "u1", "2027-01-01T10:00:00+00:00"),
+            NexoBubbleGroupingInput("m2", "u1", "2027-01-01T10:02:00+00:00"),
+            NexoBubbleGroupingInput("m3", "u1", "2027-01-01T10:06:00+00:00")
+        )
+
+        val positions = computeNexoMessageBubblePositions(inputs)
+
+        assertEquals(NexoBubblePosition.TOP, positions["m1"])
+        assertEquals(NexoBubblePosition.BOTTOM, positions["m2"])
+        assertEquals(NexoBubblePosition.SINGLE, positions["m3"])
+    }
+
+    @Test
+    fun unparseableTimestampsFailClosedAndDoNotMergeMessages() {
+        val inputs = listOf(
+            NexoBubbleGroupingInput("m1", "u1", ""),
+            NexoBubbleGroupingInput("m2", "u1", "not-a-timestamp")
+        )
+
+        val positions = computeNexoMessageBubblePositions(inputs)
+
+        assertEquals(NexoBubblePosition.SINGLE, positions["m1"])
+        assertEquals(NexoBubblePosition.SINGLE, positions["m2"])
+    }
 }
