@@ -16,7 +16,9 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
@@ -63,6 +65,18 @@ enum class NexoQuickCreateAction(
         subtitle = "Create and trim a short vertical video",
         icon = Icons.Default.PlayCircleOutline,
         accent = Color(0xFFE11D48)
+    ),
+    EVENT(
+        title = "Event",
+        subtitle = "Host an in-person or online meetup with RSVPs",
+        icon = Icons.Default.Event,
+        accent = Color(0xFFDC2626)
+    ),
+    PAGE(
+        title = "Page",
+        subtitle = "Launch a creator or community Page with followers",
+        icon = Icons.Default.Flag,
+        accent = Color(0xFFEA580C)
     ),
     MARKETPLACE_LISTING(
         title = "Marketplace Listing",
@@ -175,6 +189,8 @@ internal fun NexoFacebookMenuDrawerContent(
     themeMode: NexoThemeMode,
     onSelectTab: (NexoTab) -> Unit,
     onOpenSaved: () -> Unit,
+    onOpenEvents: () -> Unit = {},
+    onOpenPages: () -> Unit = {},
     onOpenGlobalSearch: () -> Unit,
     onSelectThemeMode: (NexoThemeMode) -> Unit
 ) {
@@ -190,6 +206,18 @@ internal fun NexoFacebookMenuDrawerContent(
             icon = Icons.Default.Bookmark,
             tint = Color(0xFF9333EA),
             onClick = onOpenSaved
+        ),
+        NexoMenuShortcutCardModel(
+            title = "Events",
+            icon = Icons.Default.Event,
+            tint = Color(0xFFDC2626),
+            onClick = onOpenEvents
+        ),
+        NexoMenuShortcutCardModel(
+            title = "Pages",
+            icon = Icons.Default.Flag,
+            tint = Color(0xFFEA580C),
+            onClick = onOpenPages
         ),
         NexoMenuShortcutCardModel(
             title = "Marketplace",

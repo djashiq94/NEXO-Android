@@ -467,6 +467,10 @@ private fun NexoApp(
     val dark = themeMode.resolveIsDark(systemDark)
     var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
     var showSavedItems by rememberSaveable { mutableStateOf(false) }
+    var showEventsHub by rememberSaveable { mutableStateOf(false) }
+    var openEventsCreateInitially by remember { mutableStateOf(false) }
+    var showPagesHub by rememberSaveable { mutableStateOf(false) }
+    var openPagesCreateInitially by remember { mutableStateOf(false) }
     var showQuickCreateSheet by remember { mutableStateOf(false) }
 
     var themeOwnerId by remember {
@@ -743,6 +747,10 @@ private fun NexoApp(
         editingPrivacySettings = false
         showGlobalSearch = false
         showSavedItems = false
+        showEventsHub = false
+        openEventsCreateInitially = false
+        showPagesHub = false
+        openPagesCreateInitially = false
         selectedMemberUserId = null
         selectedConversationId = null
         selectedConversationUserName = ""
@@ -765,7 +773,9 @@ private fun NexoApp(
         legalDocument == null &&
         !editingPrivacySettings &&
         !showGlobalSearch &&
-        !showSavedItems
+        !showSavedItems &&
+        !showEventsHub &&
+        !showPagesHub
 
     val messagesInboxContent: @Composable () -> Unit = {
         MessagesScreen(
@@ -916,6 +926,10 @@ private fun NexoApp(
                         saveableUiOwnerId = authenticatedUserId
                         showGlobalSearch = false
                         showSavedItems = false
+                        showEventsHub = false
+                        openEventsCreateInitially = false
+                        showPagesHub = false
+                        openPagesCreateInitially = false
                         showQuickCreateSheet = false
                     }
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
@@ -969,6 +983,10 @@ private fun NexoApp(
                     themeMode = NexoThemeMode.SYSTEM
                     showGlobalSearch = false
                     showSavedItems = false
+                    showEventsHub = false
+                    openEventsCreateInitially = false
+                    showPagesHub = false
+                    openPagesCreateInitially = false
                     showQuickCreateSheet = false
 
                     selected = NexoTab.Home
@@ -1117,6 +1135,8 @@ private fun NexoApp(
             (
                 showGlobalSearch ||
                 showSavedItems ||
+                showEventsHub ||
+                showPagesHub ||
                 (
                     selectedConversationId == null &&
                     (
@@ -1136,6 +1156,16 @@ private fun NexoApp(
 
             showSavedItems -> {
                 showSavedItems = false
+            }
+
+            showEventsHub -> {
+                showEventsHub = false
+                openEventsCreateInitially = false
+            }
+
+            showPagesHub -> {
+                showPagesHub = false
+                openPagesCreateInitially = false
             }
 
             selectedMemberUserId != null -> {
@@ -1183,6 +1213,10 @@ private fun NexoApp(
                         selectedConversationId = null
                         showGlobalSearch = false
                         showSavedItems = false
+                        showEventsHub = false
+                        openEventsCreateInitially = false
+                        showPagesHub = false
+                        openPagesCreateInitially = false
                         showQuickCreateSheet = false
                         onPasswordRecoveryCompleted()
                     }
@@ -1198,6 +1232,10 @@ private fun NexoApp(
                     selectedConversationId = null
                     showGlobalSearch = false
                     showSavedItems = false
+                    showEventsHub = false
+                    openEventsCreateInitially = false
+                    showPagesHub = false
+                    openPagesCreateInitially = false
                     showQuickCreateSheet = false
                     onContinueAfterVerification()
                 }
@@ -1217,6 +1255,10 @@ private fun NexoApp(
                         selectedConversationId = null
                         showGlobalSearch = false
                         showSavedItems = false
+                        showEventsHub = false
+                        openEventsCreateInitially = false
+                        showPagesHub = false
+                        openPagesCreateInitially = false
                         showQuickCreateSheet = false
                     },
                     onSwitchSavedAccount = onSwitchAccount
@@ -1279,7 +1321,9 @@ private fun NexoApp(
                         legalDocument == null &&
                         !editingPrivacySettings &&
                         !showGlobalSearch &&
-                        !showSavedItems,
+                        !showSavedItems &&
+                        !showEventsHub &&
+                        !showPagesHub,
                     drawerContent = {
                         ModalDrawerSheet {
                             NexoFacebookMenuDrawerContent(
@@ -1290,6 +1334,42 @@ private fun NexoApp(
                                 onSelectTab = navigateToTab,
                                 onOpenSaved = {
                                     showSavedItems = true
+                                    showGlobalSearch = false
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
+                                },
+                                onOpenEvents = {
+                                    showEventsHub = true
+                                    openEventsCreateInitially = false
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
+                                    showSavedItems = false
+                                    showGlobalSearch = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
+                                },
+                                onOpenPages = {
+                                    showPagesHub = true
+                                    openPagesCreateInitially = false
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                    showSavedItems = false
                                     showGlobalSearch = false
                                     selectedConversationId = null
                                     legalDocument = null
@@ -1303,6 +1383,10 @@ private fun NexoApp(
                                 onOpenGlobalSearch = {
                                     showGlobalSearch = true
                                     showSavedItems = false
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1327,7 +1411,9 @@ private fun NexoApp(
                             legalDocument == null &&
                             !editingPrivacySettings &&
                             !showGlobalSearch &&
-                            !showSavedItems
+                            !showSavedItems &&
+                            !showEventsHub &&
+                            !showPagesHub
                         ) {
                             NexoTopBar(
                                 notificationUnreadCount = notificationUnreadCount,
@@ -1343,6 +1429,10 @@ private fun NexoApp(
                                     )
                                     showGlobalSearch = true
                                     showSavedItems = false
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1362,7 +1452,9 @@ private fun NexoApp(
                             legalDocument == null &&
                             !editingPrivacySettings &&
                             !showGlobalSearch &&
-                            !showSavedItems
+                            !showSavedItems &&
+                            !showEventsHub &&
+                            !showPagesHub
                         ) {
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1408,7 +1500,9 @@ private fun NexoApp(
                             legalDocument == null &&
                             !editingPrivacySettings &&
                             !showGlobalSearch &&
-                            !showSavedItems
+                            !showSavedItems &&
+                            !showEventsHub &&
+                            !showPagesHub
                         ) {
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface
@@ -1450,7 +1544,9 @@ private fun NexoApp(
                                     if (
                                         (selectedConversationId != null && !showAdaptiveMessages) ||
                                         showGlobalSearch ||
-                                        showSavedItems
+                                        showSavedItems ||
+                                        showEventsHub ||
+                                        showPagesHub
                                     ) {
                                         PaddingValues(0.dp)
                                     } else {
@@ -1518,6 +1614,25 @@ private fun NexoApp(
                                 onOpenReels = {
                                     showSavedItems = false
                                     selected = NexoTab.Videos
+                                }
+                            )
+                        } else if (showEventsHub) {
+                            NexoEventsScreen(
+                                currentUserId = saveableUiOwnerId,
+                                openCreateInitially = openEventsCreateInitially,
+                                onInitialCreateConsumed = { openEventsCreateInitially = false },
+                                onBack = {
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                }
+                            )
+                        } else if (showPagesHub) {
+                            NexoPagesScreen(
+                                openCreateInitially = openPagesCreateInitially,
+                                onInitialCreateConsumed = { openPagesCreateInitially = false },
+                                onBack = {
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
                                 }
                             )
                         } else if (
@@ -1853,6 +1968,32 @@ private fun NexoApp(
                                 NexoQuickCreateAction.POST -> navigateToTab(NexoTab.Home)
                                 NexoQuickCreateAction.STORY -> navigateToTab(NexoTab.Home)
                                 NexoQuickCreateAction.REEL -> navigateToTab(NexoTab.Videos)
+                                NexoQuickCreateAction.EVENT -> {
+                                    showEventsHub = true
+                                    openEventsCreateInitially = true
+                                    showPagesHub = false
+                                    openPagesCreateInitially = false
+                                    showSavedItems = false
+                                    showGlobalSearch = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                }
+                                NexoQuickCreateAction.PAGE -> {
+                                    showPagesHub = true
+                                    openPagesCreateInitially = true
+                                    showEventsHub = false
+                                    openEventsCreateInitially = false
+                                    showSavedItems = false
+                                    showGlobalSearch = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                }
                                 NexoQuickCreateAction.MARKETPLACE_LISTING -> navigateToTab(NexoTab.Marketplace)
                                 NexoQuickCreateAction.NEW_CHAT -> navigateToTab(NexoTab.Messages)
                                 NexoQuickCreateAction.GROUP -> navigateToTab(NexoTab.Groups)
