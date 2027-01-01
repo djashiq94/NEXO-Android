@@ -40,12 +40,21 @@ data class NexoE2eeSessionContext(
     val conversationKey: SecretKey?,
     val safetyNumber: String?
 ) {
+    val localKeyPublishedAndSynced: Boolean
+        get() = state.myPublicKeySpkiB64 == localIdentity.publicKeySpkiB64
+
     val canEncryptOutgoing: Boolean
-        get() = state.enabled && conversationKey != null
+        get() = state.enabled && conversationKey != null && localKeyPublishedAndSynced
 
     fun encryptIfActive(plaintext: String): String {
         val key = conversationKey ?: return plaintext
-        if (!state.enabled) return plaintext
+        if (!state.enabled || !localKeyPublishedAndSynced) return plaintext
+        return NexoE2eeCrypto.encrypt(plaintext, key, state.conversationId)
+    }
+
+    fun encryptRequired(plaintext: String): String? {
+        val key = conversationKey ?: return null
+        if (!localKeyPublishedAndSynced) return null
         return NexoE2eeCrypto.encrypt(plaintext, key, state.conversationId)
     }
 
@@ -95,9 +104,7 @@ object E2eeRepository {
         conversationId: String,
         currentUserId: String
     ): Result<NexoE2eeSessionContext> = try {
-        val identity = ensureLocalIdentityPublished(context, currentUserId).getOrElse {
-            NexoE2eeCrypto.getOrCreateLocalIdentity(context, currentUserId)
-        }
+        val identity = ensureLocalIdentityPublished(context, currentUserId).getOrThrow()
         val rows = NexoSupabase.client.postgrest.rpc(
             "nexo_e2ee_get_conversation_state",
             buildJsonObject { put("p_conversation_id", conversationId) }
@@ -118,7 +125,7 @@ object E2eeRepository {
         } else {
             null
         }
-        val safetyNumber = if (peerPub != null && peerId != null) {
+        val safetyNumber = if (peerPub != null && peerId != null && state.myPublicKeySpkiB64 == identity.publicKeySpkiB64) {
             NexoE2eeCrypto.computeSafetyNumber(
                 userIdA = currentUserId,
                 publicKeyA = identity.publicKeySpkiB64,
@@ -181,6 +188,7 @@ fun NexoE2eeSecretChatDialog(
 ) {
     val enabled = session?.state?.enabled == true
     val peerHasKey = !session?.state?.peerPublicKeySpkiB64.isNullOrBlank()
+    val localSynced = session?.localKeyPublishedAndSynced == true
     val safetyNumber = session?.safetyNumber
 
     NexoAlertDialog(
@@ -204,6 +212,13 @@ fun NexoE2eeSecretChatDialog(
                     NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
                 }
 
+                if (session != null && !localSynced) {
+                    NexoInlineError(
+                        message = "Your device encryption key is not synced with the server yet. Retry opening this chat before sending Secret Chat messages.",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 Text(
                     text = "Secret Chat mode encrypts new text messages on your device with P-256 ECDH + AES-256-GCM before they leave your phone. Neither NEXO servers nor anyone in between can read them.",
                     style = MaterialTheme.typography.bodySmall,
@@ -223,7 +238,8 @@ fun NexoE2eeSecretChatDialog(
                         )
                         Text(
                             text = when {
-                                enabled && peerHasKey -> "Active · New messages are end-to-end encrypted"
+                                enabled && peerHasKey && localSynced -> "Active · New messages are end-to-end encrypted"
+                                enabled && !localSynced -> "Device key sync required before sending"
                                 enabled && !peerHasKey -> "Waiting for $peerName to open chat and publish their device key"
                                 else -> "Off · Standard encrypted-in-transit chat"
                             },
@@ -233,7 +249,7 @@ fun NexoE2eeSecretChatDialog(
                     }
                     Switch(
                         checked = enabled,
-                        enabled = !working,
+                        enabled = !working && session != null,
                         onCheckedChange = onToggleEnabled
                     )
                 }

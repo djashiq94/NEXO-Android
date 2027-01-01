@@ -242,6 +242,30 @@ object LiveVideoRepository {
         )
     }
 
+    suspend fun leaveBroadcast(streamId: String): Result<Boolean> = try {
+        val response = NexoSupabase.client.functions.invoke(
+            function = "nexo-live-session",
+            body = buildJsonObject {
+                put("action", "leave")
+                put("stream_id", streamId)
+            }
+        )
+        val payload = responseJson.decodeFromString<NexoLiveSessionResponse>(response.bodyAsText())
+        if (!payload.error.isNullOrBlank()) {
+            Result.failure(IllegalStateException(payload.error))
+        } else {
+            Result.success(true)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Could not update viewer count.")
+            )
+        )
+    }
+
     suspend fun loadComments(streamId: String, limit: Int = 50): Result<List<NexoLiveCommentItem>> = try {
         val rows = NexoSupabase.client.postgrest.rpc(
             "nexo_live_list_comments",

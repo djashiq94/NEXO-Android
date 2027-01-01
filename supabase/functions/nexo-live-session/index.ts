@@ -4,6 +4,7 @@ import { getActiveSessionFailure, getMfaGateFailure } from "./security.ts";
 
 const CLOUDFLARE_ACCOUNT_ID = "1861fb32a640006ee72b42dbcdbcc35a";
 const CLOUDFLARE_REALTIMEKIT_APP_ID = "29abb298-410e-4765-b9f9-04d9dc7ca92a";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,9 +16,20 @@ const corsHeaders = {
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
+class PublicHttpError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 const env = (name: string) => {
   const value = Deno.env.get(name);
-  if (!value) throw new Error(`Missing server configuration: ${name}`);
+  if (!value) {
+    console.error(`nexo-live-session missing required env var: ${name}`);
+    throw new PublicHttpError("Live video service is temporarily unavailable.", 503);
+  }
   return value;
 };
 
@@ -31,9 +43,10 @@ async function cloudflareRequest(path: string, method: string, body?: unknown) {
     signal: AbortSignal.timeout(10000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const payload = await response.json();
+  const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error("Live streaming service could not complete the request.");
+    console.error("nexo-live-session Cloudflare request failed:", response.status);
+    throw new PublicHttpError("Live streaming service could not complete the request.", 502);
   }
   return payload;
 }
@@ -64,7 +77,7 @@ async function addLivestreamParticipant(
   );
   const token = result?.data?.authToken ?? result?.data?.token;
   if (typeof token !== "string" || !token) {
-    throw new Error("Live streaming service did not return a participant token.");
+    throw new PublicHttpError("Live streaming service did not return a participant token.", 502);
   }
   return token;
 }
@@ -114,18 +127,33 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("first_name, last_name, account_status")
-      .eq("id", userId)
-      .maybeSingle();
+    const [{ data: profile, error: profileError }, { data: privacy, error: privacyError }] =
+      await Promise.all([
+        admin
+          .from("profiles")
+          .select("first_name, last_name, username, account_status")
+          .eq("id", userId)
+          .maybeSingle(),
+        admin
+          .from("profile_privacy")
+          .select("allow_name_discovery")
+          .eq("user_id", userId)
+          .maybeSingle(),
+      ]);
 
+    if (profileError || privacyError) {
+      return json({ error: "Unable to verify your profile right now. Please try again." }, 503);
+    }
     if (!profile || profile.account_status !== "active") {
       return json({ error: "Active profile required for Live video." }, 403);
     }
-    const displayName =
-      [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) ||
-      "NEXO member";
+    const allowFullName = privacy?.allow_name_discovery !== false;
+    const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
+    const handleFallback =
+      typeof profile.username === "string" && profile.username.trim()
+        ? `@${profile.username.trim()}`
+        : "NEXO member";
+    const displayName = (allowFullName && fullName ? fullName : handleFallback).slice(0, 80);
 
     const body = await request.json().catch(() => ({}));
     const action = String(body.action ?? "").trim().toLowerCase();
@@ -145,27 +173,37 @@ Deno.serve(async (request: Request) => {
         return json({ error: "Choose Public or Friends visibility." }, 400);
       }
 
-      const { count: recentStreams } = await admin
+      const { count: recentStreams, error: rateError } = await admin
         .from("live_streams")
         .select("id", { count: "exact", head: true })
         .eq("host_user_id", userId)
         .gte("created_at", new Date(Date.now() - 60_000).toISOString());
 
+      if (rateError) {
+        return json({ error: "Unable to start Live video right now. Please try again." }, 503);
+      }
       if ((recentStreams ?? 0) >= 3) {
         return json({ error: "Please wait a moment before starting another Live stream." }, 429);
       }
 
-      const { data: activeOwned } = await admin
+      const { data: activeOwned, error: activeError } = await admin
         .from("live_streams")
         .select("id, provider_meeting_id")
         .eq("host_user_id", userId)
         .eq("status", "live");
 
+      if (activeError) {
+        return json({ error: "Unable to start Live video right now. Please try again." }, 503);
+      }
+
       for (const stale of activeOwned ?? []) {
-        await admin
+        const { error: staleEndError } = await admin
           .from("live_streams")
           .update({ status: "ended", ended_at: new Date().toISOString() })
           .eq("id", stale.id);
+        if (staleEndError) {
+          return json({ error: "Unable to reset your previous broadcast. Please try again." }, 503);
+        }
         try {
           await deactivateProviderMeeting(stale.provider_meeting_id);
         } catch (_) {
@@ -187,7 +225,7 @@ Deno.serve(async (request: Request) => {
       );
       const meetingId = meetingResult?.data?.id;
       if (typeof meetingId !== "string" || !meetingId) {
-        throw new Error("Live streaming service did not create a broadcast room.");
+        throw new PublicHttpError("Live streaming service did not create a broadcast room.", 502);
       }
 
       const { data: stream, error: insertError } = await admin
@@ -211,7 +249,10 @@ Deno.serve(async (request: Request) => {
         } catch (_) {
           // Best-effort cleanup.
         }
-        throw insertError ?? new Error("Could not create live stream record.");
+        if (insertError?.code === "23505") {
+          return json({ error: "You already have an active live broadcast in progress." }, 409);
+        }
+        throw new PublicHttpError("Could not create live stream record.", 500);
       }
 
       try {
@@ -244,21 +285,27 @@ Deno.serve(async (request: Request) => {
 
     if (action === "join") {
       const streamId = String(body.stream_id ?? "").trim();
-      if (!streamId) return json({ error: "Select a live stream to watch." }, 400);
+      if (!UUID_RE.test(streamId)) return json({ error: "Select a valid live stream to watch." }, 400);
 
       const { data: stream, error: streamError } = await admin
         .from("live_streams")
-        .select("id, host_user_id, title, visibility, status, provider_meeting_id, viewer_count, peak_viewer_count")
+        .select("id, host_user_id, title, visibility, status, provider_meeting_id")
         .eq("id", streamId)
         .maybeSingle();
 
-      if (streamError || !stream || stream.status !== "live") {
+      if (streamError) {
+        return json({ error: "Unable to load live stream right now. Please try again." }, 503);
+      }
+      if (!stream || stream.status !== "live") {
         return json({ error: "This live stream has ended or is unavailable." }, 404);
       }
 
       const isHost = stream.host_user_id === userId;
       if (!isHost) {
-        const [{ data: hostProfile }, { data: blocks }] = await Promise.all([
+        const [
+          { data: hostProfile, error: hostProfileError },
+          { data: blocks, error: blocksError },
+        ] = await Promise.all([
           admin.from("profiles").select("account_status").eq("id", stream.host_user_id).maybeSingle(),
           admin
             .from("user_blocks")
@@ -268,17 +315,23 @@ Deno.serve(async (request: Request) => {
             )
             .limit(1),
         ]);
+        if (hostProfileError || blocksError) {
+          return json({ error: "Unable to verify live stream access right now. Please try again." }, 503);
+        }
         if (!hostProfile || hostProfile.account_status !== "active" || blocks?.length) {
           return json({ error: "This live stream is unavailable." }, 403);
         }
         if (stream.visibility === "friends") {
-          const { data: friendship } = await admin
+          const { data: friendship, error: friendshipError } = await admin
             .from("friendships")
             .select("id")
             .or(
               `and(user_one_id.eq.${userId},user_two_id.eq.${stream.host_user_id}),and(user_one_id.eq.${stream.host_user_id},user_two_id.eq.${userId})`,
             )
             .limit(1);
+          if (friendshipError) {
+            return json({ error: "Unable to verify live stream audience right now. Please try again." }, 503);
+          }
           if (!friendship?.length) {
             return json({ error: "This live stream is only visible to friends." }, 403);
           }
@@ -294,13 +347,13 @@ Deno.serve(async (request: Request) => {
       );
 
       if (!isHost) {
-        const nextViewers = (stream.viewer_count ?? 0) + 1;
-        const nextPeak = Math.max(stream.peak_viewer_count ?? 0, nextViewers);
-        await admin
-          .from("live_streams")
-          .update({ viewer_count: nextViewers, peak_viewer_count: nextPeak })
-          .eq("id", stream.id)
-          .eq("status", "live");
+        const { error: viewerJoinError } = await admin.rpc("nexo_live_record_viewer_join", {
+          p_stream_id: stream.id,
+          p_viewer_user_id: userId,
+        });
+        if (viewerJoinError) {
+          console.error("nexo-live-session viewer join count update failed:", viewerJoinError.code);
+        }
       }
 
       return json({
@@ -311,25 +364,45 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    if (action === "leave") {
+      const streamId = String(body.stream_id ?? "").trim();
+      if (!UUID_RE.test(streamId)) return json({ error: "Missing or invalid live stream ID." }, 400);
+
+      const { error: viewerLeaveError } = await admin.rpc("nexo_live_record_viewer_leave", {
+        p_stream_id: streamId,
+        p_viewer_user_id: userId,
+      });
+      if (viewerLeaveError) {
+        return json({ error: "Unable to update live viewer status." }, 503);
+      }
+      return json({ stream_id: streamId, left: true });
+    }
+
     if (action === "end") {
       const streamId = String(body.stream_id ?? "").trim();
-      if (!streamId) return json({ error: "Missing live stream ID." }, 400);
+      if (!UUID_RE.test(streamId)) return json({ error: "Missing or invalid live stream ID." }, 400);
 
-      const { data: stream } = await admin
+      const { data: stream, error: streamError } = await admin
         .from("live_streams")
         .select("id, host_user_id, provider_meeting_id, status")
         .eq("id", streamId)
         .maybeSingle();
 
+      if (streamError) {
+        return json({ error: "Unable to end live stream right now. Please try again." }, 503);
+      }
       if (!stream || stream.host_user_id !== userId) {
         return json({ error: "Only the broadcast host can end this live stream." }, 403);
       }
 
       if (stream.status === "live") {
-        await admin
+        const { error: endUpdateError } = await admin
           .from("live_streams")
           .update({ status: "ended", ended_at: new Date().toISOString() })
           .eq("id", stream.id);
+        if (endUpdateError) {
+          return json({ error: "Could not end this live stream. Please try again." }, 503);
+        }
         try {
           await deactivateProviderMeeting(stream.provider_meeting_id);
         } catch (_) {
@@ -341,7 +414,10 @@ Deno.serve(async (request: Request) => {
 
     return json({ error: "Unsupported live session action." }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Live video request failed.";
-    return json({ error: message }, 500);
+    if (error instanceof PublicHttpError) {
+      return json({ error: error.message }, error.status);
+    }
+    console.error("nexo-live-session unexpected error:", error instanceof Error ? error.name : "unknown");
+    return json({ error: "Live video request could not be completed. Please try again." }, 500);
   }
 });

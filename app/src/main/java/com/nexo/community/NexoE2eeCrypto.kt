@@ -13,6 +13,7 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.KeyGenerator
@@ -32,7 +33,7 @@ data class NexoE2eeIdentityKeyPair(
  * - Identity / key agreement: ECDH over NIST P-256 (secp256r1)
  * - Key derivation: RFC 5869 HKDF-SHA256 bound to conversationId
  * - Authenticated encryption: AES-256-GCM (96-bit SecureRandom IV, 128-bit tag, AAD = conversationId)
- * - Safety numbers: 60-digit symmetric SHA-256 verification code (12 groups of 5 digits)
+ * - Safety numbers: 60-digit symmetric ASCII SHA-256 verification code (12 groups of 5 digits)
  */
 object NexoE2eeCrypto {
     const val ENVELOPE_PREFIX = "nexo:e2ee:v1:"
@@ -46,6 +47,7 @@ object NexoE2eeCrypto {
     private const val KEYSTORE_ALIAS_PREFIX = "nexo_e2ee_wrap_"
     private const val PREFS_NAME = "nexo_e2ee_identities"
     private val secureRandom = SecureRandom()
+    private val identityLock = Any()
 
     fun isEncryptedEnvelope(text: String?): Boolean =
         text != null && text.startsWith(ENVELOPE_PREFIX)
@@ -71,7 +73,7 @@ object NexoE2eeCrypto {
 
     fun computeKeyFingerprint(publicKeySpkiBytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(publicKeySpkiBytes)
-        return digest.take(16).joinToString("") { "%02x".format(it) }
+        return digest.take(16).joinToString("") { "%02x".format(Locale.US, it) }
     }
 
     fun deriveConversationKey(
@@ -96,7 +98,11 @@ object NexoE2eeCrypto {
         val info = "NEXO-E2EE-CONV-v1:$conversationId".toByteArray(StandardCharsets.UTF_8)
         val aesBytes = hkdfSha256(ikm = sharedSecret, salt = salt, info = info, length = 32)
         sharedSecret.fill(0)
-        return SecretKeySpec(aesBytes, "AES")
+        return try {
+            SecretKeySpec(aesBytes, "AES")
+        } finally {
+            aesBytes.fill(0)
+        }
     }
 
     fun encrypt(
@@ -138,7 +144,7 @@ object NexoE2eeCrypto {
     }
 
     /**
-     * Deterministic, symmetric 60-digit Safety Number (12 groups of 5 digits).
+     * Deterministic, symmetric 60-digit ASCII Safety Number (12 groups of 5 digits).
      * Sorting the (userId, publicKey) pairs ensures both participants derive identical digits.
      */
     fun computeSafetyNumber(
@@ -173,48 +179,66 @@ object NexoE2eeCrypto {
                 value = (value shl 8) or (combined[offset + b].toLong() and 0xFFL)
             }
             val fiveDigits = ((value and 0x7FFFFFFFFFFFFFFFL) % 100_000L).toInt()
-            "%05d".format(fiveDigits)
+            "%05d".format(Locale.US, fiveDigits)
         }
         return groups.joinToString(" ")
     }
 
-    fun getOrCreateLocalIdentity(context: Context, userId: String): NexoE2eeIdentityKeyPair {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val pubPrefKey = "pub_$userId"
-        val privPrefKey = "priv_$userId"
-        val fpPrefKey = "fp_$userId"
-        val wrappedFlagKey = "wrapped_$userId"
+    fun getOrCreateLocalIdentity(context: Context, userId: String): NexoE2eeIdentityKeyPair =
+        synchronized(identityLock) {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val pubPrefKey = "pub_$userId"
+            val privPrefKey = "priv_$userId"
+            val fpPrefKey = "fp_$userId"
+            val wrappedFlagKey = "wrapped_$userId"
 
-        val storedPub = prefs.getString(pubPrefKey, null)
-        val storedPriv = prefs.getString(privPrefKey, null)
-        val storedFp = prefs.getString(fpPrefKey, null)
-        val isWrapped = prefs.getBoolean(wrappedFlagKey, false)
+            val storedPub = prefs.getString(pubPrefKey, null)
+            val storedPriv = prefs.getString(privPrefKey, null)
+            val storedFp = prefs.getString(fpPrefKey, null)
+            val isWrapped = prefs.getBoolean(wrappedFlagKey, false)
 
-        if (!storedPub.isNullOrBlank() && !storedPriv.isNullOrBlank() && !storedFp.isNullOrBlank()) {
-            val unwrappedPriv = if (isWrapped) {
-                unwrapWithAndroidKeystore(userId, storedPriv)
-            } else {
-                storedPriv
+            if (!storedPub.isNullOrBlank() && !storedPriv.isNullOrBlank() && !storedFp.isNullOrBlank()) {
+                if (isWrapped) {
+                    val unwrappedPriv = unwrapWithAndroidKeystore(userId, storedPriv)
+                        ?: throw IllegalStateException(
+                            "Could not unlock your Secret Chat key from Android Keystore. Please try again."
+                        )
+                    return@synchronized NexoE2eeIdentityKeyPair(
+                        publicKeySpkiB64 = storedPub,
+                        privateKeyPkcs8B64 = unwrappedPriv,
+                        fingerprint = storedFp
+                    )
+                } else {
+                    // Upgrade any legacy unwrapped entry to Keystore-wrapped storage; never keep plaintext.
+                    val rewrapped = wrapWithAndroidKeystore(userId, storedPriv)
+                        ?: throw IllegalStateException(
+                            "Secure device key storage is unavailable for Secret Chats."
+                        )
+                    prefs.edit()
+                        .putString(privPrefKey, rewrapped)
+                        .putBoolean(wrappedFlagKey, true)
+                        .commit()
+                    return@synchronized NexoE2eeIdentityKeyPair(
+                        publicKeySpkiB64 = storedPub,
+                        privateKeyPkcs8B64 = storedPriv,
+                        fingerprint = storedFp
+                    )
+                }
             }
-            if (!unwrappedPriv.isNullOrBlank()) {
-                return NexoE2eeIdentityKeyPair(
-                    publicKeySpkiB64 = storedPub,
-                    privateKeyPkcs8B64 = unwrappedPriv,
-                    fingerprint = storedFp
+
+            val fresh = generateIdentityKeyPair()
+            val wrapped = wrapWithAndroidKeystore(userId, fresh.privateKeyPkcs8B64)
+                ?: throw IllegalStateException(
+                    "Secure device key storage (Android Keystore) is unavailable for Secret Chats."
                 )
-            }
+            prefs.edit()
+                .putString(pubPrefKey, fresh.publicKeySpkiB64)
+                .putString(privPrefKey, wrapped)
+                .putString(fpPrefKey, fresh.fingerprint)
+                .putBoolean(wrappedFlagKey, true)
+                .commit()
+            fresh
         }
-
-        val fresh = generateIdentityKeyPair()
-        val wrapped = wrapWithAndroidKeystore(userId, fresh.privateKeyPkcs8B64)
-        prefs.edit()
-            .putString(pubPrefKey, fresh.publicKeySpkiB64)
-            .putString(privPrefKey, wrapped ?: fresh.privateKeyPkcs8B64)
-            .putString(fpPrefKey, fresh.fingerprint)
-            .putBoolean(wrappedFlagKey, wrapped != null)
-            .apply()
-        return fresh
-    }
 
     private fun wrapWithAndroidKeystore(userId: String, plaintext: String): String? = try {
         val key = getOrCreateKeystoreAesKey(userId)
@@ -268,19 +292,25 @@ object NexoE2eeCrypto {
         var t = ByteArray(0)
         var copied = 0
         var counter = 1
-        while (copied < length) {
-            mac.reset()
-            mac.update(t)
-            mac.update(info)
-            mac.update(counter.toByte())
-            t = mac.doFinal()
-            val toCopy = minOf(t.size, length - copied)
-            System.arraycopy(t, 0, okm, copied, toCopy)
-            copied += toCopy
-            counter++
+        try {
+            while (copied < length) {
+                mac.reset()
+                mac.update(t)
+                mac.update(info)
+                mac.update(counter.toByte())
+                val nextT = mac.doFinal()
+                t.fill(0)
+                t = nextT
+                val toCopy = minOf(t.size, length - copied)
+                System.arraycopy(t, 0, okm, copied, toCopy)
+                copied += toCopy
+                counter++
+            }
+            return okm
+        } finally {
+            t.fill(0)
+            prk.fill(0)
         }
-        prk.fill(0)
-        return okm
     }
 
     private fun decodeFlexibleBase64(b64: String): ByteArray = try {

@@ -827,22 +827,118 @@ fun ChatScreen(
     var currentUserId by remember(conversationId) {
         mutableStateOf<String?>(null)
     }
-    var e2eeSession by remember(conversationId) {
+    var e2eeSession by remember(conversationId, currentUserId) {
         mutableStateOf<NexoE2eeSessionContext?>(null)
     }
-    var showE2eeDialog by remember(conversationId) {
+    var e2eeLoaded by remember(conversationId, currentUserId) {
         mutableStateOf(false)
     }
-    var e2eeWorking by remember(conversationId) {
+    var e2eeLoadError by remember(conversationId, currentUserId) {
+        mutableStateOf<String?>(null)
+    }
+    var e2eeLastFetchedAtMs by remember(conversationId, currentUserId) {
+        mutableLongStateOf(0L)
+    }
+    // Cache (plaintext, peerFingerprint, encryptedEnvelope) by clientMessageId so idempotent retries send identical ciphertext.
+    var e2eeWireCache by remember(conversationId, currentUserId) {
+        mutableStateOf<Map<String, Triple<String, String?, String>>>(emptyMap())
+    }
+    var showE2eeDialog by remember(conversationId, currentUserId) {
         mutableStateOf(false)
     }
-    var e2eeError by remember(conversationId) {
+    var e2eeWorking by remember(conversationId, currentUserId) {
+        mutableStateOf(false)
+    }
+    var e2eeError by remember(conversationId, currentUserId) {
         mutableStateOf<String?>(null)
     }
     fun resolveDisplayBody(rawBody: String?): String {
         val text = rawBody.orEmpty()
         if (!NexoE2eeCrypto.isEncryptedEnvelope(text)) return text
         return e2eeSession?.decryptForDisplay(text) ?: NexoE2eeCrypto.UNDECRYPTABLE_PLACEHOLDER
+    }
+    suspend fun refreshE2eeSession(force: Boolean = false): Result<NexoE2eeSessionContext?> {
+        if (isGroupConversation || isBroadcastChannel) {
+            e2eeSession = null
+            e2eeLoaded = true
+            e2eeLoadError = null
+            return Result.success(null)
+        }
+        val uid = currentUserId ?: MessagingRepository.currentUserId()
+        if (uid.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("Sign in to verify Secret Chat status."))
+        }
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        val current = e2eeSession
+        if (!force && e2eeLoaded && current != null && e2eeLoadError == null && (nowMs - e2eeLastFetchedAtMs) < 10_000L) {
+            return Result.success(current)
+        }
+        val loaded = E2eeRepository.loadConversationSession(context, conversationId, uid)
+        loaded.onSuccess { session ->
+            e2eeSession = session
+            e2eeLoaded = true
+            e2eeLoadError = null
+            e2eeLastFetchedAtMs = android.os.SystemClock.elapsedRealtime()
+        }.onFailure { err ->
+            e2eeLoadError = err.message ?: "Secret Chat status could not be verified."
+        }
+        return loaded
+    }
+    suspend fun prepareWireTextForDirectChat(
+        plaintext: String,
+        clientMessageId: String?,
+        forceEncryptExistingE2ee: Boolean = false
+    ): Result<String> {
+        if (isGroupConversation || isBroadcastChannel) {
+            return Result.success(plaintext)
+        }
+        val session = refreshE2eeSession(force = false).getOrElse { err ->
+            return Result.failure(
+                IllegalStateException(
+                    err.message ?: "Could not verify Secret Chat encryption status. Please try again."
+                )
+            )
+        } ?: return Result.failure(
+            IllegalStateException("Could not verify Secret Chat encryption status. Please try again.")
+        )
+
+        val mustEncrypt = session.state.enabled || forceEncryptExistingE2ee
+        if (!mustEncrypt) {
+            return Result.success(plaintext)
+        }
+        if (!session.localKeyPublishedAndSynced) {
+            return Result.failure(
+                IllegalStateException("Your device encryption key is not synced yet. Please retry before sending in Secret Chat.")
+            )
+        }
+        if (session.conversationKey == null) {
+            return Result.failure(
+                IllegalStateException(
+                    "Secret Chat is waiting for $otherUserName to open this conversation and publish their device encryption key."
+                )
+            )
+        }
+        val peerFp = session.state.peerKeyFingerprint
+        if (clientMessageId != null) {
+            val cached = e2eeWireCache[clientMessageId]
+            if (cached != null && cached.first == plaintext && cached.second == peerFp) {
+                return Result.success(cached.third)
+            }
+        }
+        val encrypted = session.encryptRequired(plaintext)
+            ?: return Result.failure(
+                IllegalStateException("Message could not be encrypted on this device.")
+            )
+        if (encrypted.length > 10_000) {
+            return Result.failure(
+                IllegalStateException("This Secret Chat message is too long after encryption. Shorten it slightly and try again.")
+            )
+        }
+        if (clientMessageId != null) {
+            e2eeWireCache = (e2eeWireCache + (clientMessageId to Triple(plaintext, peerFp, encrypted)))
+                .entries.toList().takeLast(8).associate { it.key to it.value }
+        }
+        return Result.success(encrypted)
     }
     var groupMemberProfiles by remember(conversationId) {
         mutableStateOf<Map<String, NexoOtherMemberProfile>>(emptyMap())
@@ -1087,14 +1183,15 @@ fun ChatScreen(
         isLoadingOtherMemberProfile = false
     }
 
-    LaunchedEffect(conversationId, currentUserId, isGroupConversation, isBroadcastChannel) {
-        val uid = currentUserId ?: MessagingRepository.currentUserId()
-        if (isGroupConversation || isBroadcastChannel || uid.isNullOrBlank()) {
+    val resolvedE2eeUid = currentUserId ?: MessagingRepository.currentUserId()
+    LaunchedEffect(conversationId, resolvedE2eeUid, isGroupConversation, isBroadcastChannel) {
+        if (isGroupConversation || isBroadcastChannel || resolvedE2eeUid.isNullOrBlank()) {
             e2eeSession = null
+            e2eeLoaded = true
+            e2eeLoadError = null
             return@LaunchedEffect
         }
-        E2eeRepository.loadConversationSession(context, conversationId, uid)
-            .onSuccess { e2eeSession = it }
+        refreshE2eeSession(force = true)
     }
 
     LaunchedEffect(conversationId) {
@@ -3005,13 +3102,22 @@ fun ChatScreen(
                 stickerSendErrorMessage = null
                 errorMessage = null
                 try {
+                    val wireStickerResult = prepareWireTextForDirectChat(
+                        plaintext = stickerBody,
+                        clientMessageId = clientMessageIdForSend
+                    )
+                    val wireSticker = wireStickerResult.getOrElse { err ->
+                        stickerSendErrorMessage = err.message ?: "Sticker could not be encrypted for Secret Chat."
+                        return@launch
+                    }
                     val result = MessagingRepository.sendTextMessage(
                         conversationId = conversationId,
-                        message = stickerBody,
+                        message = wireSticker,
                         clientMessageId = clientMessageIdForSend
                     )
                     if (result.success) {
                         publishTyping(false)
+                        e2eeWireCache = e2eeWireCache - clientMessageIdForSend
                         pendingStickerBody = null
                         pendingStickerClientMessageBody = null
                         pendingStickerClientMessageId = UUID.randomUUID().toString()
@@ -4656,17 +4762,18 @@ fun ChatScreen(
                 if (isIdempotentTextSend) textSendErrorMessage = null
 
                 try {
-                    val activeE2ee = e2eeSession
-                    if (activeE2ee?.state?.enabled == true && activeE2ee.conversationKey == null) {
-                        val waitingError = "Secret Chat is waiting for $otherUserName to open this conversation and publish their device encryption key."
+                    val forceEncryptExisting = editingId != null &&
+                        NexoE2eeCrypto.isEncryptedEnvelope(editingMessage?.body)
+                    val wireResult = prepareWireTextForDirectChat(
+                        plaintext = textToSend,
+                        clientMessageId = if (isIdempotentTextSend) clientMessageIdForSend else null,
+                        forceEncryptExistingE2ee = forceEncryptExisting
+                    )
+                    val wireText = wireResult.getOrElse { err ->
+                        val waitingError = err.message ?: "Secret Chat encryption could not be verified."
                         if (isIdempotentTextSend) textSendErrorMessage = waitingError
                         else errorMessage = waitingError
                         return@launch
-                    }
-                    val wireText = if (activeE2ee?.canEncryptOutgoing == true) {
-                        activeE2ee.encryptIfActive(textToSend)
-                    } else {
-                        textToSend
                     }
                     val result = when {
                         editingId != null -> MessagingRepository.editTextMessage(
@@ -4687,6 +4794,9 @@ fun ChatScreen(
 
                     if (result.success) {
                         publishTyping(false)
+                        if (isIdempotentTextSend) {
+                            e2eeWireCache = e2eeWireCache - clientMessageIdForSend
+                        }
                         messageDraft = ""
                         draftClientMessageId = UUID.randomUUID().toString()
                         draftClientMessageBody = null
@@ -5889,16 +5999,41 @@ fun ChatScreen(
     }
 
     if (showEncryptionInfoDialog) {
+        val isDirectChat = !isGroupConversation && !isBroadcastChannel
+        val isE2eeActive = e2eeSession?.canEncryptOutgoing == true
         NexoAlertDialog(
             onDismissRequest = { showEncryptionInfoDialog = false },
             title = { Text("Message encryption") },
             text = {
                 Text(
-                    "NEXO protects connections with transport encryption (HTTPS/TLS). True end-to-end encryption, where only the devices in this conversation hold the message keys, is not enabled yet. Do not treat this chat as end-to-end encrypted."
+                    when {
+                        isDirectChat && isE2eeActive ->
+                            "Secret Chat mode is active for this conversation. New messages are end-to-end encrypted on your device using P-256 ECDH + AES-256-GCM before leaving your phone. You can verify your 60-digit Safety Number with $otherUserName at any time."
+                        isDirectChat ->
+                            "NEXO protects all connections with transport encryption (HTTPS/TLS). You can enable optional End-to-End Encrypted Secret Chat mode and verify your 60-digit Safety Number for this 1:1 conversation."
+                        else ->
+                            "NEXO protects group and channel connections with transport encryption (HTTPS/TLS). End-to-end encrypted Secret Chat mode is currently available for 1:1 direct conversations."
+                    }
                 )
             },
             confirmButton = {
-                NexoTextButton(onClick = { showEncryptionInfoDialog = false }) { Text("Close") }
+                if (isDirectChat) {
+                    NexoTextButton(onClick = {
+                        showEncryptionInfoDialog = false
+                        e2eeError = null
+                        showE2eeDialog = true
+                        scope.launch { refreshE2eeSession(force = true) }
+                    }) { Text("Secret Chat settings") }
+                } else {
+                    NexoTextButton(onClick = { showEncryptionInfoDialog = false }) { Text("Close") }
+                }
+            },
+            dismissButton = if (isDirectChat) {
+                {
+                    NexoTextButton(onClick = { showEncryptionInfoDialog = false }) { Text("Close") }
+                }
+            } else {
+                null
             }
         )
     }

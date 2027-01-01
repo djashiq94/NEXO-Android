@@ -688,7 +688,7 @@ fun MessagesScreen(
                                     maxLines = 1
                                 )
                                 Text(
-                                    result.messageBody,
+                                    NexoE2eeCrypto.formatInboxPreview(result.messageBody),
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 2,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

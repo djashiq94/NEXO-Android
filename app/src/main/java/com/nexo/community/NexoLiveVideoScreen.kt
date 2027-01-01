@@ -36,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NexoLiveVideoScreen(
@@ -59,13 +61,43 @@ fun NexoLiveVideoScreen(
 
     var showGoLiveDialog by rememberSaveable(currentUserId) { mutableStateOf(false) }
     var goLiveSubmitError by remember(currentUserId) { mutableStateOf<String?>(null) }
-    var pendingGoLiveRequest by remember(currentUserId) {
-        mutableStateOf<Triple<String, String, NexoLiveVisibility>?>(null)
-    }
+    var pendingGoLiveActive by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    var pendingGoLiveTitle by rememberSaveable(currentUserId) { mutableStateOf("") }
+    var pendingGoLiveDescription by rememberSaveable(currentUserId) { mutableStateOf("") }
+    var pendingGoLiveVisibilityKey by rememberSaveable(currentUserId) { mutableStateOf(NexoLiveVisibility.FRIENDS.rpcValue) }
+    var pendingHostRejoinStreamId by rememberSaveable(currentUserId) { mutableStateOf<String?>(null) }
     var commentsTarget by remember(currentUserId) { mutableStateOf<NexoLiveStreamItem?>(null) }
+
+    fun hasBroadcastPermissions(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     fun requestRefresh() {
         refreshNonce += 1
+    }
+
+    fun endAndRefresh(streamId: String, failureMessage: String? = null) {
+        scope.launch {
+            if (!failureMessage.isNullOrBlank()) {
+                errorMessage = failureMessage
+            }
+            withContext(NonCancellable) {
+                LiveVideoRepository.endBroadcast(streamId)
+            }
+            requestRefresh()
+        }
+    }
+
+    fun leaveAndRefresh(streamId: String, failureMessage: String? = null) {
+        scope.launch {
+            if (!failureMessage.isNullOrBlank()) {
+                errorMessage = failureMessage
+            }
+            withContext(NonCancellable) {
+                LiveVideoRepository.leaveBroadcast(streamId)
+            }
+            requestRefresh()
+        }
     }
 
     fun startBroadcastNow(title: String, description: String, visibility: NexoLiveVisibility) {
@@ -86,19 +118,14 @@ fun NexoLiveVideoScreen(
                                 context = context,
                                 authToken = session.authToken,
                                 callType = "video",
-                                onCallEnded = {
-                                    LiveVideoRepository.endBroadcastInBackground(session.streamId)
-                                    requestRefresh()
-                                },
-                                onCallError = { msg ->
-                                    LiveVideoRepository.endBroadcastInBackground(session.streamId)
-                                    errorMessage = msg
-                                    requestRefresh()
-                                }
+                                onCallEnded = { endAndRefresh(session.streamId) },
+                                onCallError = { msg -> endAndRefresh(session.streamId, msg) }
                             )
                         } catch (launchErr: Exception) {
-                            LiveVideoRepository.endBroadcastInBackground(session.streamId)
-                            errorMessage = launchErr.message ?: "Live broadcast UI could not open."
+                            endAndRefresh(
+                                session.streamId,
+                                launchErr.message ?: "Live broadcast UI could not open."
+                            )
                         }
                         requestRefresh()
                     }
@@ -113,16 +140,76 @@ fun NexoLiveVideoScreen(
         }
     }
 
+    fun joinStreamNow(streamId: String, isHost: Boolean) {
+        if (streamId in inFlightStreamIds) return
+        inFlightStreamIds = inFlightStreamIds + streamId
+        scope.launch {
+            errorMessage = null
+            try {
+                LiveVideoRepository.joinStream(streamId)
+                    .onSuccess { session ->
+                        try {
+                            launchNexoRealtimeKitMeeting(
+                                context = context,
+                                authToken = session.authToken,
+                                callType = "video",
+                                onCallEnded = {
+                                    if (isHost) endAndRefresh(session.streamId)
+                                    else leaveAndRefresh(session.streamId)
+                                },
+                                onCallError = { msg ->
+                                    if (isHost) endAndRefresh(session.streamId, msg)
+                                    else leaveAndRefresh(session.streamId, msg)
+                                }
+                            )
+                        } catch (launchErr: Exception) {
+                            if (!isHost) {
+                                leaveAndRefresh(
+                                    session.streamId,
+                                    launchErr.message ?: "Live viewer could not open."
+                                )
+                            } else {
+                                errorMessage = launchErr.message ?: "Live broadcast UI could not open."
+                            }
+                        }
+                    }
+                    .onFailure { err ->
+                        errorMessage = err.message ?: "Could not join Live stream."
+                    }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                inFlightStreamIds = inFlightStreamIds - streamId
+            }
+        }
+    }
+
     val broadcastPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val pending = pendingGoLiveRequest
-        pendingGoLiveRequest = null
-        val grantedAll = grants.values.all { it }
-        if (grantedAll && pending != null) {
-            startBroadcastNow(pending.first, pending.second, pending.third)
+    ) { _ ->
+        val wasGoLive = pendingGoLiveActive
+        val title = pendingGoLiveTitle
+        val desc = pendingGoLiveDescription
+        val visKey = pendingGoLiveVisibilityKey
+        val rejoinId = pendingHostRejoinStreamId
+        pendingGoLiveActive = false
+        pendingHostRejoinStreamId = null
+
+        if (hasBroadcastPermissions()) {
+            when {
+                wasGoLive -> startBroadcastNow(
+                    title = title,
+                    description = desc,
+                    visibility = NexoLiveVisibility.fromKey(visKey)
+                )
+                !rejoinId.isNullOrBlank() -> joinStreamNow(rejoinId, isHost = true)
+            }
         } else {
-            goLiveSubmitError = "Camera and microphone permissions are required to Go Live."
+            if (wasGoLive) {
+                goLiveSubmitError = "Camera and microphone permissions are required to Go Live."
+            } else {
+                errorMessage = "Camera and microphone permissions are required to rejoin your Live broadcast."
+            }
         }
     }
 
@@ -151,34 +238,15 @@ fun NexoLiveVideoScreen(
     }
 
     fun watchStream(stream: NexoLiveStreamItem) {
-        if (stream.streamId in inFlightStreamIds) return
-        inFlightStreamIds = inFlightStreamIds + stream.streamId
-        scope.launch {
-            errorMessage = null
-            try {
-                LiveVideoRepository.joinStream(stream.streamId)
-                    .onSuccess { session ->
-                        try {
-                            launchNexoRealtimeKitMeeting(
-                                context = context,
-                                authToken = session.authToken,
-                                callType = "video",
-                                onCallEnded = { requestRefresh() },
-                                onCallError = { msg -> errorMessage = msg }
-                            )
-                        } catch (launchErr: Exception) {
-                            errorMessage = launchErr.message ?: "Live viewer could not open."
-                        }
-                    }
-                    .onFailure { err ->
-                        errorMessage = err.message ?: "Could not join Live stream."
-                    }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } finally {
-                inFlightStreamIds = inFlightStreamIds - stream.streamId
-            }
+        if (stream.isHost && !hasBroadcastPermissions()) {
+            pendingGoLiveActive = false
+            pendingHostRejoinStreamId = stream.streamId
+            broadcastPermissionLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            )
+            return
         }
+        joinStreamNow(stream.streamId, isHost = stream.isHost)
     }
 
     fun sendLiveHeart(stream: NexoLiveStreamItem) {
@@ -461,6 +529,7 @@ fun NexoLiveVideoScreen(
                                     TextButton(
                                         enabled = !working,
                                         onClick = {
+                                            if (working) return@TextButton
                                             scope.launch {
                                                 working = true
                                                 try {
@@ -510,18 +579,20 @@ fun NexoLiveVideoScreen(
                 }
             },
             onStart = { title, description, visibility ->
-                val required = arrayOf(
-                    Manifest.permission.CAMERA,
-                    Manifest.permission.RECORD_AUDIO
-                )
-                val allGranted = required.all { perm ->
-                    ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
-                }
-                if (allGranted) {
+                if (hasBroadcastPermissions()) {
                     startBroadcastNow(title, description, visibility)
                 } else {
-                    pendingGoLiveRequest = Triple(title, description, visibility)
-                    broadcastPermissionLauncher.launch(required)
+                    pendingHostRejoinStreamId = null
+                    pendingGoLiveTitle = title
+                    pendingGoLiveDescription = description
+                    pendingGoLiveVisibilityKey = visibility.rpcValue
+                    pendingGoLiveActive = true
+                    broadcastPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.CAMERA,
+                            Manifest.permission.RECORD_AUDIO
+                        )
+                    )
                 }
             }
         )
@@ -729,6 +800,7 @@ private fun NexoLiveCommentsDialog(
                 Button(
                     enabled = !submitting && draft.isNotBlank(),
                     onClick = {
+                        if (submitting) return@Button
                         val validation = validateNexoLiveCommentBody(draft)
                         if (validation != null) {
                             errorMessage = validation

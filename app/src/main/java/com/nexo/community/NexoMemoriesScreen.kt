@@ -198,12 +198,26 @@ fun NexoMemoriesScreen(
                             )
                             lastHiddenPostId?.let { hiddenId ->
                                 TextButton(
+                                    enabled = !working,
                                     onClick = {
+                                        if (working) return@TextButton
                                         scope.launch {
-                                            MemoriesRepository.unhideMemory(hiddenId).onSuccess {
-                                                lastHiddenPostId = null
-                                                statusBanner = "Memory restored."
-                                                refreshNonce += 1
+                                            working = true
+                                            errorMessage = null
+                                            try {
+                                                MemoriesRepository.unhideMemory(hiddenId)
+                                                    .onSuccess {
+                                                        lastHiddenPostId = null
+                                                        statusBanner = "Memory restored."
+                                                        refreshNonce += 1
+                                                    }
+                                                    .onFailure { err ->
+                                                        errorMessage = err.message ?: "Memory could not be restored."
+                                                    }
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } finally {
+                                                working = false
                                             }
                                         }
                                     }
@@ -293,6 +307,7 @@ fun NexoMemoriesScreen(
                 }
             },
             onShare = { caption, visibility ->
+                if (working) return@NexoShareMemoryDialog
                 scope.launch {
                     working = true
                     shareSubmitError = null
@@ -437,8 +452,13 @@ private fun NexoShareMemoryDialog(
     onDismiss: () -> Unit,
     onShare: (String, NexoMemoryShareVisibility) -> Unit
 ) {
+    val isOriginalOnlyMe = memory.visibility.equals("only_me", ignoreCase = true)
     var caption by rememberSaveable(memory.postId) { mutableStateOf("") }
-    var visibility by rememberSaveable(memory.postId) { mutableStateOf(NexoMemoryShareVisibility.FRIENDS) }
+    var visibility by rememberSaveable(memory.postId) {
+        mutableStateOf(
+            if (isOriginalOnlyMe) NexoMemoryShareVisibility.ONLY_ME else NexoMemoryShareVisibility.FRIENDS
+        )
+    }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val displayedError = localError ?: submitError
@@ -488,12 +508,21 @@ private fun NexoShareMemoryDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     NexoMemoryShareVisibility.entries.forEach { option ->
+                        val optionAllowed = !isOriginalOnlyMe || option == NexoMemoryShareVisibility.ONLY_ME
                         FilterChip(
                             selected = visibility == option,
-                            onClick = { visibility = option },
+                            enabled = optionAllowed && !working,
+                            onClick = { if (optionAllowed) visibility = option },
                             label = { Text(option.label, maxLines = 1, softWrap = false) }
                         )
                     }
+                }
+                if (isOriginalOnlyMe) {
+                    Text(
+                        text = "This original post is set to Only Me, so it can only be shared with Only Me visibility unless you update the original post audience first.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },

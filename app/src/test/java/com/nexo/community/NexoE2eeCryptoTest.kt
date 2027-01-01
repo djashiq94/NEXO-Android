@@ -96,4 +96,19 @@ class NexoE2eeCryptoTest {
         assertEquals("🔒 Encrypted message", NexoE2eeCrypto.formatInboxPreview("nexo:e2ee:v1:abc:def"))
         assertEquals("Regular chat message", NexoE2eeCrypto.formatInboxPreview("Regular chat message"))
     }
+
+    @Test
+    fun safetyNumberUsesAsciiDigitsUnderNonAsciiLocale() {
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("bn", "BD"))
+            val alice = NexoE2eeCrypto.generateIdentityKeyPair()
+            val bob = NexoE2eeCrypto.generateIdentityKeyPair()
+            val safety = NexoE2eeCrypto.computeSafetyNumber("u1", alice.publicKeySpkiB64, "u2", bob.publicKeySpkiB64)
+            assertTrue(safety.split(" ").all { group -> group.length == 5 && group.all { it in '0'..'9' } })
+            assertTrue(alice.fingerprint.all { it in '0'..'9' || it in 'a'..'f' })
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
 }
