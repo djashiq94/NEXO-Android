@@ -56,6 +56,9 @@ Deno.serve(async (request: Request) => {
     if (message.message_type !== "text" || typeof message.body !== "string" || !message.body.trim()) {
       return jsonResponse({ error: "Only text messages can be translated." }, 400);
     }
+    if (message.body.trimStart().startsWith("nexo:e2ee:v1:")) {
+      return jsonResponse({ error: "End-to-end encrypted messages cannot be translated on the server." }, 400);
+    }
     if (message.body.length > MAX_TEXT_LENGTH) return jsonResponse({ error: "This message is too long to translate (maximum 5,000 characters)." }, 413);
 
     const detectedSource = /[\u0980-\u09FF]/u.test(message.body) ? "bn" : "en";

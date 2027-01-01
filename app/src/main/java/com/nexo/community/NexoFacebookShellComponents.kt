@@ -20,7 +20,9 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -64,6 +66,12 @@ enum class NexoQuickCreateAction(
         title = "Reel",
         subtitle = "Create and trim a short vertical video",
         icon = Icons.Default.PlayCircleOutline,
+        accent = Color(0xFFE11D48)
+    ),
+    LIVE_VIDEO(
+        title = "Live Video",
+        subtitle = "Go live with real-time comments and reactions",
+        icon = Icons.Default.LiveTv,
         accent = Color(0xFFE11D48)
     ),
     EVENT(
@@ -191,6 +199,8 @@ internal fun NexoFacebookMenuDrawerContent(
     onOpenSaved: () -> Unit,
     onOpenEvents: () -> Unit = {},
     onOpenPages: () -> Unit = {},
+    onOpenMemories: () -> Unit = {},
+    onOpenLiveVideo: () -> Unit = {},
     onOpenGlobalSearch: () -> Unit,
     onSelectThemeMode: (NexoThemeMode) -> Unit
 ) {
@@ -206,6 +216,18 @@ internal fun NexoFacebookMenuDrawerContent(
             icon = Icons.Default.Bookmark,
             tint = Color(0xFF9333EA),
             onClick = onOpenSaved
+        ),
+        NexoMenuShortcutCardModel(
+            title = "Memories",
+            icon = Icons.Default.History,
+            tint = Color(0xFF2563EB),
+            onClick = onOpenMemories
+        ),
+        NexoMenuShortcutCardModel(
+            title = "Live Video",
+            icon = Icons.Default.LiveTv,
+            tint = Color(0xFFE11D48),
+            onClick = onOpenLiveVideo
         ),
         NexoMenuShortcutCardModel(
             title = "Events",

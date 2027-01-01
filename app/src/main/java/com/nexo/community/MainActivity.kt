@@ -425,6 +425,9 @@ private fun NexoApp(
     var openEventsCreateInitially by remember { mutableStateOf(false) }
     var showPagesHub by rememberSaveable { mutableStateOf(false) }
     var openPagesCreateInitially by remember { mutableStateOf(false) }
+    var showMemoriesHub by rememberSaveable { mutableStateOf(false) }
+    var showLiveVideoHub by rememberSaveable { mutableStateOf(false) }
+    var openGoLiveInitially by remember { mutableStateOf(false) }
     var activeCommunityFeedGroup by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var showQuickCreateSheet by remember { mutableStateOf(false) }
 
@@ -435,6 +438,9 @@ private fun NexoApp(
         openEventsCreateInitially = false
         showPagesHub = false
         openPagesCreateInitially = false
+        showMemoriesHub = false
+        showLiveVideoHub = false
+        openGoLiveInitially = false
         activeCommunityFeedGroup = null
         showQuickCreateSheet = false
     }
@@ -789,6 +795,8 @@ private fun NexoApp(
         showSavedItems ||
         showEventsHub ||
         showPagesHub ||
+        showMemoriesHub ||
+        showLiveVideoHub ||
         activeCommunityFeedGroup != null
 
     val showAdaptiveMessages = useTwoPaneMessages &&
@@ -1181,6 +1189,15 @@ private fun NexoApp(
                 openPagesCreateInitially = false
             }
 
+            showMemoriesHub -> {
+                showMemoriesHub = false
+            }
+
+            showLiveVideoHub -> {
+                showLiveVideoHub = false
+                openGoLiveInitially = false
+            }
+
             activeCommunityFeedGroup != null -> {
                 activeCommunityFeedGroup = null
             }
@@ -1355,6 +1372,30 @@ private fun NexoApp(
                                 onOpenPages = {
                                     clearAllModalOverlays()
                                     showPagesHub = true
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
+                                },
+                                onOpenMemories = {
+                                    clearAllModalOverlays()
+                                    showMemoriesHub = true
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
+                                },
+                                onOpenLiveVideo = {
+                                    clearAllModalOverlays()
+                                    showLiveVideoHub = true
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1598,6 +1639,26 @@ private fun NexoApp(
                                 onBack = {
                                     showPagesHub = false
                                     openPagesCreateInitially = false
+                                }
+                            )
+                        } else if (showMemoriesHub) {
+                            NexoMemoriesScreen(
+                                currentUserId = saveableUiOwnerId,
+                                onBack = { showMemoriesHub = false },
+                                onOpenPost = { postId ->
+                                    showMemoriesHub = false
+                                    postNotificationTargetId = postId
+                                    selected = NexoTab.Home
+                                }
+                            )
+                        } else if (showLiveVideoHub) {
+                            NexoLiveVideoScreen(
+                                currentUserId = saveableUiOwnerId,
+                                openGoLiveInitially = openGoLiveInitially,
+                                onInitialGoLiveConsumed = { openGoLiveInitially = false },
+                                onBack = {
+                                    showLiveVideoHub = false
+                                    openGoLiveInitially = false
                                 }
                             )
                         } else if (activeCommunityFeedGroup != null) {
@@ -1953,6 +2014,16 @@ private fun NexoApp(
                                 NexoQuickCreateAction.POST -> navigateToTab(NexoTab.Home)
                                 NexoQuickCreateAction.STORY -> navigateToTab(NexoTab.Home)
                                 NexoQuickCreateAction.REEL -> navigateToTab(NexoTab.Videos)
+                                NexoQuickCreateAction.LIVE_VIDEO -> {
+                                    clearAllModalOverlays()
+                                    showLiveVideoHub = true
+                                    openGoLiveInitially = true
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                }
                                 NexoQuickCreateAction.EVENT -> {
                                     clearAllModalOverlays()
                                     showEventsHub = true
