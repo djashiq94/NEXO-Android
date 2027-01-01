@@ -126,15 +126,19 @@ data class NexoPrivateProfileDetailsUpdate(
 
 @Serializable
 data class NexoProfilePrivacyUpdate(
-    // Keep this payload aligned with the deployed public.profile_privacy
-    // columns. New privacy fields must be added only after their forward-only
-    // migration is validated and deployed.
+    // Aligned with all 18 user-editable columns deployed on public.profile_privacy.
+    // Keep all properties without default values so kotlinx.serialization always
+    // emits every column even when reverting to a default choice.
     @SerialName("profile_visibility")
     val profileVisibility: String,
     @SerialName("dob_visibility")
     val dobVisibility: String,
     @SerialName("friend_list_visibility")
     val friendListVisibility: String,
+    @SerialName("workplace_visibility")
+    val workplaceVisibility: String?,
+    @SerialName("education_visibility")
+    val educationVisibility: String?,
     @SerialName("online_status_visibility")
     val onlineStatusVisibility: String,
     @SerialName("last_active_visibility")
@@ -148,7 +152,19 @@ data class NexoProfilePrivacyUpdate(
     @SerialName("allow_username_discovery")
     val allowUsernameDiscovery: Boolean,
     @SerialName("profile_locked")
-    val profileLocked: Boolean
+    val profileLocked: Boolean,
+    @SerialName("default_post_visibility")
+    val defaultPostVisibility: String,
+    @SerialName("default_story_visibility")
+    val defaultStoryVisibility: String,
+    @SerialName("who_can_post_on_profile")
+    val whoCanPostOnProfile: String,
+    @SerialName("who_can_tag_me")
+    val whoCanTagMe: String,
+    @SerialName("review_profile_posts_before_appearing")
+    val reviewProfilePostsBeforeAppearing: Boolean,
+    @SerialName("review_tags_before_appearing")
+    val reviewTagsBeforeAppearing: Boolean
 )
 
 // =====================================================
