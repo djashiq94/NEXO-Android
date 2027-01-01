@@ -463,7 +463,11 @@ private fun NexoApp(
 
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    var dark by remember { mutableStateOf(systemDark) }
+    var themeMode by remember { mutableStateOf(NexoThemeMode.SYSTEM) }
+    val dark = themeMode.resolveIsDark(systemDark)
+    var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
+    var showSavedItems by rememberSaveable { mutableStateOf(false) }
+    var showQuickCreateSheet by remember { mutableStateOf(false) }
 
     var themeOwnerId by remember {
         mutableStateOf<String?>(null)
@@ -737,6 +741,8 @@ private fun NexoApp(
         selected = destination
         editingProfile = false
         editingPrivacySettings = false
+        showGlobalSearch = false
+        showSavedItems = false
         selectedMemberUserId = null
         selectedConversationId = null
         selectedConversationUserName = ""
@@ -748,21 +754,18 @@ private fun NexoApp(
         }
     }
 
-    val toggleTheme: () -> Unit = {
-        val newDarkMode = !dark
-        dark = newDarkMode
-        themeOwnerId?.let { accountId ->
-            themePreferences.edit()
-                .putBoolean("dark_mode_$accountId", newDarkMode)
-                .apply()
-        }
+    val selectThemeMode: (NexoThemeMode) -> Unit = { mode ->
+        themeMode = mode
+        NexoThemePreferences.save(themePreferences, themeOwnerId, mode, systemDark)
     }
 
     val showAdaptiveMessages = useTwoPaneMessages &&
         selected == NexoTab.Messages &&
         selectedMemberUserId == null &&
         legalDocument == null &&
-        !editingPrivacySettings
+        !editingPrivacySettings &&
+        !showGlobalSearch &&
+        !showSavedItems
 
     val messagesInboxContent: @Composable () -> Unit = {
         MessagesScreen(
@@ -911,6 +914,9 @@ private fun NexoApp(
                     val authenticatedUserId = authenticatedUser?.id
                     if (!authenticatedUserId.isNullOrBlank() && saveableUiOwnerId != authenticatedUserId) {
                         saveableUiOwnerId = authenticatedUserId
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                     }
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
                         NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email, sessionAccountSlotId)
@@ -924,11 +930,7 @@ private fun NexoApp(
                         themeOwnerId != accountId
                     ) {
                         themeOwnerId = accountId
-
-                        dark = themePreferences.getBoolean(
-                            "dark_mode_$accountId",
-                            systemDark
-                        )
+                        themeMode = NexoThemePreferences.load(themePreferences, accountId)
                     }
 
                     if (authUiState == AuthUiState.SignedIn) {
@@ -964,7 +966,10 @@ private fun NexoApp(
 
                     themeOwnerId = null
                     saveableUiOwnerId = null
-                    dark = systemDark
+                    themeMode = NexoThemeMode.SYSTEM
+                    showGlobalSearch = false
+                    showSavedItems = false
+                    showQuickCreateSheet = false
 
                     selected = NexoTab.Home
                     editingProfile = false
@@ -1109,16 +1114,29 @@ private fun NexoApp(
 
     BackHandler(
         enabled = authUiState == AuthUiState.SignedIn &&
-            selectedConversationId == null &&
             (
-                selectedMemberUserId != null ||
-                editingPrivacySettings ||
-                legalDocument != null ||
-                editingProfile ||
-                selected != NexoTab.Home
+                showGlobalSearch ||
+                showSavedItems ||
+                (
+                    selectedConversationId == null &&
+                    (
+                        selectedMemberUserId != null ||
+                        editingPrivacySettings ||
+                        legalDocument != null ||
+                        editingProfile ||
+                        selected != NexoTab.Home
+                    )
+                )
             )
     ) {
         when {
+            showGlobalSearch -> {
+                showGlobalSearch = false
+            }
+
+            showSavedItems -> {
+                showSavedItems = false
+            }
 
             selectedMemberUserId != null -> {
                 selectedMemberUserId = null
@@ -1163,6 +1181,9 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -1175,6 +1196,9 @@ private fun NexoApp(
                     editingPrivacySettings = false
                     selectedMemberUserId = null
                     selectedConversationId = null
+                    showGlobalSearch = false
+                    showSavedItems = false
+                    showQuickCreateSheet = false
                     onContinueAfterVerification()
                 }
             }
@@ -1191,6 +1215,9 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
+                        showGlobalSearch = false
+                        showSavedItems = false
+                        showQuickCreateSheet = false
                     },
                     onSwitchSavedAccount = onSwitchAccount
                 )
@@ -1250,145 +1277,43 @@ private fun NexoApp(
                     gesturesEnabled = selectedConversationId == null &&
                         selectedMemberUserId == null &&
                         legalDocument == null &&
-                        !editingPrivacySettings,
+                        !editingPrivacySettings &&
+                        !showGlobalSearch &&
+                        !showSavedItems,
                     drawerContent = {
                         ModalDrawerSheet {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 20.dp, vertical = 22.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.nexo_logo),
-                                    contentDescription = "NEXO",
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(56.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    "Your World. Your People.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "EXPLORE",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Discover)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Discover people") },
-                                    selected = selected == NexoTab.Discover,
-                                    icon = { Icon(Icons.Default.Explore, contentDescription = null) },
-                                    onClick = { navigateToTab(NexoTab.Discover) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Channels)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Broadcast channels") },
-                                    selected = selected == NexoTab.Channels,
-                                    icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-                                    onClick = { navigateToTab(NexoTab.Channels) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Friends)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Friends") },
-                                    selected = selected == NexoTab.Friends,
-                                    icon = { Icon(Icons.Default.People, contentDescription = null) },
-                                    onClick = { navigateToTab(NexoTab.Friends) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-
-                            NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            Text(
-                                "YOUR ACTIVITY",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (NexoDrawerDestinations.contains(NexoTab.Profile)) {
-                                NavigationDrawerItem(
-                                    label = { Text("My profile") },
-                                    selected = selected == NexoTab.Profile,
-                                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                    onClick = { navigateToTab(NexoTab.Profile) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                            if (NexoDrawerDestinations.contains(NexoTab.Messages)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Messages") },
-                                    selected = selected == NexoTab.Messages,
-                                    icon = { Icon(Icons.Default.Chat, contentDescription = null) },
-                                    badge = {
-                                        formatNexoUnreadBadgeCount(messageUnreadCount)?.let { badgeLabel ->
-                                            Badge { Text(badgeLabel) }
-                                        }
-                                    },
-                                    onClick = { navigateToTab(NexoTab.Messages) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Notifications)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Notifications") },
-                                    selected = selected == NexoTab.Notifications,
-                                    icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
-                                    badge = {
-                                        if (notificationUnreadCount > 0L) {
-                                            Badge {
-                                                Text(if (notificationUnreadCount > 99L) "99+" else notificationUnreadCount.toString())
-                                            }
-                                        }
-                                    },
-                                    onClick = { navigateToTab(NexoTab.Notifications) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-
-                            NexoDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            Text(
-                                "PREFERENCES",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (NexoDrawerSecondaryDestinations.contains(NexoTab.Settings)) {
-                                NavigationDrawerItem(
-                                    label = { Text("Settings & privacy") },
-                                    selected = selected == NexoTab.Settings,
-                                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = { navigateToTab(NexoTab.Settings) },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                            NavigationDrawerItem(
-                                label = { Text(if (dark) "Switch to light mode" else "Switch to dark mode") },
-                                selected = false,
-                                icon = {
-                                    Icon(
-                                        if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                        contentDescription = null
-                                    )
+                            NexoFacebookMenuDrawerContent(
+                                selectedTab = selected,
+                                messageUnreadCount = messageUnreadCount,
+                                notificationUnreadCount = notificationUnreadCount,
+                                themeMode = themeMode,
+                                onSelectTab = navigateToTab,
+                                onOpenSaved = {
+                                    showSavedItems = true
+                                    showGlobalSearch = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
                                 },
-                                onClick = toggleTheme,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                                onOpenGlobalSearch = {
+                                    showGlobalSearch = true
+                                    showSavedItems = false
+                                    selectedConversationId = null
+                                    legalDocument = null
+                                    editingProfile = false
+                                    editingPrivacySettings = false
+                                    selectedMemberUserId = null
+                                    coroutineScope.launch {
+                                        if (drawerState.isOpen) drawerState.close()
+                                    }
+                                },
+                                onSelectThemeMode = selectThemeMode
                             )
-                            Spacer(Modifier.height(12.dp))
                         }
                     }
                 ) {
@@ -1400,21 +1325,26 @@ private fun NexoApp(
                             (selectedConversationId == null || showAdaptiveMessages) &&
                             selectedMemberUserId == null &&
                             legalDocument == null &&
-                            !editingPrivacySettings
+                            !editingPrivacySettings &&
+                            !showGlobalSearch &&
+                            !showSavedItems
                         ) {
                             NexoTopBar(
                                 notificationUnreadCount = notificationUnreadCount,
                                 messageUnreadCount = messageUnreadCount,
+                                onCreate = { showQuickCreateSheet = true },
                                 onOpenMenu = { coroutineScope.launch { drawerState.open() } },
                                 onSearch = {
                                     val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
                                     NexoDiagnostics.actionResult(
                                         actionId,
                                         "navigated",
-                                        "destination=Discover"
+                                        "destination=GlobalSearch"
                                     )
-                                    selected = NexoTab.Discover
-                                    focusDiscoverSearch = true
+                                    showGlobalSearch = true
+                                    showSavedItems = false
+                                    selectedConversationId = null
+                                    legalDocument = null
                                     editingProfile = false
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
@@ -1430,7 +1360,9 @@ private fun NexoApp(
                             selectedMemberUserId == null &&
                             selectedConversationId == null &&
                             legalDocument == null &&
-                            !editingPrivacySettings
+                            !editingPrivacySettings &&
+                            !showGlobalSearch &&
+                            !showSavedItems
                         ) {
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1474,7 +1406,9 @@ private fun NexoApp(
                             selectedMemberUserId == null &&
                             (selectedConversationId == null || showAdaptiveMessages) &&
                             legalDocument == null &&
-                            !editingPrivacySettings
+                            !editingPrivacySettings &&
+                            !showGlobalSearch &&
+                            !showSavedItems
                         ) {
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface
@@ -1513,7 +1447,11 @@ private fun NexoApp(
                                 .weight(1f)
                                 .fillMaxSize()
                                 .padding(
-                                    if (selectedConversationId != null && !showAdaptiveMessages) {
+                                    if (
+                                        (selectedConversationId != null && !showAdaptiveMessages) ||
+                                        showGlobalSearch ||
+                                        showSavedItems
+                                    ) {
                                         PaddingValues(0.dp)
                                     } else {
                                         padding
@@ -1525,7 +1463,64 @@ private fun NexoApp(
                                 accountId = saveableUiOwnerId,
                                 tab = selected
                             ) {
-                        if (
+                        if (showGlobalSearch) {
+                            NexoGlobalSearchScreen(
+                                currentUserId = saveableUiOwnerId,
+                                onBack = { showGlobalSearch = false },
+                                onOpenPerson = { memberId ->
+                                    showGlobalSearch = false
+                                    selectedMemberUserId = memberId
+                                },
+                                onOpenPost = { postId ->
+                                    showGlobalSearch = false
+                                    postNotificationTargetId = postId
+                                    selected = NexoTab.Home
+                                },
+                                onOpenMarketplace = {
+                                    showGlobalSearch = false
+                                    selected = NexoTab.Marketplace
+                                },
+                                onOpenChannel = { channelId, channelTitle ->
+                                    showGlobalSearch = false
+                                    coroutineScope.launch {
+                                        val joined = try {
+                                            ChannelRepository.join(channelId)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            false
+                                        }
+                                        if (joined) {
+                                            selectedConversationId = channelId
+                                            selectedConversationUserName = channelTitle
+                                            selectedConversationOtherUserId = null
+                                            selectedConversationIsGroup = true
+                                            selectedConversationIsChannel = true
+                                        } else {
+                                            selected = NexoTab.Channels
+                                            snackbarHostState.showSnackbar("Open Channels to view $channelTitle.")
+                                        }
+                                    }
+                                }
+                            )
+                        } else if (showSavedItems) {
+                            NexoSavedItemsScreen(
+                                onBack = { showSavedItems = false },
+                                onOpenPost = { postId ->
+                                    showSavedItems = false
+                                    postNotificationTargetId = postId
+                                    selected = NexoTab.Home
+                                },
+                                onOpenMarketplace = {
+                                    showSavedItems = false
+                                    selected = NexoTab.Marketplace
+                                },
+                                onOpenReels = {
+                                    showSavedItems = false
+                                    selected = NexoTab.Videos
+                                }
+                            )
+                        } else if (
                             selected == NexoTab.Messages &&
                             selectedMemberUserId == null &&
                             legalDocument == null &&
@@ -1783,17 +1778,9 @@ private fun NexoApp(
                                         },
                                         darkMode = dark,
                                         onDarkModeChange = { newDarkMode ->
-
-                                            dark = newDarkMode
-
-                                            themeOwnerId?.let { accountId ->
-                                                themePreferences.edit()
-                                                    .putBoolean(
-                                                        "dark_mode_$accountId",
-                                                        newDarkMode
-                                                    )
-                                                    .apply()
-                                            }
+                                            selectThemeMode(
+                                                if (newDarkMode) NexoThemeMode.DARK else NexoThemeMode.LIGHT
+                                            )
                                         },
                                         onLogout = {
                                             if (!logoutInProgress) {
@@ -1857,6 +1844,21 @@ private fun NexoApp(
                     }
                         }
                     }
+                }
+                if (showQuickCreateSheet) {
+                    NexoQuickCreateSheet(
+                        onDismiss = { showQuickCreateSheet = false },
+                        onSelectAction = { action ->
+                            when (action) {
+                                NexoQuickCreateAction.POST -> navigateToTab(NexoTab.Home)
+                                NexoQuickCreateAction.STORY -> navigateToTab(NexoTab.Home)
+                                NexoQuickCreateAction.REEL -> navigateToTab(NexoTab.Videos)
+                                NexoQuickCreateAction.MARKETPLACE_LISTING -> navigateToTab(NexoTab.Marketplace)
+                                NexoQuickCreateAction.NEW_CHAT -> navigateToTab(NexoTab.Messages)
+                                NexoQuickCreateAction.GROUP -> navigateToTab(NexoTab.Groups)
+                            }
+                        }
+                    )
                 }
                 }
             }
@@ -2174,6 +2176,7 @@ private fun VerificationErrorScreen(
 private fun NexoTopBar(
     notificationUnreadCount: Long,
     messageUnreadCount: Long,
+    onCreate: () -> Unit,
     onSearch: () -> Unit,
     onNavigate: (NexoTab) -> Unit,
     onOpenMenu: () -> Unit
@@ -2197,12 +2200,18 @@ private fun NexoTopBar(
                 painter = painterResource(id = R.drawable.nexo_logo),
                 contentDescription = "NEXO",
                 modifier = Modifier
-                    .width(132.dp)
-                    .height(36.dp),
+                    .width(120.dp)
+                    .height(34.dp),
                 contentScale = ContentScale.Fit
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Spacer(Modifier.weight(1f))
+
+            NexoIconActionButton(
+                image = Icons.Default.AddCircleOutline,
+                contentDescription = "Create post, story, reel or listing",
+                onClick = onCreate
+            )
 
             NexoIconActionButton(
                 image = Icons.Default.Search,

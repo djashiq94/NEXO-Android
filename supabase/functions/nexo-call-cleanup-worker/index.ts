@@ -2,9 +2,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const CLOUDFLARE_API_TOKEN = Deno.env.get("CLOUDFLARE_API_TOKEN")!;
-const CLOUDFLARE_ACCOUNT_ID = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!;
-const CLOUDFLARE_REALTIMEKIT_APP_ID = Deno.env.get("CLOUDFLARE_REALTIMEKIT_APP_ID")!;
+const CLOUDFLARE_API_TOKEN = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+const CLOUDFLARE_ACCOUNT_ID =
+  Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "1861fb32a640006ee72b42dbcdbcc35a";
+const CLOUDFLARE_REALTIMEKIT_APP_ID =
+  Deno.env.get("CLOUDFLARE_REALTIMEKIT_APP_ID") || "29abb298-410e-4765-b9f9-04d9dc7ca92a";
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false },

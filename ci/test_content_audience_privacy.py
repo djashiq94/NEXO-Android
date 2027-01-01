@@ -118,14 +118,15 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
         self.assertIn("defaultPostVisibility = it", PRIVACY_UI)
         self.assertIn("defaultStoryVisibility = it", PRIVACY_UI)
 
-        # These controls are represented in the local privacy model/UI, but the
-        # destination profile_privacy table has not been migrated for them yet.
-        # Do not serialize unsupported columns into the deployed update payload.
+        # All 18 profile_privacy columns are deployed on the destination database;
+        # ensure PrivacySettingsScreen persists every control in NexoProfilePrivacyUpdate.
         payload = PRIVACY_UI.split("NexoProfilePrivacyUpdate(", 1)[1].split(")", 1)[0]
         for deployed_field in (
             "profileVisibility",
             "dobVisibility",
             "friendListVisibility",
+            "workplaceVisibility",
+            "educationVisibility",
             "onlineStatusVisibility",
             "lastActiveVisibility",
             "friendRequestPermission",
@@ -133,22 +134,17 @@ class ContentAudiencePrivacyTests(unittest.TestCase):
             "allowNameDiscovery",
             "allowUsernameDiscovery",
             "profileLocked",
-        ):
-            self.assertIn(f"{deployed_field} =", payload)
-        for pending_field in (
             "defaultPostVisibility",
             "defaultStoryVisibility",
             "whoCanPostOnProfile",
             "whoCanTagMe",
             "reviewProfilePostsBeforeAppearing",
             "reviewTagsBeforeAppearing",
-            "workplaceVisibility",
-            "educationVisibility",
         ):
-            self.assertNotIn(f"{pending_field} =", payload)
+            self.assertIn(f"{deployed_field} =", payload)
 
-        self.assertIn("hasPendingUnsupportedSettings", PRIVACY_UI)
-        self.assertIn("not yet available on the destination database", PRIVACY_UI)
+        self.assertNotIn("hasPendingUnsupportedSettings", PRIVACY_UI)
+        self.assertNotIn("not yet available on the destination database", PRIVACY_UI)
 
     def test_migration_has_no_destructive_data_or_storage_operations(self):
         lowered = MIGRATION.lower()

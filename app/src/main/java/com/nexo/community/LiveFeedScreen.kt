@@ -19,8 +19,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -173,6 +175,8 @@ fun LiveFeedScreen(
     var highlightedPostId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var backgroundStyle by remember { mutableStateOf<String?>(null) }
+    var composerFeeling by rememberSaveable { mutableStateOf<String?>(null) }
+    var composerLocation by rememberSaveable { mutableStateOf<String?>(null) }
     var visibility by remember { mutableStateOf("friends") }
     var defaultPostVisibility by remember { mutableStateOf("friends") }
     var defaultStoryVisibility by remember { mutableStateOf("friends") }
@@ -190,6 +194,7 @@ fun LiveFeedScreen(
         mutableStateOf(lastRequestedFeedScope == feedScope && savedFeedFirstVisibleIndex > 0)
     }
     var favoriteMemberIds by remember { mutableStateOf(emptySet<String>()) }
+    var savedPostIds by remember { mutableStateOf(emptySet<String>()) }
     var showResetFeedDialog by remember { mutableStateOf(false) }
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
@@ -463,6 +468,18 @@ fun LiveFeedScreen(
         loadHomeFriends()
     }
 
+    LaunchedEffect(posts.map { it.postId }) {
+        val visibleIds = posts.map { it.postId }.distinct()
+        if (visibleIds.isEmpty()) {
+            savedPostIds = emptySet()
+            return@LaunchedEffect
+        }
+        val result = SavedItemsRepository.loadSavedItemIds("post", visibleIds)
+        if (result.isSuccess) {
+            savedPostIds = result.getOrDefault(emptySet())
+        }
+    }
+
     // Resolve notification targets with the server's existing visibility rule,
     // then move the feed to the exact post and highlight it briefly.
     LaunchedEffect(highlightPostId) {
@@ -578,6 +595,8 @@ fun LiveFeedScreen(
                                 composerExpanded = false
                                 draft = ""
                                 backgroundStyle = null
+                                composerFeeling = null
+                                composerLocation = null
                                 selectedMediaUris = emptyList()
                             }) { Text("Clear") }
                         }
@@ -594,6 +613,20 @@ fun LiveFeedScreen(
                         minLines = if (composerExpanded) 3 else 1,
                         maxLines = if (composerExpanded) 6 else 2,
                         shape = MaterialTheme.shapes.medium
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    NexoPostComposerMetaRow(
+                        feeling = composerFeeling,
+                        location = composerLocation,
+                        enabled = !posting,
+                        onFeelingChanged = {
+                            composerFeeling = it
+                            if (it != null) composerExpanded = true
+                        },
+                        onLocationChanged = {
+                            composerLocation = it
+                            if (it != null) composerExpanded = true
+                        }
                     )
                     if (selectedMediaUris.isEmpty() && draft.length <= 280) {
                         Text(
@@ -724,6 +757,8 @@ fun LiveFeedScreen(
                                 val mediaToUpload = selectedMediaUris.toList()
                                 val caption = draft
                                 val selectedBackground = backgroundStyle
+                                val selectedFeeling = composerFeeling
+                                val selectedLocation = composerLocation
                                 val selectedCustomAudience = customPostAudienceIds.toSet()
                                 scope.launch {
                                     posting = true
@@ -735,22 +770,33 @@ fun LiveFeedScreen(
                                                     PostsRepository.createPostWithBackgroundCustom(
                                                         content = caption,
                                                         backgroundStyle = selectedBackground,
-                                                        viewerUserIds = selectedCustomAudience
+                                                        viewerUserIds = selectedCustomAudience,
+                                                        feelingActivity = selectedFeeling,
+                                                        locationName = selectedLocation
                                                     ).getOrThrow()
                                                 } else {
                                                     PostsRepository.createPostCustom(
                                                         content = caption,
-                                                        viewerUserIds = selectedCustomAudience
+                                                        viewerUserIds = selectedCustomAudience,
+                                                        feelingActivity = selectedFeeling,
+                                                        locationName = selectedLocation
                                                     ).getOrThrow()
                                                 }
                                             } else if (selectedBackground != null) {
                                                 PostsRepository.createPostWithBackground(
                                                     content = caption,
                                                     visibility = visibility,
-                                                    backgroundStyle = selectedBackground
+                                                    backgroundStyle = selectedBackground,
+                                                    feelingActivity = selectedFeeling,
+                                                    locationName = selectedLocation
                                                 ).getOrThrow()
                                             } else {
-                                                PostsRepository.createPost(caption, visibility).getOrThrow()
+                                                PostsRepository.createPost(
+                                                    content = caption,
+                                                    visibility = visibility,
+                                                    feelingActivity = selectedFeeling,
+                                                    locationName = selectedLocation
+                                                ).getOrThrow()
                                             }
                                         } else {
                                             val draftVisibility = if (visibility == "custom") "only_me" else visibility
@@ -776,6 +822,20 @@ fun LiveFeedScreen(
                                                     ).getOrThrow()
                                                     check(audienceSaved) { "Your custom audience could not be saved." }
                                                 }
+                                                if (selectedFeeling != null || selectedLocation != null) {
+                                                    val metaResult = PostsRepository.setPostMeta(
+                                                        postId = postId,
+                                                        feelingActivity = selectedFeeling,
+                                                        locationName = selectedLocation
+                                                    )
+                                                    if (metaResult.isFailure) {
+                                                        NexoDiagnostics.record(
+                                                            "post_meta_save_failed",
+                                                            "postId=$postId",
+                                                            metaResult.exceptionOrNull()
+                                                        )
+                                                    }
+                                                }
                                                 val published = PostsRepository.publishPostDraft(postId).getOrThrow()
                                                 check(published) { "Your post could not be published." }
                                             } catch (uploadError: Exception) {
@@ -787,6 +847,8 @@ fun LiveFeedScreen(
                                         }
                                         draft = ""
                                         backgroundStyle = null
+                                        composerFeeling = null
+                                        composerLocation = null
                                         selectedMediaUris = emptyList()
                                         customPostAudienceIds = emptySet()
                                         visibility = defaultPostVisibility
@@ -997,6 +1059,10 @@ fun LiveFeedScreen(
                     post = post,
                     isOwnPost = post.authorId == currentUserId,
                     isHighlighted = post.postId == highlightedPostId,
+                    isSaved = post.postId in savedPostIds,
+                    onSavedChanged = { savedNow ->
+                        savedPostIds = if (savedNow) savedPostIds + post.postId else savedPostIds - post.postId
+                    },
                     onOpenMemberProfile = onOpenMemberProfile,
                     isAuthorFavorite = post.authorId in favoriteMemberIds,
                     onToggleFavorite = {
@@ -1310,11 +1376,14 @@ fun LiveFeedScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LivePostCard(
     post: NexoPost,
     isOwnPost: Boolean,
     isHighlighted: Boolean,
+    isSaved: Boolean? = null,
+    onSavedChanged: ((Boolean) -> Unit)? = null,
     onOpenMemberProfile: (String) -> Unit = {},
     isAuthorFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
@@ -1332,15 +1401,18 @@ fun LivePostCard(
     onPinToggle: (Boolean) -> Unit = {}
 ) {
     var reactionMenu by remember(post.postId) { mutableStateOf(false) }
-    val reactionOptions = listOf(
-        "like" to "👍 Like",
-        "love" to "❤️ Love",
-        "care" to "🤗 Care",
-        "haha" to "😂 Haha",
-        "wow" to "😮 Wow",
-        "sad" to "😢 Sad",
-        "angry" to "😡 Angry"
-    )
+    var isPostSaved by remember(post.postId) { mutableStateOf(isSaved == true) }
+    var savingPost by remember(post.postId) { mutableStateOf(false) }
+    LaunchedEffect(post.postId, isSaved) {
+        if (isSaved != null) {
+            isPostSaved = isSaved
+        } else {
+            val lookup = SavedItemsRepository.loadSavedItemIds("post", listOf(post.postId))
+            if (lookup.isSuccess) {
+                isPostSaved = post.postId in lookup.getOrDefault(emptySet())
+            }
+        }
+    }
     var commentDialog by remember(post.postId) { mutableStateOf(false) }
     var commentDraft by remember(post.postId) { mutableStateOf("") }
     var replyingToComment by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
@@ -1619,6 +1691,14 @@ fun LivePostCard(
                     }
                 ) {
                     Text(post.authorName.ifBlank { "NEXO member" }, fontWeight = FontWeight.SemiBold)
+                    formatNexoPostMetaLine(post.feelingActivity, post.locationName)?.let { metaLine ->
+                        Text(
+                            text = metaLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
                     Text(
                         listOfNotNull(
                             post.username?.takeIf { it.isNotBlank() }?.let { "@$it" },
@@ -1645,6 +1725,36 @@ fun LivePostCard(
                         onClick = { deleteMenu = true }
                     )
                     DropdownMenu(expanded = deleteMenu, onDismissRequest = { deleteMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (isPostSaved) "Unsave post" else "Save post") },
+                            enabled = !savingPost,
+                            onClick = {
+                                deleteMenu = false
+                                if (!savingPost) {
+                                    scope.launch {
+                                        savingPost = true
+                                        val result = SavedItemsRepository.toggleSaved(
+                                            itemType = "post",
+                                            itemId = post.postId
+                                        )
+                                        if (result.isSuccess) {
+                                            val savedNow = result.getOrDefault(false)
+                                            isPostSaved = savedNow
+                                            onSavedChanged?.invoke(savedNow)
+                                            shareStatus = if (savedNow) {
+                                                "Saved to your Saved items."
+                                            } else {
+                                                "Removed from Saved items."
+                                            }
+                                        } else {
+                                            shareStatus = result.exceptionOrNull()?.message
+                                                ?: "Could not update saved state."
+                                        }
+                                        savingPost = false
+                                    }
+                                }
+                            }
+                        )
                         if (isOwnPost) {
                             NexoProfilePinMenuItem(
                                 canPinPost = canPinPost,
@@ -1822,41 +1932,13 @@ fun LivePostCard(
                 NexoLinearProgressIndicator(description = "Loading post media")
                 Spacer(Modifier.height(NexoSpacing.xs))
             }
-            if (postMedia.size > 1 && postMedia.all { it.mediaType == "image" }) {
-                postMedia.chunked(2).forEach { rowMedia ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                    ) {
-                        rowMedia.forEach { media ->
-                            SubcomposeAsyncImage(
-                                model = media.thumbnailSignedUrl ?: media.signedUrl,
-                                contentDescription = "Photo: ${media.fileName}",
-                                modifier = Modifier.weight(1f).aspectRatio(1f)
-                                    .clip(RoundedCornerShape(NexoRadii.small))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable(
-                                        onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
-                                        role = Role.Button
-                                    ) { openPostMedia(media) },
-                                contentScale = ContentScale.Crop,
-                                loading = {
-                                    NexoMediaLoadingPlaceholder(
-                                        modifier = Modifier.fillMaxSize(),
-                                        description = "Loading post photo"
-                                    )
-                                },
-                                error = {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            )
-                        }
-                        if (rowMedia.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                }
+            if (postMedia.isNotEmpty() && postMedia.all { it.mediaType == "image" && !it.signedUrl.isNullOrBlank() }) {
+                NexoPostPhotoCollage(
+                    photos = postMedia,
+                    onOpenPhoto = ::openPostMedia,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(NexoSpacing.xs))
             } else {
                 postMedia.forEach { media ->
                     if (media.mediaType == "image" && !media.signedUrl.isNullOrBlank()) {
@@ -1867,7 +1949,7 @@ fun LivePostCard(
                                 .clip(RoundedCornerShape(NexoRadii.small))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(
-                                    onClickLabel = "Open photo ${media.fileName?.takeIf { it.isNotBlank() } ?: "attachment"}",
+                                    onClickLabel = "Open photo ${media.fileName.takeIf { it.isNotBlank() } ?: "attachment"}",
                                     role = Role.Button
                                 ) { openPostMedia(media) },
                             contentScale = ContentScale.Crop,
@@ -1916,29 +1998,49 @@ fun LivePostCard(
                 horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    NexoTextButton(
-                        onClick = { reactionMenu = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    val activeReaction = remember(post.viewerReaction) {
+                        NexoReactionKind.fromKey(post.viewerReaction)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .combinedClickable(
+                                onClickLabel = if (activeReaction != null) "Remove ${activeReaction.label}" else "Like post",
+                                onLongClickLabel = "Choose a reaction",
+                                role = Role.Button,
+                                onClick = { onReact(activeReaction?.key ?: "like") },
+                                onLongClick = { reactionMenu = true }
+                            )
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val selectedReaction = reactionOptions.firstOrNull { it.first == post.viewerReaction }
                         Text(
-                            text = selectedReaction?.second?.substringBefore(' ') ?: "👍",
+                            text = activeReaction?.emoji ?: "👍",
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1
                         )
                         Spacer(Modifier.width(5.dp))
-                        Text(selectedReaction?.second?.substringAfter(' ') ?: "Like", maxLines = 1)
+                        Text(
+                            text = activeReaction?.label ?: "Like",
+                            color = activeReaction?.activeColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (activeReaction != null) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
                         if (post.reactionCount > 0) {
                             Spacer(Modifier.width(NexoSpacing.xxs))
-                            Text(post.reactionCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = post.reactionCount.toString(),
+                                color = activeReaction?.activeColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    NexoReactionPicker(
+                    NexoFloatingReactionDock(
                         visible = reactionMenu,
                         selectedReaction = post.viewerReaction,
-                        onDismiss = { reactionMenu = false },
-                        onSelect = onReact
+                        onSelect = onReact,
+                        onDismiss = { reactionMenu = false }
                     )
                 }
                 NexoTextButton(
@@ -2288,10 +2390,65 @@ fun LivePostCard(
     if (shareDialog) {
         NexoAlertDialog(
             onDismissRequest = { if (sharingToConversation == null) shareDialog = false },
-            title = { Text("Share post to conversation") },
+            title = { Text("Share post") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                    Text("The original post is shared by reference. Its audience and privacy settings still apply.")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (post.sharedPostId == null) {
+                            AssistChip(
+                                onClick = {
+                                    shareDialog = false
+                                    repostComment = ""
+                                    repostVisibility = "friends"
+                                    repostError = null
+                                    repostDialog = true
+                                },
+                                label = { Text("Repost", maxLines = 1) }
+                            )
+                        }
+                        AssistChip(
+                            onClick = {
+                                shareDialog = false
+                                storyShareCaption = ""
+                                storyShareVisibility = "friends"
+                                storyShareCustomAudienceIds = emptySet()
+                                storyShareCustomAudienceFriends = emptyList()
+                                storyShareAudienceLoading = false
+                                storyShareError = null
+                                storyShareDialog = true
+                            },
+                            label = { Text("Story", maxLines = 1) }
+                        )
+                        AssistChip(
+                            enabled = !savingPost,
+                            onClick = {
+                                scope.launch {
+                                    savingPost = true
+                                    val result = SavedItemsRepository.toggleSaved("post", post.postId)
+                                    if (result.isSuccess) {
+                                        val savedNow = result.getOrDefault(false)
+                                        isPostSaved = savedNow
+                                        onSavedChanged?.invoke(savedNow)
+                                        shareStatus = if (savedNow) "Saved to your Saved items." else "Removed from Saved items."
+                                        shareDialog = false
+                                    } else {
+                                        shareError = result.exceptionOrNull()?.message ?: "Could not update saved state."
+                                    }
+                                    savingPost = false
+                                }
+                            },
+                            label = { Text(if (isPostSaved) "Saved" else "Save", maxLines = 1) }
+                        )
+                    }
+                    NexoDivider()
+                    Text(
+                        "Send in Messenger · original audience and privacy settings still apply.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (shareLoading) {
                         NexoLoadingState(message = "Loading conversations…", modifier = Modifier.fillMaxWidth())
                     }

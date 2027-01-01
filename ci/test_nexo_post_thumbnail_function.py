@@ -72,7 +72,9 @@ def main() -> None:
     normalized_cleanup = cleanup_worker.replace(" ", "").replace("\\n", "")
     assert "thumbnail_storage_bucket,thumbnail_storage_path" in normalized_cleanup, "deleted-post cleanup must include thumbnail objects"
     assert "postMediaPaths.push(item.thumbnail_storage_path)" in cleanup_worker
-    assert feed_screen.count("model = media.thumbnailSignedUrl ?: media.signedUrl") == 2, "both feed photo layouts must prefer thumbnails"
+    feed_collage = (ROOT / "app" / "src" / "main" / "java" / "com" / "nexo" / "community" / "NexoFeedFacebookComponents.kt").read_text(encoding="utf-8")
+    assert "model = media.thumbnailSignedUrl ?: media.signedUrl" in feed_screen, "feed mixed-media photo layout must prefer thumbnails"
+    assert "model = media.thumbnailSignedUrl ?: media.signedUrl" in feed_collage, "feed collage photo layout must prefer thumbnails"
     assert "if (media.signedUrl.isNullOrBlank())" in feed_screen, "full media viewer must continue requiring the original signed URL"
     print("Trusted post-thumbnail processor and service-role registration guards passed.")
 
