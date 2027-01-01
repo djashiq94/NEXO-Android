@@ -101,6 +101,7 @@ fun GroupsScreen(
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
+    var activeFeedGroup by remember { mutableStateOf<NexoGroupSummary?>(null) }
 
     suspend fun loadGroupsNow() {
         groupsLoading = true
@@ -206,6 +207,21 @@ fun GroupsScreen(
         }
     }
 
+    activeFeedGroup?.let { feedGroup ->
+        NexoCommunityGroupFeedScreen(
+            group = feedGroup,
+            onBack = { activeFeedGroup = null },
+            onOpenGroupChat = {
+                activeFeedGroup = null
+                onOpenGroup(
+                    feedGroup.conversation.id,
+                    feedGroup.conversation.title ?: "NEXO Group"
+                )
+            }
+        )
+        return
+    }
+
     Column(
         Modifier.fillMaxSize().padding(NexoSpacing.md).nexoResponsiveWidth(maxWidth = 1080.dp),
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
@@ -264,6 +280,7 @@ fun GroupsScreen(
                                 onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
+                                onOpenFeed = { activeFeedGroup = it },
                                 onOpen = { group ->
                                     onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
                                 }
@@ -345,6 +362,7 @@ fun GroupsScreen(
                                 onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
+                                onOpenFeed = { activeFeedGroup = it },
                                 onOpen = { group ->
                                     onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
                                 }
@@ -459,6 +477,7 @@ private fun GroupListSectionContent(
     onRetry: () -> Unit,
     onLeave: (NexoGroupSummary) -> Unit,
     onManage: (NexoGroupSummary) -> Unit,
+    onOpenFeed: (NexoGroupSummary) -> Unit,
     onOpen: (NexoGroupSummary) -> Unit
 ) {
     Column(
@@ -492,6 +511,7 @@ private fun GroupListSectionContent(
                     groupPhotoUrls = groupPhotoUrls,
                     onLeave = onLeave,
                     onManage = onManage,
+                    onOpenFeed = onOpenFeed,
                     onOpen = onOpen
                 )
             }
@@ -554,6 +574,7 @@ private fun GroupListContent(
     groupPhotoUrls: Map<String, String>,
     onLeave: (NexoGroupSummary) -> Unit,
     onManage: (NexoGroupSummary) -> Unit,
+    onOpenFeed: (NexoGroupSummary) -> Unit,
     onOpen: (NexoGroupSummary) -> Unit
 ) {
     if (groups.isEmpty()) {
@@ -608,9 +629,14 @@ private fun GroupListContent(
                             )
                         }
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().padding(top = NexoSpacing.xs),
                             horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                         ) {
+                            NexoOutlinedActionButton(
+                                text = "Feed",
+                                onClick = { onOpenFeed(group) },
+                                modifier = Modifier.weight(1f)
+                            )
                             NexoOutlinedActionButton(
                                 text = "Manage",
                                 onClick = { onManage(group) },
@@ -619,7 +645,7 @@ private fun GroupListContent(
                             NexoPrimaryButton(
                                 text = "Open chat",
                                 onClick = { onOpen(group) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.15f)
                             )
                         }
                     }
