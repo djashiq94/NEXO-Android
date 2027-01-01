@@ -1063,7 +1063,10 @@ fun MessagesScreen(
                                     )
                                 }
                                 Text(
-                                    conversation.lastMessage?.takeIf { it.isNotBlank() } ?: "No messages yet",
+                                    conversation.lastMessage
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { NexoE2eeCrypto.formatInboxPreview(it) }
+                                        ?: "No messages yet",
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
