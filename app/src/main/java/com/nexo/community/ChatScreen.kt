@@ -857,6 +857,7 @@ fun ChatScreen(
         if (!NexoE2eeCrypto.isEncryptedEnvelope(text)) return text
         return e2eeSession?.decryptForDisplay(text) ?: NexoE2eeCrypto.UNDECRYPTABLE_PLACEHOLDER
     }
+    val e2eeContext = LocalContext.current
     suspend fun refreshE2eeSession(force: Boolean = false): Result<NexoE2eeSessionContext?> {
         if (isGroupConversation || isBroadcastChannel) {
             e2eeSession = null
@@ -873,7 +874,7 @@ fun ChatScreen(
         if (!force && e2eeLoaded && current != null && e2eeLoadError == null && (nowMs - e2eeLastFetchedAtMs) < 10_000L) {
             return Result.success(current)
         }
-        val loaded = E2eeRepository.loadConversationSession(context, conversationId, uid)
+        val loaded = E2eeRepository.loadConversationSession(e2eeContext, conversationId, uid)
         loaded.onSuccess { session ->
             e2eeSession = session
             e2eeLoaded = true

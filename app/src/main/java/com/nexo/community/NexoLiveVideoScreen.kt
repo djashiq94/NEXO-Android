@@ -64,7 +64,7 @@ fun NexoLiveVideoScreen(
     var pendingGoLiveActive by rememberSaveable(currentUserId) { mutableStateOf(false) }
     var pendingGoLiveTitle by rememberSaveable(currentUserId) { mutableStateOf("") }
     var pendingGoLiveDescription by rememberSaveable(currentUserId) { mutableStateOf("") }
-    var pendingGoLiveVisibilityKey by rememberSaveable(currentUserId) { mutableStateOf(NexoLiveVisibility.FRIENDS.rpcValue) }
+    var pendingGoLiveVisibility by rememberSaveable(currentUserId) { mutableStateOf(NexoLiveVisibility.FRIENDS) }
     var pendingHostRejoinStreamId by rememberSaveable(currentUserId) { mutableStateOf<String?>(null) }
     var commentsTarget by remember(currentUserId) { mutableStateOf<NexoLiveStreamItem?>(null) }
 
@@ -190,7 +190,7 @@ fun NexoLiveVideoScreen(
         val wasGoLive = pendingGoLiveActive
         val title = pendingGoLiveTitle
         val desc = pendingGoLiveDescription
-        val visKey = pendingGoLiveVisibilityKey
+        val vis = pendingGoLiveVisibility
         val rejoinId = pendingHostRejoinStreamId
         pendingGoLiveActive = false
         pendingHostRejoinStreamId = null
@@ -200,7 +200,7 @@ fun NexoLiveVideoScreen(
                 wasGoLive -> startBroadcastNow(
                     title = title,
                     description = desc,
-                    visibility = NexoLiveVisibility.fromKey(visKey)
+                    visibility = vis
                 )
                 !rejoinId.isNullOrBlank() -> joinStreamNow(rejoinId, isHost = true)
             }
@@ -585,7 +585,7 @@ fun NexoLiveVideoScreen(
                     pendingHostRejoinStreamId = null
                     pendingGoLiveTitle = title
                     pendingGoLiveDescription = description
-                    pendingGoLiveVisibilityKey = visibility.rpcValue
+                    pendingGoLiveVisibility = visibility
                     pendingGoLiveActive = true
                     broadcastPermissionLauncher.launch(
                         arrayOf(
