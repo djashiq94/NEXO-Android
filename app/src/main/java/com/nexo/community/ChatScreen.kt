@@ -3720,6 +3720,27 @@ fun ChatScreen(
                 }
 
                 else -> {
+                    val bubbleInputs = remember(messages.toList()) {
+                        messages.map { msg ->
+                            NexoBubbleGroupingInput(
+                                id = msg.id,
+                                senderId = msg.senderId,
+                                createdAt = msg.createdAt.orEmpty(),
+                                isDeleted = msg.deletedAt != null,
+                                isSystem = msg.messageType == "system"
+                            )
+                        }
+                    }
+                    val bubblePositions = remember(bubbleInputs) {
+                        computeNexoMessageBubblePositions(bubbleInputs)
+                    }
+                    val readMessageIds = messageReceipts.entries
+                        .filter { it.value.readAt != null }
+                        .map { it.key }
+                        .toSet()
+                    val latestSeenOutgoingMessageId = remember(bubbleInputs, currentUserId, readMessageIds) {
+                        findLatestSeenOutgoingMessageId(bubbleInputs, currentUserId, readMessageIds)
+                    }
                     Column(modifier = Modifier.fillMaxSize()) {
                         NexoChatHistoryPaginationStatus(
                             olderMessagesLoadError = olderMessagesLoadError,
@@ -3735,7 +3756,7 @@ fun ChatScreen(
                             horizontal = 14.dp,
                             vertical = 16.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
                             item(key = "nexo_profile_intro") {
@@ -3756,7 +3777,7 @@ fun ChatScreen(
                                     ) {
                                         if (!profile?.profilePhotoUrl.isNullOrBlank()) {
                                             AsyncImage(
-                                                model = profile?.profilePhotoUrl,
+                                                model = profile.profilePhotoUrl,
                                                 contentDescription = "$profileName profile photo",
                                                 modifier = Modifier.size(88.dp).clip(RoundedCornerShape(44.dp)),
                                                 contentScale = ContentScale.Crop
@@ -3806,6 +3827,11 @@ fun ChatScreen(
 
                             val isMine =
                                 message.senderId == currentUserId
+                            val bubblePosition = bubblePositions[message.id] ?: NexoBubblePosition.SINGLE
+                            val topTurnSpacing = if (
+                                bubblePosition == NexoBubblePosition.SINGLE ||
+                                bubblePosition == NexoBubblePosition.TOP
+                            ) 6.dp else 0.dp
 
                             val sharedPostId = message.sharedPostId.takeIf {
                                 message.messageType == "post_share"
@@ -3854,6 +3880,21 @@ fun ChatScreen(
                                     else -> "✓"
                                 }
 
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = topTurnSpacing)
+                            ) {
+                            NexoSwipeToReplyContainer(
+                                enabled = !isBroadcastChannel || canPublishChannel,
+                                onReplyTriggered = {
+                                    replyingToMessage = message
+                                    editingMessage = null
+                                    selectedActionMessage = null
+                                    selectedReactionMessage = null
+                                    selectedReactionAnchor = messageReactionAnchors[message.id]
+                                }
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = if (isMine) {
@@ -3876,35 +3917,6 @@ fun ChatScreen(
                                 }
                                 Column(
                                     modifier = Modifier
-                                        .pointerInput(message.id, currentUserId) {
-                                            val replyThreshold = 72.dp.toPx()
-                                            var dragDistance = 0f
-                                            var replyTriggered = false
-                                            detectHorizontalDragGestures(
-                                                onHorizontalDrag = { change, dragAmount ->
-                                                    dragDistance += dragAmount
-                                                    if (!replyTriggered && dragDistance >= replyThreshold &&
-                                                        (!isBroadcastChannel || canPublishChannel)
-                                                    ) {
-                                                        replyTriggered = true
-                                                        change.consume()
-                                                        replyingToMessage = message
-                                                        editingMessage = null
-                                                        selectedActionMessage = null
-                                                        selectedReactionMessage = null
-                                                        selectedReactionAnchor = messageReactionAnchors[message.id]
-                                                    }
-                                                },
-                                                onDragEnd = {
-                                                    dragDistance = 0f
-                                                    replyTriggered = false
-                                                },
-                                                onDragCancel = {
-                                                    dragDistance = 0f
-                                                    replyTriggered = false
-                                                }
-                                            )
-                                        }
                                         .onGloballyPositioned { coordinates ->
                                             val position = coordinates.positionInWindow()
                                             val estimatedPickerWidth = with(density) { 360.dp.roundToPx() }
@@ -3935,24 +3947,11 @@ fun ChatScreen(
                                         .widthIn(max = 300.dp)
                                         .background(
                                             color = if (isMine) ownBubbleColor else otherBubbleColor,
-                                            shape = RoundedCornerShape(
-                                                topStart = 17.dp,
-                                                topEnd = 17.dp,
-                                                bottomStart = if (isMine) {
-                                                    17.dp
-                                                } else {
-                                                    4.dp
-                                                },
-                                                bottomEnd = if (isMine) {
-                                                    4.dp
-                                                } else {
-                                                    17.dp
-                                                }
-                                            )
+                                            shape = nexoMessageBubbleShape(isMine, bubblePosition)
                                         )
                                         .padding(
                                             horizontal = 14.dp,
-                                            vertical = 12.dp
+                                            vertical = 10.dp
                                         )
                                 ) {
                                     if (showGroupSenderLabel) {
@@ -4407,6 +4406,19 @@ fun ChatScreen(
                                     }
                                 }
                             }
+                            }
+                            if (isMine && message.id == latestSeenOutgoingMessageId) {
+                                val seenDisplayName = if (isGroupConversation) {
+                                    "Seen"
+                                } else {
+                                    memberNickname.takeIf { it.isNotBlank() } ?: otherUserName
+                                }
+                                NexoSeenAvatarIndicator(
+                                    avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+                                    displayName = seenDisplayName
+                                )
+                            }
+                            }
                         }
                     }
                     }
@@ -4490,18 +4502,13 @@ fun ChatScreen(
 
         if (typingUsers.isNotEmpty()) {
             val typingCount = typingUsers.size
-            Text(
-                if (isGroupConversation) {
-                    if (typingCount == 1) "1 member is typing…"
-                    else "$typingCount members are typing…"
-                } else "${memberNickname.takeIf { it.isNotBlank() } ?: otherUserName} is typing…",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(start = 18.dp, end = 18.dp, top = NexoSpacing.xxs, bottom = 2.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall
-            )
+            val typingLabel = if (isGroupConversation) {
+                if (typingCount == 1) "1 member is typing…"
+                else "$typingCount members are typing…"
+            } else {
+                "${memberNickname.takeIf { it.isNotBlank() } ?: otherUserName} is typing…"
+            }
+            NexoMessengerTypingBubble(label = typingLabel)
         }
 
         if ((!isBroadcastChannel || canPublishChannel) && isRecordingVoice) {

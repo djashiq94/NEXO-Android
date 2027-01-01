@@ -490,15 +490,13 @@ fun MessagesScreen(
         }
     }
 
-    val filteredConversations = filterNexoConversations(conversations, searchQuery)
-        .let { rows ->
-            when (inboxFilter) {
-                "unread" -> rows.filter { it.unreadCount > 0 }
-                "groups" -> rows.filter { it.conversationType != "direct" }
-                "priority" -> rows.filter { it.conversationId in priorityConversationIds }
-                else -> rows
-            }
-        }
+    val selectedInboxFilter = NexoInboxFilter.fromKey(inboxFilter, showArchived)
+    val unreadConversationCount = conversations.count { it.unreadCount > 0 }
+    val filteredConversations = filterNexoInboxConversations(
+        conversations = filterNexoConversations(conversations, searchQuery),
+        filter = selectedInboxFilter,
+        priorityConversationIds = priorityConversationIds
+    )
 
     Column(
         modifier = Modifier
@@ -545,39 +543,19 @@ fun MessagesScreen(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = NexoSpacing.md),
-            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-        ) {
-            FilterChip(
-                selected = !showArchived && inboxFilter == "all",
-                onClick = { showArchived = false; inboxFilter = "all" },
-                label = { Text("All") }
-            )
-            FilterChip(
-                selected = !showArchived && inboxFilter == "priority",
-                onClick = { showArchived = false; inboxFilter = "priority" },
-                label = { Text("Priority") }
-            )
-            FilterChip(
-                selected = !showArchived && inboxFilter == "unread",
-                onClick = { showArchived = false; inboxFilter = "unread" },
-                label = { Text("Unread") }
-            )
-            FilterChip(
-                selected = !showArchived && inboxFilter == "groups",
-                onClick = { showArchived = false; inboxFilter = "groups" },
-                label = { Text("Groups") }
-            )
-            FilterChip(
-                selected = showArchived,
-                onClick = { showArchived = true; inboxFilter = "all" },
-                label = { Text("Archived") }
-            )
-        }
+        NexoMessengerFilterChipsRow(
+            selectedFilter = selectedInboxFilter,
+            unreadConversationCount = unreadConversationCount,
+            onSelectFilter = { selected ->
+                if (selected == NexoInboxFilter.ARCHIVED) {
+                    showArchived = true
+                    inboxFilter = "all"
+                } else {
+                    showArchived = false
+                    inboxFilter = selected.key
+                }
+            }
+        )
 
         NexoOutlinedTextField(
             value = searchQuery,
