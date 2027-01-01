@@ -22,6 +22,8 @@ class NexoPagesTest {
         assertEquals("dhaka-runners", suggestNexoPageHandleFromName("  Dhaka Runners!!  "))
         assertEquals("nexo_creators.2027", normalizeNexoPageHandle("NEXO_Creators.2027"))
         assertEquals(40, normalizeNexoPageHandle("a".repeat(60)).length)
+        assertEquals("my-", sanitizeNexoPageHandleInput("my-"))
+        assertEquals("my-page-", sanitizeNexoPageHandleInput("My Page "))
     }
 
     @Test
@@ -49,10 +51,30 @@ class NexoPagesTest {
         assertNotNull(
             validateNexoPageDraft(
                 name = "NEXO Builders",
+                handle = "---",
+                category = "Community",
+                bio = "",
+                websiteUrl = "",
+                locationText = ""
+            )
+        )
+        assertNotNull(
+            validateNexoPageDraft(
+                name = "NEXO Builders",
                 handle = "nexo-builders",
                 category = "Community",
                 bio = "",
                 websiteUrl = "javascript:alert(1)",
+                locationText = ""
+            )
+        )
+        assertNotNull(
+            validateNexoPageDraft(
+                name = "NEXO Builders",
+                handle = "nexo-builders",
+                category = "Community",
+                bio = "",
+                websiteUrl = "https://",
                 locationText = ""
             )
         )

@@ -85,23 +85,36 @@ fun parseNexoEventDateTimeInput(
     }
 }
 
+fun computeNexoTonightEventPreset(
+    now: LocalDateTime = LocalDateTime.now()
+): LocalDateTime {
+    val tonightSevenPm = now.withHour(19).withMinute(0).withSecond(0).withNano(0)
+    val oneHourFromNow = now.plusHours(1).withSecond(0).withNano(0)
+    return if (oneHourFromNow.isAfter(tonightSevenPm)) oneHourFromNow else tonightSevenPm
+}
+
 fun validateNexoEventDraft(
     title: String,
     description: String,
     locationText: String,
     isOnline: Boolean,
-    startsAtIso: String?
+    startsAtIso: String?,
+    endsAtIso: String? = null
 ): String? {
     val cleanTitle = title.trim()
     val cleanDesc = description.trim()
     val cleanLoc = locationText.trim()
+    val normalizedStart = startsAtIso?.let(::parseNexoEventDateTimeInput)
+    val normalizedEnd = endsAtIso?.takeIf { it.isNotBlank() }?.let(::parseNexoEventDateTimeInput)
     return when {
         cleanTitle.length !in 2..120 -> "Event title must be between 2 and 120 characters."
         cleanDesc.length > 3000 -> "Description must be 3,000 characters or fewer."
         cleanLoc.length > 160 -> "Location must be 160 characters or fewer."
-        !isOnline && cleanLoc.length > 160 -> "Location must be 160 characters or fewer."
-        startsAtIso.isNullOrBlank() || parseNexoEventDateTimeInput(startsAtIso) == null ->
-            "Enter a valid start date and time (YYYY-MM-DD HH:mm)."
+        normalizedStart == null -> "Enter a valid start date and time (YYYY-MM-DD HH:mm)."
+        !endsAtIso.isNullOrBlank() && normalizedEnd == null ->
+            "Enter a valid end date and time (YYYY-MM-DD HH:mm)."
+        normalizedEnd != null && Instant.parse(normalizedEnd).isBefore(Instant.parse(normalizedStart)) ->
+            "Event end time cannot be before start time."
         else -> null
     }
 }
@@ -111,6 +124,15 @@ fun formatNexoEventDateTime(
     zoneId: ZoneId = ZoneId.systemDefault()
 ): String {
     if (iso.isNullOrBlank()) return "Date TBD"
+    val instant = parseNexoEventInstant(iso) ?: return iso.take(16).replace('T', ' ')
+    return NexoDisplayEventDateTimeFormatter.format(instant.atZone(zoneId))
+}
+
+fun formatNexoLocalTimestamp(
+    iso: String?,
+    zoneId: ZoneId = ZoneId.systemDefault()
+): String? {
+    if (iso.isNullOrBlank()) return null
     val instant = parseNexoEventInstant(iso) ?: return iso.take(16).replace('T', ' ')
     return NexoDisplayEventDateTimeFormatter.format(instant.atZone(zoneId))
 }
@@ -219,13 +241,15 @@ object EventsRepository {
             description = description,
             locationText = locationText,
             isOnline = isOnline,
-            startsAtIso = startsAtIso
+            startsAtIso = startsAtIso,
+            endsAtIso = endsAtIso
         )
         if (validationError != null) {
             return Result.failure(IllegalArgumentException(validationError))
         }
         val normalizedStart = parseNexoEventDateTimeInput(startsAtIso)
             ?: return Result.failure(IllegalArgumentException("Enter a valid start date and time."))
+        val normalizedEnd = endsAtIso?.takeIf { it.isNotBlank() }?.let(::parseNexoEventDateTimeInput)
         val eventId = NexoSupabase.client.postgrest.rpc(
             "nexo_events_create",
             buildJsonObject {
@@ -234,10 +258,10 @@ object EventsRepository {
                 put("p_location_text", locationText.trim())
                 put("p_is_online", isOnline)
                 put("p_starts_at", normalizedStart)
-                if (endsAtIso.isNullOrBlank()) {
+                if (normalizedEnd == null) {
                     put("p_ends_at", JsonNull)
                 } else {
-                    put("p_ends_at", endsAtIso)
+                    put("p_ends_at", normalizedEnd)
                 }
                 put("p_visibility", visibility.visibilityKey)
                 if (groupId.isNullOrBlank()) {

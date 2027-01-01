@@ -83,7 +83,8 @@ fun GroupsScreen(
     createGroup: suspend (String, String?) -> Unit = { title, description ->
         GroupRepository.createGroup(title, description)
         Unit
-    }
+    },
+    onOpenGroupFeed: ((NexoGroupSummary) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
@@ -101,7 +102,10 @@ fun GroupsScreen(
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
-    var activeFeedGroup by remember { mutableStateOf<NexoGroupSummary?>(null) }
+    var activeFeedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeFeedGroup = remember(activeFeedGroupId, groups) {
+        activeFeedGroupId?.let { id -> groups.firstOrNull { it.conversation.id == id } }
+    }
 
     suspend fun loadGroupsNow() {
         groupsLoading = true
@@ -207,19 +211,30 @@ fun GroupsScreen(
         }
     }
 
-    activeFeedGroup?.let { feedGroup ->
-        NexoCommunityGroupFeedScreen(
-            group = feedGroup,
-            onBack = { activeFeedGroup = null },
-            onOpenGroupChat = {
-                activeFeedGroup = null
-                onOpenGroup(
-                    feedGroup.conversation.id,
-                    feedGroup.conversation.title ?: "NEXO Group"
-                )
-            }
-        )
-        return
+    val openFeed: (NexoGroupSummary) -> Unit = { group ->
+        if (onOpenGroupFeed != null) {
+            onOpenGroupFeed(group)
+        } else {
+            activeFeedGroupId = group.conversation.id
+        }
+    }
+
+    if (onOpenGroupFeed == null) {
+        activeFeedGroup?.let { feedGroup ->
+            NexoCommunityGroupFeedScreen(
+                group = feedGroup,
+                fullScreenInsets = false,
+                onBack = { activeFeedGroupId = null },
+                onOpenGroupChat = {
+                    activeFeedGroupId = null
+                    onOpenGroup(
+                        feedGroup.conversation.id,
+                        feedGroup.conversation.title ?: "NEXO Group"
+                    )
+                }
+            )
+            return
+        }
     }
 
     Column(
@@ -280,7 +295,7 @@ fun GroupsScreen(
                                 onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
-                                onOpenFeed = { activeFeedGroup = it },
+                                onOpenFeed = openFeed,
                                 onOpen = { group ->
                                     onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
                                 }
@@ -362,7 +377,7 @@ fun GroupsScreen(
                                 onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
                                 onLeave = { leaveTarget = it },
                                 onManage = { manageTarget = it },
-                                onOpenFeed = { activeFeedGroup = it },
+                                onOpenFeed = openFeed,
                                 onOpen = { group ->
                                     onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
                                 }
@@ -632,21 +647,27 @@ private fun GroupListContent(
                             Modifier.fillMaxWidth().padding(top = NexoSpacing.xs),
                             horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                         ) {
-                            NexoOutlinedActionButton(
-                                text = "Feed",
+                            OutlinedButton(
                                 onClick = { onOpenFeed(group) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            NexoOutlinedActionButton(
-                                text = "Manage",
+                                modifier = Modifier.weight(0.9f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text("Feed", maxLines = 1, softWrap = false)
+                            }
+                            OutlinedButton(
                                 onClick = { onManage(group) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            NexoPrimaryButton(
-                                text = "Open chat",
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text("Manage", maxLines = 1, softWrap = false)
+                            }
+                            Button(
                                 onClick = { onOpen(group) },
-                                modifier = Modifier.weight(1.15f)
-                            )
+                                modifier = Modifier.weight(1.25f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text("Open chat", maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }

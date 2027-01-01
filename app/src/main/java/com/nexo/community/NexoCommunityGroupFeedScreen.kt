@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ThumbUpOffAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,6 +40,7 @@ import kotlinx.coroutines.launch
 fun NexoCommunityGroupFeedScreen(
     group: NexoGroupSummary,
     currentUserId: String? = PostsRepository.currentUserId(),
+    fullScreenInsets: Boolean = true,
     onBack: () -> Unit,
     onOpenGroupChat: () -> Unit
 ) {
@@ -48,7 +48,7 @@ fun NexoCommunityGroupFeedScreen(
     val groupId = group.conversation.id
     val groupTitle = group.conversation.title?.takeIf { it.isNotBlank() } ?: "NEXO Group"
 
-    var settings by remember(groupId) {
+    var settings by remember(groupId, currentUserId) {
         mutableStateOf(
             NexoCommunityGroupSettings(
                 conversationId = groupId,
@@ -58,20 +58,25 @@ fun NexoCommunityGroupFeedScreen(
             )
         )
     }
-    var selectedTab by rememberSaveable(groupId) { mutableStateOf(NexoGroupFeedTab.DISCUSSION) }
-    var posts by remember(groupId) { mutableStateOf<List<NexoCommunityGroupPost>>(emptyList()) }
-    var loading by remember(groupId) { mutableStateOf(true) }
-    var errorMessage by remember(groupId) { mutableStateOf<String?>(null) }
-    var statusBanner by remember(groupId) { mutableStateOf<String?>(null) }
-    var working by remember(groupId) { mutableStateOf(false) }
+    var loadedSettingsForKey by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
+    var selectedTab by rememberSaveable(groupId, currentUserId) { mutableStateOf(NexoGroupFeedTab.DISCUSSION) }
+    var refreshNonce by remember(groupId, currentUserId) { mutableIntStateOf(0) }
+    var posts by remember(groupId, currentUserId) { mutableStateOf<List<NexoCommunityGroupPost>>(emptyList()) }
+    var loading by remember(groupId, currentUserId) { mutableStateOf(true) }
+    var errorMessage by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
+    var statusBanner by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
+    var working by remember(groupId, currentUserId) { mutableStateOf(false) }
+    var inFlightReactionPostIds by remember(groupId, currentUserId) { mutableStateOf<Set<String>>(emptySet()) }
 
-    var draftContent by rememberSaveable(groupId) { mutableStateOf("") }
-    var draftAnnouncement by rememberSaveable(groupId) { mutableStateOf(false) }
+    var draftContent by rememberSaveable(groupId, currentUserId) { mutableStateOf("") }
+    var draftAnnouncement by rememberSaveable(groupId, currentUserId) { mutableStateOf(false) }
 
-    var showRulesDialog by remember(groupId) { mutableStateOf(false) }
-    var commentsTarget by remember(groupId) { mutableStateOf<NexoCommunityGroupPost?>(null) }
-    var deleteTarget by remember(groupId) { mutableStateOf<NexoCommunityGroupPost?>(null) }
-    var reactionPickerPostId by remember(groupId) { mutableStateOf<String?>(null) }
+    var showRulesDialog by rememberSaveable(groupId, currentUserId) { mutableStateOf(false) }
+    var rulesSubmitError by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
+    var commentsTarget by remember(groupId, currentUserId) { mutableStateOf<NexoCommunityGroupPost?>(null) }
+    var deleteTarget by remember(groupId, currentUserId) { mutableStateOf<NexoCommunityGroupPost?>(null) }
+    var deleteError by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
+    var reactionPickerPostId by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
 
     val effectiveRole = settings.myRole.ifBlank { group.myRole }
     val isAdmin = effectiveRole.equals("admin", ignoreCase = true)
@@ -79,18 +84,28 @@ fun NexoCommunityGroupFeedScreen(
 
     BackHandler(onBack = onBack)
 
-    suspend fun refreshFeed(loadSettingsFirst: Boolean = false) {
+    val settingsKey = "$groupId:${currentUserId.orEmpty()}"
+
+    LaunchedEffect(groupId, currentUserId, selectedTab, refreshNonce) {
         loading = true
         errorMessage = null
         try {
-            if (loadSettingsFirst) {
-                CommunityGroupFeedRepository.loadSettings(groupId).onSuccess {
-                    settings = it
-                }
+            if (loadedSettingsForKey != settingsKey) {
+                CommunityGroupFeedRepository.loadSettings(groupId)
+                    .onSuccess {
+                        settings = it
+                        loadedSettingsForKey = settingsKey
+                    }
+                    .onFailure { err ->
+                        errorMessage = err.message ?: "Group settings could not be loaded."
+                    }
             }
             val effectiveTab = if (
                 selectedTab == NexoGroupFeedTab.PENDING &&
-                !shouldShowNexoGroupPendingTab(settings.myRole.ifBlank { group.myRole }, settings.requirePostApproval)
+                !shouldShowNexoGroupPendingTab(
+                    settings.myRole.ifBlank { group.myRole },
+                    settings.requirePostApproval
+                )
             ) {
                 selectedTab = NexoGroupFeedTab.DISCUSSION
                 NexoGroupFeedTab.DISCUSSION
@@ -109,12 +124,8 @@ fun NexoCommunityGroupFeedScreen(
         }
     }
 
-    var loadedSettingsForGroupId by remember(groupId) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(groupId, selectedTab) {
-        val shouldLoadSettings = loadedSettingsForGroupId != groupId
-        refreshFeed(loadSettingsFirst = shouldLoadSettings)
-        loadedSettingsForGroupId = groupId
+    fun requestRefresh() {
+        refreshNonce += 1
     }
 
     fun publishPost() {
@@ -136,14 +147,18 @@ fun NexoCommunityGroupFeedScreen(
                 ).onSuccess { created ->
                     draftContent = ""
                     draftAnnouncement = false
-                    if (created.approvalStatus == "pending") {
+                    val nextTab = if (created.approvalStatus == "pending") {
                         statusBanner = "Your post was submitted for group admin approval."
-                        selectedTab = NexoGroupFeedTab.PENDING
+                        NexoGroupFeedTab.PENDING
                     } else {
                         statusBanner = "Published to $groupTitle."
-                        selectedTab = NexoGroupFeedTab.DISCUSSION
+                        NexoGroupFeedTab.DISCUSSION
                     }
-                    refreshFeed(loadSettingsFirst = false)
+                    if (selectedTab != nextTab) {
+                        selectedTab = nextTab
+                    } else {
+                        requestRefresh()
+                    }
                 }.onFailure { err ->
                     errorMessage = err.message ?: "Could not publish group post."
                 }
@@ -155,7 +170,12 @@ fun NexoCommunityGroupFeedScreen(
         }
     }
 
-    fun performModeration(post: NexoCommunityGroupPost, action: NexoGroupModerationAction) {
+    fun performModeration(
+        post: NexoCommunityGroupPost,
+        action: NexoGroupModerationAction,
+        onError: ((String) -> Unit)? = null,
+        onSuccessExtra: (() -> Unit)? = null
+    ) {
         if (working) return
         scope.launch {
             working = true
@@ -171,10 +191,16 @@ fun NexoCommunityGroupFeedScreen(
                             NexoGroupModerationAction.UNPIN -> "Post unpinned."
                             NexoGroupModerationAction.DELETE -> "Post removed."
                         }
-                        refreshFeed(loadSettingsFirst = false)
+                        onSuccessExtra?.invoke()
+                        requestRefresh()
                     }
                     .onFailure { err ->
-                        errorMessage = err.message ?: "Moderation action failed."
+                        val msg = err.message ?: "Moderation action failed."
+                        if (onError != null) {
+                            onError(msg)
+                        } else {
+                            errorMessage = msg
+                        }
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -185,6 +211,8 @@ fun NexoCommunityGroupFeedScreen(
     }
 
     fun reactToPost(postId: String, reaction: String) {
+        if (postId in inFlightReactionPostIds) return
+        inFlightReactionPostIds = inFlightReactionPostIds + postId
         scope.launch {
             try {
                 CommunityGroupFeedRepository.toggleReaction(postId, reaction)
@@ -196,15 +224,25 @@ fun NexoCommunityGroupFeedScreen(
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } finally {
+                inFlightReactionPostIds = inFlightReactionPostIds - postId
             }
         }
     }
 
-    Column(
-        modifier = Modifier
+    val containerModifier = if (fullScreenInsets) {
+        Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-    ) {
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    } else {
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    }
+
+    Column(modifier = containerModifier) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 1.dp
@@ -228,7 +266,8 @@ fun NexoCommunityGroupFeedScreen(
                     )
                     Text(
                         text = buildString {
-                            append("${group.memberCount} members")
+                            val memberWord = if (group.memberCount == 1) "member" else "members"
+                            append("${group.memberCount} $memberWord")
                             append(" · ")
                             append(effectiveRole.replaceFirstChar { it.uppercase() })
                             if (settings.requirePostApproval) {
@@ -241,7 +280,10 @@ fun NexoCommunityGroupFeedScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(onClick = { showRulesDialog = true }) {
+                IconButton(onClick = {
+                    rulesSubmitError = null
+                    showRulesDialog = true
+                }) {
                     Icon(
                         Icons.Default.Gavel,
                         contentDescription = if (isAdmin) "Group rules and moderation settings" else "Group rules"
@@ -436,6 +478,10 @@ fun NexoCommunityGroupFeedScreen(
                         isPinned = post.isPinned
                     )
                     val activeReaction = NexoReactionKind.fromKey(post.viewerReaction)
+                    val reactionInFlight = post.postId in inFlightReactionPostIds
+                    val formattedTime = remember(post.createdAt) {
+                        formatNexoLocalTimestamp(post.createdAt)
+                    }
 
                     NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -485,7 +531,7 @@ fun NexoCommunityGroupFeedScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    post.createdAt?.take(16)?.replace('T', ' ')?.let { stamp ->
+                                    formattedTime?.let { stamp ->
                                         Text(
                                             text = stamp,
                                             style = MaterialTheme.typography.labelSmall,
@@ -521,7 +567,10 @@ fun NexoCommunityGroupFeedScreen(
                                 if (capabilities.canDelete) {
                                     IconButton(
                                         enabled = !working,
-                                        onClick = { deleteTarget = post }
+                                        onClick = {
+                                            deleteError = null
+                                            deleteTarget = post
+                                        }
                                     ) {
                                         Icon(
                                             Icons.Default.Delete,
@@ -576,12 +625,15 @@ fun NexoCommunityGroupFeedScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .combinedClickable(
+                                                    enabled = !reactionInFlight,
                                                     onClick = {
                                                         val targetReaction = activeReaction?.key ?: "like"
                                                         reactToPost(post.postId, targetReaction)
                                                     },
                                                     onLongClick = {
-                                                        reactionPickerPostId = post.postId
+                                                        if (!reactionInFlight) {
+                                                            reactionPickerPostId = post.postId
+                                                        }
                                                     }
                                                 )
                                                 .padding(vertical = 8.dp),
@@ -674,11 +726,18 @@ fun NexoCommunityGroupFeedScreen(
             initialRequireApproval = settings.requirePostApproval,
             initialRules = settings.groupRules,
             working = working,
-            onDismiss = { if (!working) showRulesDialog = false },
+            submitError = rulesSubmitError,
+            onClearError = { rulesSubmitError = null },
+            onDismiss = {
+                if (!working) {
+                    showRulesDialog = false
+                    rulesSubmitError = null
+                }
+            },
             onSave = { requireApproval, rulesText ->
                 scope.launch {
                     working = true
-                    errorMessage = null
+                    rulesSubmitError = null
                     try {
                         CommunityGroupFeedRepository.updateSettings(
                             conversationId = groupId,
@@ -689,10 +748,12 @@ fun NexoCommunityGroupFeedScreen(
                                 requirePostApproval = requireApproval,
                                 groupRules = sanitizeNexoGroupRules(rulesText)
                             )
+                            loadedSettingsForKey = settingsKey
                             showRulesDialog = false
+                            rulesSubmitError = null
                             statusBanner = "Group moderation settings saved."
                         }.onFailure { err ->
-                            errorMessage = err.message ?: "Could not save group settings."
+                            rulesSubmitError = err.message ?: "Could not save group settings."
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -723,16 +784,29 @@ fun NexoCommunityGroupFeedScreen(
     deleteTarget?.let { targetPost ->
         NexoConfirmationDialog(
             visible = true,
-            onDismiss = { if (!working) deleteTarget = null },
+            onDismiss = {
+                if (!working) {
+                    deleteTarget = null
+                    deleteError = null
+                }
+            },
             title = "Delete group post?",
             message = "This removes the post from the group discussion feed.",
             confirmLabel = "Delete",
             dismissLabel = "Cancel",
             destructive = true,
             loading = working,
+            errorMessage = deleteError,
             onConfirm = {
-                deleteTarget = null
-                performModeration(targetPost, NexoGroupModerationAction.DELETE)
+                performModeration(
+                    post = targetPost,
+                    action = NexoGroupModerationAction.DELETE,
+                    onError = { msg -> deleteError = msg },
+                    onSuccessExtra = {
+                        deleteTarget = null
+                        deleteError = null
+                    }
+                )
             }
         )
     }
@@ -764,11 +838,13 @@ private fun NexoGroupRulesAndModerationDialog(
     initialRequireApproval: Boolean,
     initialRules: String,
     working: Boolean,
+    submitError: String?,
+    onClearError: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (Boolean, String) -> Unit
 ) {
-    var requireApproval by remember(initialRequireApproval) { mutableStateOf(initialRequireApproval) }
-    var rules by remember(initialRules) { mutableStateOf(initialRules) }
+    var requireApproval by rememberSaveable(initialRequireApproval) { mutableStateOf(initialRequireApproval) }
+    var rules by rememberSaveable(initialRules) { mutableStateOf(initialRules) }
 
     NexoAlertDialog(
         onDismissRequest = onDismiss,
@@ -782,6 +858,9 @@ private fun NexoGroupRulesAndModerationDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                submitError?.let { err ->
+                    NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
+                }
                 if (isAdmin) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -802,13 +881,21 @@ private fun NexoGroupRulesAndModerationDialog(
                         }
                         Switch(
                             checked = requireApproval,
-                            onCheckedChange = { requireApproval = it },
+                            onCheckedChange = {
+                                onClearError()
+                                requireApproval = it
+                            },
                             enabled = !working
                         )
                     }
                     NexoOutlinedTextField(
                         value = rules,
-                        onValueChange = { if (it.length <= 2000) rules = it },
+                        onValueChange = {
+                            if (it.length <= 2000) {
+                                onClearError()
+                                rules = it
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         maxLines = 6,
@@ -859,7 +946,7 @@ private fun NexoGroupPostCommentsDialog(
     var loading by remember(post.postId) { mutableStateOf(true) }
     var submitting by remember(post.postId) { mutableStateOf(false) }
     var errorMessage by remember(post.postId) { mutableStateOf<String?>(null) }
-    var draft by remember(post.postId) { mutableStateOf("") }
+    var draft by rememberSaveable(post.postId) { mutableStateOf("") }
 
     suspend fun reload() {
         loading = true
@@ -878,7 +965,7 @@ private fun NexoGroupPostCommentsDialog(
     LaunchedEffect(post.postId) { reload() }
 
     NexoAlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!submitting) onDismiss() },
         title = { Text("Comments") },
         text = {
             Column(
@@ -968,7 +1055,7 @@ private fun NexoGroupPostCommentsDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(enabled = !submitting, onClick = onDismiss) {
                 Text("Close")
             }
         }

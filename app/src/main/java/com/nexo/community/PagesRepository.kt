@@ -28,16 +28,19 @@ val NexoPageCategories: List<String> = listOf(
 )
 
 private val NexoPageHandlePattern = Regex("^[a-z0-9_.-]{3,40}$")
-private val NexoPageWebsitePattern = Regex("^https?://.+", RegexOption.IGNORE_CASE)
+private val NexoPageHandleAlnumPattern = Regex("[a-z0-9]")
+private val NexoPageWebsitePattern = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
 
-fun normalizeNexoPageHandle(raw: String): String =
-    raw.trim()
-        .lowercase(Locale.US)
+/** Live-typing sanitizer that preserves trailing hyphens so users can type slug handles naturally. */
+fun sanitizeNexoPageHandleInput(raw: String): String =
+    raw.lowercase(Locale.US)
         .replace(Regex("\\s+"), "-")
         .replace(Regex("[^a-z0-9_.-]"), "")
         .replace(Regex("-{2,}"), "-")
-        .trim('-')
         .take(40)
+
+fun normalizeNexoPageHandle(raw: String): String =
+    sanitizeNexoPageHandleInput(raw.trim()).trim('-').take(40)
 
 fun suggestNexoPageHandleFromName(name: String): String =
     normalizeNexoPageHandle(name)
@@ -58,12 +61,12 @@ fun validateNexoPageDraft(
     val cleanLocation = locationText.trim()
     return when {
         cleanName.length !in 2..80 -> "Page name must be between 2 and 80 characters."
-        !NexoPageHandlePattern.matches(cleanHandle) ->
-            "Handle must be 3–40 lowercase letters, numbers, dots, underscores, or hyphens."
+        !NexoPageHandlePattern.matches(cleanHandle) || !NexoPageHandleAlnumPattern.containsMatchIn(cleanHandle) ->
+            "Handle must be 3–40 lowercase letters, numbers, dots, underscores, or hyphens (with at least one letter or number)."
         cleanCategory.length !in 2..60 -> "Choose a category between 2 and 60 characters."
         cleanBio.length > 1000 -> "Bio must be 1,000 characters or fewer."
         cleanWebsite.isNotEmpty() && (cleanWebsite.length > 240 || !NexoPageWebsitePattern.matches(cleanWebsite)) ->
-            "Website must start with http:// or https:// (max 240 characters)."
+            "Website must be a valid http:// or https:// URL (max 240 characters)."
         cleanLocation.length > 120 -> "Location must be 120 characters or fewer."
         else -> null
     }
@@ -158,7 +161,7 @@ object PagesRepository {
         limit: Int = 30,
         offset: Int = 0
     ): Result<List<NexoPageItem>> = try {
-        val cleanSearch = search?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanSearch = search?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
         val rows = NexoSupabase.client.postgrest.rpc(
             "nexo_pages_list",
             buildJsonObject {
@@ -218,11 +221,16 @@ object PagesRepository {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        Result.failure(
-            IllegalStateException(
-                nexoUserMessage(error.message, "Page could not be created.")
-            )
-        )
+        val raw = error.message.orEmpty()
+        val lower = raw.lowercase(Locale.US)
+        val friendly = when {
+            lower.contains("pages_handle_lower_uidx") || lower.contains("23505") || lower.contains("duplicate key") ->
+                "That @handle is already taken. Try a different handle."
+            lower.contains("maximum 10 active pages") ->
+                "You can have up to 10 active Pages per account."
+            else -> nexoUserMessage(raw, "Page could not be created.")
+        }
+        Result.failure(IllegalStateException(friendly))
     }
 
     suspend fun toggleFollow(pageId: String): Result<NexoPageFollowResult> = try {

@@ -419,6 +419,26 @@ private fun NexoApp(
         NexoDiagnostics.record("screen_visible", "screen=${selected.name}")
     }
 
+    var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
+    var showSavedItems by rememberSaveable { mutableStateOf(false) }
+    var showEventsHub by rememberSaveable { mutableStateOf(false) }
+    var openEventsCreateInitially by remember { mutableStateOf(false) }
+    var showPagesHub by rememberSaveable { mutableStateOf(false) }
+    var openPagesCreateInitially by remember { mutableStateOf(false) }
+    var activeCommunityFeedGroup by remember { mutableStateOf<NexoGroupSummary?>(null) }
+    var showQuickCreateSheet by remember { mutableStateOf(false) }
+
+    val clearAllModalOverlays: () -> Unit = {
+        showGlobalSearch = false
+        showSavedItems = false
+        showEventsHub = false
+        openEventsCreateInitially = false
+        showPagesHub = false
+        openPagesCreateInitially = false
+        activeCommunityFeedGroup = null
+        showQuickCreateSheet = false
+    }
+
     startupAppUpdate?.let { update ->
         NexoAlertDialog(
             onDismissRequest = { startupAppUpdate = null },
@@ -432,6 +452,7 @@ private fun NexoApp(
             confirmButton = {
                 NexoTextButton(onClick = {
                     startupAppUpdate = null
+                    clearAllModalOverlays()
                     selected = NexoTab.Settings
                 }) { Text("Open updater") }
             },
@@ -445,6 +466,7 @@ private fun NexoApp(
     // resolve the target conversation, including when the app was on Home.
     LaunchedEffect(notificationConversationId) {
         if (notificationConversationId != null) {
+            clearAllModalOverlays()
             conversationToOpenFromNotification = notificationConversationId
             selected = NexoTab.Messages
         }
@@ -452,26 +474,23 @@ private fun NexoApp(
 
     LaunchedEffect(openNotificationsRequested) {
         if (openNotificationsRequested) {
+            clearAllModalOverlays()
             selected = NexoTab.Notifications
             onNotificationTabRequestHandled()
         }
     }
 
     LaunchedEffect(openCallHistoryRequested) {
-        if (openCallHistoryRequested) selected = NexoTab.Messages
+        if (openCallHistoryRequested) {
+            clearAllModalOverlays()
+            selected = NexoTab.Messages
+        }
     }
 
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var themeMode by remember { mutableStateOf(NexoThemeMode.SYSTEM) }
     val dark = themeMode.resolveIsDark(systemDark)
-    var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
-    var showSavedItems by rememberSaveable { mutableStateOf(false) }
-    var showEventsHub by rememberSaveable { mutableStateOf(false) }
-    var openEventsCreateInitially by remember { mutableStateOf(false) }
-    var showPagesHub by rememberSaveable { mutableStateOf(false) }
-    var openPagesCreateInitially by remember { mutableStateOf(false) }
-    var showQuickCreateSheet by remember { mutableStateOf(false) }
 
     var themeOwnerId by remember {
         mutableStateOf<String?>(null)
@@ -527,6 +546,7 @@ private fun NexoApp(
     // from the previous account cannot survive account recreation.
     val activeAccountSlotId = NexoSupabase.activeAccountSlotId()
     LaunchedEffect(activeAccountSlotId) {
+        clearAllModalOverlays()
         conversationToOpenFromNotification = null
         selectedMemberUserId = null
         selectedConversationId = null
@@ -588,6 +608,9 @@ private fun NexoApp(
         val destination = notificationTargetDestination ?: return@LaunchedEffect
         if (authUiState != AuthUiState.SignedIn) return@LaunchedEffect
 
+        if (destination != NexoPushDestination.None) {
+            clearAllModalOverlays()
+        }
         when (destination) {
             is NexoPushDestination.Profile -> selectedMemberUserId = destination.userId
             is NexoPushDestination.Post -> {
@@ -745,12 +768,7 @@ private fun NexoApp(
         selected = destination
         editingProfile = false
         editingPrivacySettings = false
-        showGlobalSearch = false
-        showSavedItems = false
-        showEventsHub = false
-        openEventsCreateInitially = false
-        showPagesHub = false
-        openPagesCreateInitially = false
+        clearAllModalOverlays()
         selectedMemberUserId = null
         selectedConversationId = null
         selectedConversationUserName = ""
@@ -767,15 +785,18 @@ private fun NexoApp(
         NexoThemePreferences.save(themePreferences, themeOwnerId, mode, systemDark)
     }
 
+    val hasFullScreenHubOverlay = showGlobalSearch ||
+        showSavedItems ||
+        showEventsHub ||
+        showPagesHub ||
+        activeCommunityFeedGroup != null
+
     val showAdaptiveMessages = useTwoPaneMessages &&
         selected == NexoTab.Messages &&
         selectedMemberUserId == null &&
         legalDocument == null &&
         !editingPrivacySettings &&
-        !showGlobalSearch &&
-        !showSavedItems &&
-        !showEventsHub &&
-        !showPagesHub
+        !hasFullScreenHubOverlay
 
     val messagesInboxContent: @Composable () -> Unit = {
         MessagesScreen(
@@ -924,13 +945,7 @@ private fun NexoApp(
                     val authenticatedUserId = authenticatedUser?.id
                     if (!authenticatedUserId.isNullOrBlank() && saveableUiOwnerId != authenticatedUserId) {
                         saveableUiOwnerId = authenticatedUserId
-                        showGlobalSearch = false
-                        showSavedItems = false
-                        showEventsHub = false
-                        openEventsCreateInitially = false
-                        showPagesHub = false
-                        openPagesCreateInitially = false
-                        showQuickCreateSheet = false
+                        clearAllModalOverlays()
                     }
                     if (!authenticatedUserId.isNullOrBlank() && rememberedAccountId != authenticatedUserId) {
                         NexoSupabase.rememberCurrentAccount(authenticatedUserId, authenticatedUser.email, sessionAccountSlotId)
@@ -981,13 +996,7 @@ private fun NexoApp(
                     themeOwnerId = null
                     saveableUiOwnerId = null
                     themeMode = NexoThemeMode.SYSTEM
-                    showGlobalSearch = false
-                    showSavedItems = false
-                    showEventsHub = false
-                    openEventsCreateInitially = false
-                    showPagesHub = false
-                    openPagesCreateInitially = false
-                    showQuickCreateSheet = false
+                    clearAllModalOverlays()
 
                     selected = NexoTab.Home
                     editingProfile = false
@@ -1009,7 +1018,8 @@ private fun NexoApp(
                     // Do not leave the app on an infinite "Restoring your NEXO session" screen.
                     // A refresh can fail transiently; if a usable local session still exists,
                     // continue into the app and let the SDK retry refresh in the background.
-                    if (sessionSupabaseClient.auth.currentSessionOrNull() != null) {
+                    val localSession = sessionSupabaseClient.auth.currentSessionOrNull()
+                    if (localSession != null) {
                         NexoDiagnostics.record("auth_restore_refresh_failed_with_local_session")
                         try {
                             evaluateMfaGate()
@@ -1026,6 +1036,12 @@ private fun NexoApp(
 
                         if (!isCurrentSessionOwner()) {
                             return@collect
+                        }
+
+                        val localUserId = localSession.user?.id
+                        if (!localUserId.isNullOrBlank() && saveableUiOwnerId != localUserId) {
+                            saveableUiOwnerId = localUserId
+                            clearAllModalOverlays()
                         }
                     } else {
                         if (!isCurrentSessionOwner()) {
@@ -1133,10 +1149,7 @@ private fun NexoApp(
     BackHandler(
         enabled = authUiState == AuthUiState.SignedIn &&
             (
-                showGlobalSearch ||
-                showSavedItems ||
-                showEventsHub ||
-                showPagesHub ||
+                hasFullScreenHubOverlay ||
                 (
                     selectedConversationId == null &&
                     (
@@ -1166,6 +1179,10 @@ private fun NexoApp(
             showPagesHub -> {
                 showPagesHub = false
                 openPagesCreateInitially = false
+            }
+
+            activeCommunityFeedGroup != null -> {
+                activeCommunityFeedGroup = null
             }
 
             selectedMemberUserId != null -> {
@@ -1211,13 +1228,7 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
-                        showGlobalSearch = false
-                        showSavedItems = false
-                        showEventsHub = false
-                        openEventsCreateInitially = false
-                        showPagesHub = false
-                        openPagesCreateInitially = false
-                        showQuickCreateSheet = false
+                        clearAllModalOverlays()
                         onPasswordRecoveryCompleted()
                     }
                 )
@@ -1230,13 +1241,7 @@ private fun NexoApp(
                     editingPrivacySettings = false
                     selectedMemberUserId = null
                     selectedConversationId = null
-                    showGlobalSearch = false
-                    showSavedItems = false
-                    showEventsHub = false
-                    openEventsCreateInitially = false
-                    showPagesHub = false
-                    openPagesCreateInitially = false
-                    showQuickCreateSheet = false
+                    clearAllModalOverlays()
                     onContinueAfterVerification()
                 }
             }
@@ -1253,13 +1258,7 @@ private fun NexoApp(
                         editingPrivacySettings = false
                         selectedMemberUserId = null
                         selectedConversationId = null
-                        showGlobalSearch = false
-                        showSavedItems = false
-                        showEventsHub = false
-                        openEventsCreateInitially = false
-                        showPagesHub = false
-                        openPagesCreateInitially = false
-                        showQuickCreateSheet = false
+                        clearAllModalOverlays()
                     },
                     onSwitchSavedAccount = onSwitchAccount
                 )
@@ -1320,10 +1319,7 @@ private fun NexoApp(
                         selectedMemberUserId == null &&
                         legalDocument == null &&
                         !editingPrivacySettings &&
-                        !showGlobalSearch &&
-                        !showSavedItems &&
-                        !showEventsHub &&
-                        !showPagesHub,
+                        !hasFullScreenHubOverlay,
                     drawerContent = {
                         ModalDrawerSheet {
                             NexoFacebookMenuDrawerContent(
@@ -1333,12 +1329,8 @@ private fun NexoApp(
                                 themeMode = themeMode,
                                 onSelectTab = navigateToTab,
                                 onOpenSaved = {
+                                    clearAllModalOverlays()
                                     showSavedItems = true
-                                    showGlobalSearch = false
-                                    showEventsHub = false
-                                    openEventsCreateInitially = false
-                                    showPagesHub = false
-                                    openPagesCreateInitially = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1349,12 +1341,8 @@ private fun NexoApp(
                                     }
                                 },
                                 onOpenEvents = {
+                                    clearAllModalOverlays()
                                     showEventsHub = true
-                                    openEventsCreateInitially = false
-                                    showPagesHub = false
-                                    openPagesCreateInitially = false
-                                    showSavedItems = false
-                                    showGlobalSearch = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1365,12 +1353,8 @@ private fun NexoApp(
                                     }
                                 },
                                 onOpenPages = {
+                                    clearAllModalOverlays()
                                     showPagesHub = true
-                                    openPagesCreateInitially = false
-                                    showEventsHub = false
-                                    openEventsCreateInitially = false
-                                    showSavedItems = false
-                                    showGlobalSearch = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1381,12 +1365,8 @@ private fun NexoApp(
                                     }
                                 },
                                 onOpenGlobalSearch = {
+                                    clearAllModalOverlays()
                                     showGlobalSearch = true
-                                    showSavedItems = false
-                                    showEventsHub = false
-                                    openEventsCreateInitially = false
-                                    showPagesHub = false
-                                    openPagesCreateInitially = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1410,10 +1390,7 @@ private fun NexoApp(
                             selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings &&
-                            !showGlobalSearch &&
-                            !showSavedItems &&
-                            !showEventsHub &&
-                            !showPagesHub
+                            !hasFullScreenHubOverlay
                         ) {
                             NexoTopBar(
                                 notificationUnreadCount = notificationUnreadCount,
@@ -1427,12 +1404,8 @@ private fun NexoApp(
                                         "navigated",
                                         "destination=GlobalSearch"
                                     )
+                                    clearAllModalOverlays()
                                     showGlobalSearch = true
-                                    showSavedItems = false
-                                    showEventsHub = false
-                                    openEventsCreateInitially = false
-                                    showPagesHub = false
-                                    openPagesCreateInitially = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1451,10 +1424,7 @@ private fun NexoApp(
                             selectedConversationId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings &&
-                            !showGlobalSearch &&
-                            !showSavedItems &&
-                            !showEventsHub &&
-                            !showPagesHub
+                            !hasFullScreenHubOverlay
                         ) {
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1499,10 +1469,7 @@ private fun NexoApp(
                             (selectedConversationId == null || showAdaptiveMessages) &&
                             legalDocument == null &&
                             !editingPrivacySettings &&
-                            !showGlobalSearch &&
-                            !showSavedItems &&
-                            !showEventsHub &&
-                            !showPagesHub
+                            !hasFullScreenHubOverlay
                         ) {
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface
@@ -1543,10 +1510,7 @@ private fun NexoApp(
                                 .padding(
                                     if (
                                         (selectedConversationId != null && !showAdaptiveMessages) ||
-                                        showGlobalSearch ||
-                                        showSavedItems ||
-                                        showEventsHub ||
-                                        showPagesHub
+                                        hasFullScreenHubOverlay
                                     ) {
                                         PaddingValues(0.dp)
                                     } else {
@@ -1628,11 +1592,28 @@ private fun NexoApp(
                             )
                         } else if (showPagesHub) {
                             NexoPagesScreen(
+                                currentUserId = saveableUiOwnerId,
                                 openCreateInitially = openPagesCreateInitially,
                                 onInitialCreateConsumed = { openPagesCreateInitially = false },
                                 onBack = {
                                     showPagesHub = false
                                     openPagesCreateInitially = false
+                                }
+                            )
+                        } else if (activeCommunityFeedGroup != null) {
+                            val feedGroup = activeCommunityFeedGroup!!
+                            NexoCommunityGroupFeedScreen(
+                                group = feedGroup,
+                                currentUserId = saveableUiOwnerId,
+                                fullScreenInsets = true,
+                                onBack = { activeCommunityFeedGroup = null },
+                                onOpenGroupChat = {
+                                    activeCommunityFeedGroup = null
+                                    selectedConversationIsGroup = true
+                                    selectedConversationIsChannel = false
+                                    selectedConversationId = feedGroup.conversation.id
+                                    selectedConversationUserName = feedGroup.conversation.title ?: "NEXO Group"
+                                    selectedConversationOtherUserId = null
                                 }
                             )
                         } else if (
@@ -1765,6 +1746,10 @@ private fun NexoApp(
                                             selectedConversationId = conversationId
                                             selectedConversationUserName = groupTitle
                                             selectedConversationOtherUserId = null
+                                        },
+                                        onOpenGroupFeed = { group ->
+                                            clearAllModalOverlays()
+                                            activeCommunityFeedGroup = group
                                         }
                                     )
                                 }
@@ -1969,12 +1954,9 @@ private fun NexoApp(
                                 NexoQuickCreateAction.STORY -> navigateToTab(NexoTab.Home)
                                 NexoQuickCreateAction.REEL -> navigateToTab(NexoTab.Videos)
                                 NexoQuickCreateAction.EVENT -> {
+                                    clearAllModalOverlays()
                                     showEventsHub = true
                                     openEventsCreateInitially = true
-                                    showPagesHub = false
-                                    openPagesCreateInitially = false
-                                    showSavedItems = false
-                                    showGlobalSearch = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -1982,12 +1964,9 @@ private fun NexoApp(
                                     selectedMemberUserId = null
                                 }
                                 NexoQuickCreateAction.PAGE -> {
+                                    clearAllModalOverlays()
                                     showPagesHub = true
                                     openPagesCreateInitially = true
-                                    showEventsHub = false
-                                    openEventsCreateInitially = false
-                                    showSavedItems = false
-                                    showGlobalSearch = false
                                     selectedConversationId = null
                                     legalDocument = null
                                     editingProfile = false
@@ -2350,7 +2329,7 @@ private fun NexoTopBar(
 
             NexoIconActionButton(
                 image = Icons.Default.AddCircleOutline,
-                contentDescription = "Create post, story, reel or listing",
+                contentDescription = "Create post, story, reel, event, page or listing",
                 onClick = onCreate
             )
 

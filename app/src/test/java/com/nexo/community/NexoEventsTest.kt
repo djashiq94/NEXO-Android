@@ -120,4 +120,39 @@ class NexoEventsTest {
         assertNull(updated[1].viewerRsvp)
         assertEquals(1L, updated[1].goingCount)
     }
+
+    @Test
+    fun tonightPresetNeverReturnsPastTimeAfterSevenPm() {
+        val lateEvening = java.time.LocalDateTime.of(2027, 2, 14, 20, 30)
+        val preset = computeNexoTonightEventPreset(lateEvening)
+        assertTrue(preset.isAfter(lateEvening))
+
+        val afternoon = java.time.LocalDateTime.of(2027, 2, 14, 14, 0)
+        val eveningPreset = computeNexoTonightEventPreset(afternoon)
+        assertEquals(java.time.LocalDateTime.of(2027, 2, 14, 19, 0), eveningPreset)
+    }
+
+    @Test
+    fun validateEventDraftRejectsEndTimeBeforeStartTime() {
+        assertNotNull(
+            validateNexoEventDraft(
+                title = "NEXO Meetup",
+                description = "",
+                locationText = "Dhaka",
+                isOnline = false,
+                startsAtIso = "2027-02-14T18:30:00Z",
+                endsAtIso = "2027-02-14T17:30:00Z"
+            )
+        )
+        assertNull(
+            validateNexoEventDraft(
+                title = "NEXO Meetup",
+                description = "",
+                locationText = "Dhaka",
+                isOnline = false,
+                startsAtIso = "2027-02-14T18:30:00Z",
+                endsAtIso = "2027-02-14T20:30:00Z"
+            )
+        )
+    }
 }

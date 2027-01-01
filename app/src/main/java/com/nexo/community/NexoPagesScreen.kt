@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,30 +37,46 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NexoPagesScreen(
+    currentUserId: String? = PostsRepository.currentUserId(),
     openCreateInitially: Boolean = false,
     onInitialCreateConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var selectedFilter by rememberSaveable { mutableStateOf(NexoPagesFilter.DISCOVER) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var pages by remember { mutableStateOf<List<NexoPageItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var statusBanner by remember { mutableStateOf<String?>(null) }
-    var working by remember { mutableStateOf(false) }
+    var selectedFilter by rememberSaveable(currentUserId) { mutableStateOf(NexoPagesFilter.DISCOVER) }
+    var searchQuery by rememberSaveable(currentUserId) { mutableStateOf("") }
+    var refreshNonce by remember(currentUserId) { mutableIntStateOf(0) }
+    var pages by remember(currentUserId) { mutableStateOf<List<NexoPageItem>>(emptyList()) }
+    var loading by remember(currentUserId) { mutableStateOf(true) }
+    var errorMessage by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var detailFollowError by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var statusBanner by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var working by remember(currentUserId) { mutableStateOf(false) }
+    var inFlightFollowPageIds by remember(currentUserId) { mutableStateOf<Set<String>>(emptySet()) }
 
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var selectedPage by remember { mutableStateOf<NexoPageItem?>(null) }
+    var showCreateDialog by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    var createSubmitError by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var selectedPageId by rememberSaveable(currentUserId) { mutableStateOf<String?>(null) }
+    var selectedPageSnapshot by remember(currentUserId) { mutableStateOf<NexoPageItem?>(null) }
+
+    val activePage = remember(selectedPageId, selectedPageSnapshot, pages) {
+        val targetId = selectedPageId ?: return@remember null
+        pages.firstOrNull { it.pageId == targetId }
+            ?: selectedPageSnapshot?.takeIf { it.pageId == targetId }
+    }
 
     LaunchedEffect(openCreateInitially) {
         if (openCreateInitially) {
+            createSubmitError = null
             showCreateDialog = true
             onInitialCreateConsumed()
         }
     }
 
-    suspend fun refreshPages() {
+    LaunchedEffect(currentUserId, selectedFilter, searchQuery, refreshNonce) {
+        if (searchQuery.isNotBlank()) {
+            delay(220)
+        }
         loading = true
         errorMessage = null
         try {
@@ -68,9 +85,9 @@ fun NexoPagesScreen(
                 search = searchQuery
             ).onSuccess { loaded ->
                 pages = loaded
-                selectedPage?.let { current ->
-                    loaded.firstOrNull { it.pageId == current.pageId }?.let { updated ->
-                        selectedPage = updated
+                selectedPageId?.let { targetId ->
+                    loaded.firstOrNull { it.pageId == targetId }?.let { fresh ->
+                        selectedPageSnapshot = fresh
                     }
                 }
             }.onFailure { err ->
@@ -83,50 +100,78 @@ fun NexoPagesScreen(
         }
     }
 
-    LaunchedEffect(selectedFilter, searchQuery) {
-        if (searchQuery.isNotBlank()) {
-            delay(220)
-        }
-        refreshPages()
+    fun requestRefresh() {
+        refreshNonce += 1
     }
 
-    fun togglePageFollow(page: NexoPageItem) {
+    fun togglePageFollow(pageId: String, fromDetail: Boolean = false) {
+        if (pageId in inFlightFollowPageIds) return
+        val filterAtStart = selectedFilter
+        inFlightFollowPageIds = inFlightFollowPageIds + pageId
         scope.launch {
-            errorMessage = null
+            if (fromDetail) {
+                detailFollowError = null
+            } else {
+                errorMessage = null
+            }
             try {
-                PagesRepository.toggleFollow(page.pageId)
+                PagesRepository.toggleFollow(pageId)
                     .onSuccess { result ->
-                        pages = applyNexoPageFollowUpdate(pages, page.pageId, result)
-                        if (selectedPage?.pageId == page.pageId) {
-                            selectedPage = selectedPage?.copy(
-                                isFollowing = result.isFollowing,
-                                followerCount = result.followerCount
-                            )
+                        pages = applyNexoPageFollowUpdate(pages, pageId, result)
+                        selectedPageSnapshot = selectedPageSnapshot?.let { current ->
+                            if (current.pageId == pageId) {
+                                current.copy(
+                                    isFollowing = result.isFollowing,
+                                    followerCount = result.followerCount
+                                )
+                            } else {
+                                current
+                            }
                         }
-                        if (selectedFilter == NexoPagesFilter.FOLLOWING && !result.isFollowing) {
-                            pages = pages.filterNot { it.pageId == page.pageId }
+                        if (selectedFilter == filterAtStart && selectedFilter == NexoPagesFilter.FOLLOWING && !result.isFollowing) {
+                            pages = pages.filterNot { it.pageId == pageId }
                         }
                     }
                     .onFailure { err ->
-                        errorMessage = err.message ?: "Could not update follow status."
+                        val msg = err.message ?: "Could not update follow status."
+                        if (fromDetail) {
+                            detailFollowError = msg
+                        } else {
+                            errorMessage = msg
+                        }
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } finally {
+                inFlightFollowPageIds = inFlightFollowPageIds - pageId
             }
         }
     }
 
-    selectedPage?.let { activePage ->
+    activePage?.let { page ->
         NexoPageDetailScreen(
-            page = activePage,
-            onBack = { selectedPage = null },
-            onToggleFollow = { togglePageFollow(activePage) },
+            page = page,
+            followInFlight = page.pageId in inFlightFollowPageIds,
+            externalError = detailFollowError,
+            onClearExternalError = { detailFollowError = null },
+            onBack = {
+                selectedPageId = null
+                selectedPageSnapshot = null
+                detailFollowError = null
+            },
+            onToggleFollow = { togglePageFollow(page.pageId, fromDetail = true) },
             onPostCountChanged = { delta ->
-                val nextCount = (activePage.postCount + delta).coerceAtLeast(0L)
-                selectedPage = activePage.copy(postCount = nextCount)
+                val targetId = page.pageId
+                selectedPageSnapshot = selectedPageSnapshot?.let { cur ->
+                    if (cur.pageId == targetId) {
+                        cur.copy(postCount = (cur.postCount + delta).coerceAtLeast(0L))
+                    } else {
+                        cur
+                    }
+                }
                 pages = pages.map { existing ->
-                    if (existing.pageId == activePage.pageId) {
-                        existing.copy(postCount = nextCount)
+                    if (existing.pageId == targetId) {
+                        existing.copy(postCount = (existing.postCount + delta).coerceAtLeast(0L))
                     } else {
                         existing
                     }
@@ -141,6 +186,7 @@ fun NexoPagesScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -159,7 +205,10 @@ fun NexoPagesScreen(
                 modifier = Modifier.weight(1f)
             )
             FilledTonalButton(
-                onClick = { showCreateDialog = true },
+                onClick = {
+                    createSubmitError = null
+                    showCreateDialog = true
+                },
                 enabled = !working
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -186,7 +235,7 @@ fun NexoPagesScreen(
             }
             NexoOutlinedTextField(
                 value = searchQuery,
-                onValueChange = { if (it.length <= 80) searchQuery = it },
+                onValueChange = { if (it.length <= 120) searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = { Text("Search Pages & creators") },
@@ -246,11 +295,19 @@ fun NexoPagesScreen(
                 }
             } else {
                 items(pages, key = { it.pageId }) { page ->
+                    val followInFlight = page.pageId in inFlightFollowPageIds
+                    val followerWord = if (page.followerCount == 1L) "follower" else "followers"
+                    val postWord = if (page.postCount == 1L) "post" else "posts"
+
                     NexoSurfaceCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .clickable { selectedPage = page }
+                            .clickable {
+                                selectedPageId = page.pageId
+                                selectedPageSnapshot = page
+                                detailFollowError = null
+                            }
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -282,21 +339,23 @@ fun NexoPagesScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${page.followerCount} followers · ${page.postCount} posts",
+                                        text = "${page.followerCount} $followerWord · ${page.postCount} $postWord",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 if (page.isFollowing) {
                                     OutlinedButton(
-                                        onClick = { togglePageFollow(page) },
+                                        enabled = !followInFlight,
+                                        onClick = { togglePageFollow(page.pageId) },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         Text("Following")
                                     }
                                 } else {
                                     Button(
-                                        onClick = { togglePageFollow(page) },
+                                        enabled = !followInFlight,
+                                        onClick = { togglePageFollow(page.pageId) },
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                     ) {
                                         Text("Follow")
@@ -323,11 +382,18 @@ fun NexoPagesScreen(
     if (showCreateDialog) {
         NexoCreatePageDialog(
             working = working,
-            onDismiss = { if (!working) showCreateDialog = false },
+            submitError = createSubmitError,
+            onClearError = { createSubmitError = null },
+            onDismiss = {
+                if (!working) {
+                    showCreateDialog = false
+                    createSubmitError = null
+                }
+            },
             onCreate = { name, handle, category, bio, website, location ->
                 scope.launch {
                     working = true
-                    errorMessage = null
+                    createSubmitError = null
                     statusBanner = null
                     try {
                         PagesRepository.createPage(
@@ -339,11 +405,17 @@ fun NexoPagesScreen(
                             locationText = location
                         ).onSuccess {
                             showCreateDialog = false
+                            createSubmitError = null
                             statusBanner = "Page \"$name\" created!"
+                            val filterChanged = selectedFilter != NexoPagesFilter.MINE
+                            val searchChanged = searchQuery.isNotEmpty()
+                            searchQuery = ""
                             selectedFilter = NexoPagesFilter.MINE
-                            refreshPages()
+                            if (!filterChanged && !searchChanged) {
+                                requestRefresh()
+                            }
                         }.onFailure { err ->
-                            errorMessage = err.message ?: "Page could not be created."
+                            createSubmitError = err.message ?: "Page could not be created."
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -359,17 +431,23 @@ fun NexoPagesScreen(
 @Composable
 private fun NexoPageDetailScreen(
     page: NexoPageItem,
+    followInFlight: Boolean,
+    externalError: String?,
+    onClearExternalError: () -> Unit,
     onBack: () -> Unit,
     onToggleFollow: () -> Unit,
     onPostCountChanged: (Long) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     var posts by remember(page.pageId) { mutableStateOf<List<NexoPagePost>>(emptyList()) }
     var loading by remember(page.pageId) { mutableStateOf(true) }
     var working by remember(page.pageId) { mutableStateOf(false) }
+    var inFlightLikePostIds by remember(page.pageId) { mutableStateOf<Set<String>>(emptySet()) }
     var errorMessage by remember(page.pageId) { mutableStateOf<String?>(null) }
     var draftContent by rememberSaveable(page.pageId) { mutableStateOf("") }
     var deleteTarget by remember(page.pageId) { mutableStateOf<NexoPagePost?>(null) }
+    var deleteError by remember(page.pageId) { mutableStateOf<String?>(null) }
 
     BackHandler(onBack = onBack)
 
@@ -391,11 +469,15 @@ private fun NexoPageDetailScreen(
         loadPosts()
     }
 
+    val followerWord = if (page.followerCount == 1L) "follower" else "followers"
+    val postWord = if (page.postCount == 1L) "post" else "posts"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -422,9 +504,13 @@ private fun NexoPageDetailScreen(
                 )
             }
             if (page.isFollowing) {
-                OutlinedButton(onClick = onToggleFollow) { Text("Following") }
+                OutlinedButton(enabled = !followInFlight, onClick = onToggleFollow) {
+                    Text("Following")
+                }
             } else {
-                Button(onClick = onToggleFollow) { Text("Follow") }
+                Button(enabled = !followInFlight, onClick = onToggleFollow) {
+                    Text("Follow")
+                }
             }
         }
 
@@ -497,7 +583,20 @@ private fun NexoPageDetailScreen(
                         }
 
                         if (page.websiteUrl.isNotBlank()) {
+                            val websiteUrl = page.websiteUrl.trim()
+                            val isSafeHttp = websiteUrl.startsWith("https://", ignoreCase = true) ||
+                                websiteUrl.startsWith("http://", ignoreCase = true)
                             Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = isSafeHttp) {
+                                        try {
+                                            uriHandler.openUri(websiteUrl)
+                                        } catch (_: Exception) {
+                                            errorMessage = "Could not open website link."
+                                        }
+                                    }
+                                    .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -508,7 +607,7 @@ private fun NexoPageDetailScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = page.websiteUrl,
+                                    text = websiteUrl,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
@@ -518,7 +617,7 @@ private fun NexoPageDetailScreen(
                         }
 
                         Text(
-                            text = "${page.followerCount} followers · ${page.postCount} posts",
+                            text = "${page.followerCount} $followerWord · ${page.postCount} $postWord",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -562,6 +661,7 @@ private fun NexoPageDetailScreen(
                                         scope.launch {
                                             working = true
                                             errorMessage = null
+                                            onClearExternalError()
                                             try {
                                                 PagesRepository.createPagePost(page.pageId, draftContent)
                                                     .onSuccess {
@@ -594,7 +694,7 @@ private fun NexoPageDetailScreen(
                 }
             }
 
-            errorMessage?.let { err ->
+            (externalError ?: errorMessage)?.let { err ->
                 item(key = "page-detail-error") {
                     NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
                 }
@@ -614,6 +714,11 @@ private fun NexoPageDetailScreen(
                 }
             } else {
                 items(posts, key = { it.postId }) { post ->
+                    val likeInFlight = post.postId in inFlightLikePostIds
+                    val formattedTime = remember(post.createdAt) {
+                        formatNexoLocalTimestamp(post.createdAt)
+                    }
+
                     NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -635,7 +740,7 @@ private fun NexoPageDetailScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    post.createdAt?.take(16)?.replace('T', ' ')?.let { stamp ->
+                                    formattedTime?.let { stamp ->
                                         Text(
                                             text = stamp,
                                             style = MaterialTheme.typography.labelSmall,
@@ -646,7 +751,10 @@ private fun NexoPageDetailScreen(
                                 if (post.isOwner) {
                                     IconButton(
                                         enabled = !working,
-                                        onClick = { deleteTarget = post }
+                                        onClick = {
+                                            deleteError = null
+                                            deleteTarget = post
+                                        }
                                     ) {
                                         Icon(
                                             Icons.Default.Delete,
@@ -667,7 +775,10 @@ private fun NexoPageDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 TextButton(
+                                    enabled = !likeInFlight,
                                     onClick = {
+                                        if (post.postId in inFlightLikePostIds) return@TextButton
+                                        inFlightLikePostIds = inFlightLikePostIds + post.postId
                                         scope.launch {
                                             try {
                                                 PagesRepository.togglePostLike(post.postId)
@@ -679,6 +790,8 @@ private fun NexoPageDetailScreen(
                                                     }
                                             } catch (cancelled: CancellationException) {
                                                 throw cancelled
+                                            } finally {
+                                                inFlightLikePostIds = inFlightLikePostIds - post.postId
                                             }
                                         }
                                     }
@@ -708,26 +821,33 @@ private fun NexoPageDetailScreen(
     deleteTarget?.let { target ->
         NexoConfirmationDialog(
             visible = true,
-            onDismiss = { if (!working) deleteTarget = null },
+            onDismiss = {
+                if (!working) {
+                    deleteTarget = null
+                    deleteError = null
+                }
+            },
             title = "Delete Page post?",
             message = "This removes the post from ${page.name}.",
             confirmLabel = "Delete",
             dismissLabel = "Cancel",
             destructive = true,
             loading = working,
+            errorMessage = deleteError,
             onConfirm = {
                 scope.launch {
                     working = true
-                    errorMessage = null
+                    deleteError = null
                     try {
                         PagesRepository.deletePagePost(target.postId)
                             .onSuccess {
                                 deleteTarget = null
+                                deleteError = null
                                 posts = posts.filterNot { it.postId == target.postId }
                                 onPostCountChanged(-1L)
                             }
                             .onFailure { err ->
-                                errorMessage = err.message ?: "Page post could not be deleted."
+                                deleteError = err.message ?: "Page post could not be deleted."
                             }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -743,6 +863,8 @@ private fun NexoPageDetailScreen(
 @Composable
 private fun NexoCreatePageDialog(
     working: Boolean,
+    submitError: String?,
+    onClearError: () -> Unit,
     onDismiss: () -> Unit,
     onCreate: (
         name: String,
@@ -753,14 +875,16 @@ private fun NexoCreatePageDialog(
         location: String
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var handle by remember { mutableStateOf("") }
-    var handleEditedManually by remember { mutableStateOf(false) }
-    var category by remember { mutableStateOf(NexoPageCategories.first()) }
-    var bio by remember { mutableStateOf("") }
-    var website by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var handle by rememberSaveable { mutableStateOf("") }
+    var handleEditedManually by rememberSaveable { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf(NexoPageCategories.first()) }
+    var bio by rememberSaveable { mutableStateOf("") }
+    var website by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val displayedError = localError ?: submitError
 
     NexoAlertDialog(
         onDismissRequest = onDismiss,
@@ -772,13 +896,15 @@ private fun NexoCreatePageDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                localError?.let { err ->
+                displayedError?.let { err ->
                     NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
                 }
                 NexoOutlinedTextField(
                     value = name,
                     onValueChange = { next ->
                         if (next.length <= 80) {
+                            localError = null
+                            onClearError()
                             name = next
                             if (!handleEditedManually) {
                                 handle = suggestNexoPageHandleFromName(next)
@@ -792,8 +918,10 @@ private fun NexoCreatePageDialog(
                 NexoOutlinedTextField(
                     value = handle,
                     onValueChange = { next ->
+                        localError = null
+                        onClearError()
                         handleEditedManually = true
-                        handle = normalizeNexoPageHandle(next)
+                        handle = sanitizeNexoPageHandleInput(next)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -823,7 +951,13 @@ private fun NexoCreatePageDialog(
                 )
                 NexoOutlinedTextField(
                     value = website,
-                    onValueChange = { if (it.length <= 240) website = it },
+                    onValueChange = {
+                        if (it.length <= 240) {
+                            localError = null
+                            onClearError()
+                            website = it
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Website https://… (optional)") }

@@ -40,24 +40,29 @@ fun NexoEventsScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var selectedFilter by rememberSaveable { mutableStateOf(NexoEventsFilter.UPCOMING) }
-    var events by remember { mutableStateOf<List<NexoEventItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var statusBanner by remember { mutableStateOf<String?>(null) }
-    var working by remember { mutableStateOf(false) }
+    var selectedFilter by rememberSaveable(currentUserId) { mutableStateOf(NexoEventsFilter.UPCOMING) }
+    var refreshNonce by remember(currentUserId) { mutableIntStateOf(0) }
+    var events by remember(currentUserId) { mutableStateOf<List<NexoEventItem>>(emptyList()) }
+    var loading by remember(currentUserId) { mutableStateOf(true) }
+    var errorMessage by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var statusBanner by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var working by remember(currentUserId) { mutableStateOf(false) }
+    var inFlightRsvpEventIds by remember(currentUserId) { mutableStateOf<Set<String>>(emptySet()) }
 
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var cancelTarget by remember { mutableStateOf<NexoEventItem?>(null) }
+    var showCreateDialog by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    var createSubmitError by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var cancelTarget by remember(currentUserId) { mutableStateOf<NexoEventItem?>(null) }
+    var cancelSubmitError by remember(currentUserId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(openCreateInitially) {
         if (openCreateInitially) {
+            createSubmitError = null
             showCreateDialog = true
             onInitialCreateConsumed()
         }
     }
 
-    suspend fun refresh() {
+    LaunchedEffect(currentUserId, selectedFilter, refreshNonce) {
         loading = true
         errorMessage = null
         try {
@@ -73,24 +78,31 @@ fun NexoEventsScreen(
         }
     }
 
-    LaunchedEffect(selectedFilter) {
-        refresh()
+    fun requestRefresh() {
+        refreshNonce += 1
     }
 
-    fun updateRsvp(event: NexoEventItem, tapped: NexoEventRsvpStatus) {
-        val next = nextNexoEventRsvpStatus(event.viewerRsvp, tapped)
+    fun updateRsvp(eventId: String, tapped: NexoEventRsvpStatus) {
+        if (eventId in inFlightRsvpEventIds) return
+        val currentEvent = events.firstOrNull { it.eventId == eventId } ?: return
+        val filterAtStart = selectedFilter
+        val next = nextNexoEventRsvpStatus(currentEvent.viewerRsvp, tapped)
+        inFlightRsvpEventIds = inFlightRsvpEventIds + eventId
         scope.launch {
             errorMessage = null
             statusBanner = null
             try {
-                EventsRepository.setRsvp(event.eventId, next)
+                EventsRepository.setRsvp(eventId, next)
                     .onSuccess { result ->
-                        events = applyNexoEventRsvpUpdate(events, event.eventId, result)
+                        events = applyNexoEventRsvpUpdate(events, eventId, result)
                         if (
-                            (selectedFilter == NexoEventsFilter.GOING && result.viewerRsvp != "going") ||
-                            (selectedFilter == NexoEventsFilter.INTERESTED && result.viewerRsvp != "interested")
+                            selectedFilter == filterAtStart &&
+                            (
+                                (selectedFilter == NexoEventsFilter.GOING && result.viewerRsvp != "going") ||
+                                (selectedFilter == NexoEventsFilter.INTERESTED && result.viewerRsvp != "interested")
+                            )
                         ) {
-                            events = events.filterNot { it.eventId == event.eventId }
+                            events = events.filterNot { it.eventId == eventId }
                         }
                     }
                     .onFailure { err ->
@@ -98,6 +110,8 @@ fun NexoEventsScreen(
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } finally {
+                inFlightRsvpEventIds = inFlightRsvpEventIds - eventId
             }
         }
     }
@@ -107,6 +121,7 @@ fun NexoEventsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
@@ -125,7 +140,10 @@ fun NexoEventsScreen(
                 modifier = Modifier.weight(1f)
             )
             FilledTonalButton(
-                onClick = { showCreateDialog = true },
+                onClick = {
+                    createSubmitError = null
+                    showCreateDialog = true
+                },
                 enabled = !working
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -206,7 +224,9 @@ fun NexoEventsScreen(
                     }
                     val isHost = currentUserId != null && event.creatorUserId == currentUserId
                     val isCancelled = event.status.equals("cancelled", ignoreCase = true)
+                    val isPastTab = selectedFilter == NexoEventsFilter.PAST
                     val activeRsvp = NexoEventRsvpStatus.fromKey(event.viewerRsvp)
+                    val rsvpInFlight = event.eventId in inFlightRsvpEventIds
 
                     NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -349,42 +369,49 @@ fun NexoEventsScreen(
                                 )
                             }
 
-                            if (!isCancelled) {
-                                Row(
+                            if (!isCancelled && !isPastTab) {
+                                LazyRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    FilterChip(
-                                        selected = activeRsvp == NexoEventRsvpStatus.GOING,
-                                        onClick = { updateRsvp(event, NexoEventRsvpStatus.GOING) },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        },
-                                        label = { Text("Going") },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    FilterChip(
-                                        selected = activeRsvp == NexoEventRsvpStatus.INTERESTED,
-                                        onClick = { updateRsvp(event, NexoEventRsvpStatus.INTERESTED) },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Default.Star,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        },
-                                        label = { Text("Interested") },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    FilterChip(
-                                        selected = activeRsvp == NexoEventRsvpStatus.NOT_GOING,
-                                        onClick = { updateRsvp(event, NexoEventRsvpStatus.NOT_GOING) },
-                                        label = { Text("Can't go", maxLines = 1) }
-                                    )
+                                    item(key = "rsvp-going") {
+                                        FilterChip(
+                                            selected = activeRsvp == NexoEventRsvpStatus.GOING,
+                                            enabled = !rsvpInFlight,
+                                            onClick = { updateRsvp(event.eventId, NexoEventRsvpStatus.GOING) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            },
+                                            label = { Text("Going", maxLines = 1, softWrap = false) }
+                                        )
+                                    }
+                                    item(key = "rsvp-interested") {
+                                        FilterChip(
+                                            selected = activeRsvp == NexoEventRsvpStatus.INTERESTED,
+                                            enabled = !rsvpInFlight,
+                                            onClick = { updateRsvp(event.eventId, NexoEventRsvpStatus.INTERESTED) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.Star,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            },
+                                            label = { Text("Interested", maxLines = 1, softWrap = false) }
+                                        )
+                                    }
+                                    item(key = "rsvp-not-going") {
+                                        FilterChip(
+                                            selected = activeRsvp == NexoEventRsvpStatus.NOT_GOING,
+                                            enabled = !rsvpInFlight,
+                                            onClick = { updateRsvp(event.eventId, NexoEventRsvpStatus.NOT_GOING) },
+                                            label = { Text("Can't go", maxLines = 1, softWrap = false) }
+                                        )
+                                    }
                                 }
                             }
 
@@ -394,7 +421,10 @@ fun NexoEventsScreen(
                                     horizontalArrangement = Arrangement.End
                                 ) {
                                     TextButton(
-                                        onClick = { cancelTarget = event },
+                                        onClick = {
+                                            cancelSubmitError = null
+                                            cancelTarget = event
+                                        },
                                         enabled = !working
                                     ) {
                                         Icon(
@@ -418,16 +448,23 @@ fun NexoEventsScreen(
     if (showCreateDialog) {
         NexoCreateEventDialog(
             working = working,
-            onDismiss = { if (!working) showCreateDialog = false },
+            submitError = createSubmitError,
+            onClearError = { createSubmitError = null },
+            onDismiss = {
+                if (!working) {
+                    showCreateDialog = false
+                    createSubmitError = null
+                }
+            },
             onCreate = { title, description, location, isOnline, startsAtRaw, visibility ->
                 scope.launch {
                     working = true
-                    errorMessage = null
+                    createSubmitError = null
                     statusBanner = null
                     try {
                         val parsedStart = parseNexoEventDateTimeInput(startsAtRaw)
                         if (parsedStart == null) {
-                            errorMessage = "Enter start date & time as YYYY-MM-DD HH:mm."
+                            createSubmitError = "Enter start date & time as YYYY-MM-DD HH:mm."
                             return@launch
                         }
                         EventsRepository.createEvent(
@@ -439,11 +476,15 @@ fun NexoEventsScreen(
                             visibility = visibility
                         ).onSuccess {
                             showCreateDialog = false
+                            createSubmitError = null
                             statusBanner = "Event created! You're marked as Going."
-                            selectedFilter = NexoEventsFilter.UPCOMING
-                            refresh()
+                            if (selectedFilter != NexoEventsFilter.UPCOMING) {
+                                selectedFilter = NexoEventsFilter.UPCOMING
+                            } else {
+                                requestRefresh()
+                            }
                         }.onFailure { err ->
-                            errorMessage = err.message ?: "Event could not be created."
+                            createSubmitError = err.message ?: "Event could not be created."
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -458,26 +499,33 @@ fun NexoEventsScreen(
     cancelTarget?.let { target ->
         NexoConfirmationDialog(
             visible = true,
-            onDismiss = { if (!working) cancelTarget = null },
+            onDismiss = {
+                if (!working) {
+                    cancelTarget = null
+                    cancelSubmitError = null
+                }
+            },
             title = "Cancel event?",
             message = "Guests will see \"${target.title}\" marked as cancelled and can no longer RSVP.",
             confirmLabel = "Cancel event",
             dismissLabel = "Keep event",
             destructive = true,
             loading = working,
+            errorMessage = cancelSubmitError,
             onConfirm = {
                 scope.launch {
                     working = true
-                    errorMessage = null
+                    cancelSubmitError = null
                     try {
                         EventsRepository.cancelEvent(target.eventId)
                             .onSuccess {
                                 cancelTarget = null
+                                cancelSubmitError = null
                                 statusBanner = "Event cancelled."
-                                refresh()
+                                requestRefresh()
                             }
                             .onFailure { err ->
-                                errorMessage = err.message ?: "Event could not be cancelled."
+                                cancelSubmitError = err.message ?: "Event could not be cancelled."
                             }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -493,6 +541,8 @@ fun NexoEventsScreen(
 @Composable
 private fun NexoCreateEventDialog(
     working: Boolean,
+    submitError: String?,
+    onClearError: () -> Unit,
     onDismiss: () -> Unit,
     onCreate: (
         title: String,
@@ -503,24 +553,25 @@ private fun NexoCreateEventDialog(
         visibility: NexoEventVisibility
     ) -> Unit
 ) {
+    val quickPresetFormatter = remember {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+    }
     val defaultStart = remember {
         LocalDateTime.now()
             .plusDays(1)
             .withHour(18)
             .withMinute(0)
-            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US))
+            .format(quickPresetFormatter)
     }
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var isOnline by remember { mutableStateOf(false) }
-    var location by remember { mutableStateOf("") }
-    var startsAtText by remember { mutableStateOf(defaultStart) }
-    var visibility by remember { mutableStateOf(NexoEventVisibility.FRIENDS) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var isOnline by rememberSaveable { mutableStateOf(false) }
+    var location by rememberSaveable { mutableStateOf("") }
+    var startsAtText by rememberSaveable { mutableStateOf(defaultStart) }
+    var visibility by rememberSaveable { mutableStateOf(NexoEventVisibility.FRIENDS) }
     var localError by remember { mutableStateOf<String?>(null) }
 
-    val quickPresetFormatter = remember {
-        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
-    }
+    val displayedError = localError ?: submitError
 
     NexoAlertDialog(
         onDismissRequest = onDismiss,
@@ -532,51 +583,71 @@ private fun NexoCreateEventDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                localError?.let { err ->
+                displayedError?.let { err ->
                     NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
                 }
                 NexoOutlinedTextField(
                     value = title,
-                    onValueChange = { if (it.length <= 120) title = it },
+                    onValueChange = {
+                        if (it.length <= 120) {
+                            localError = null
+                            onClearError()
+                            title = it
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Event name") }
                 )
                 NexoOutlinedTextField(
                     value = startsAtText,
-                    onValueChange = { startsAtText = it },
+                    onValueChange = {
+                        localError = null
+                        onClearError()
+                        startsAtText = it
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Starts (YYYY-MM-DD HH:mm)") }
                 )
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    AssistChip(
-                        onClick = {
-                            startsAtText = LocalDateTime.now()
-                                .withHour(19).withMinute(0)
-                                .format(quickPresetFormatter)
-                        },
-                        label = { Text("Tonight") }
-                    )
-                    AssistChip(
-                        onClick = {
-                            startsAtText = LocalDateTime.now()
-                                .plusDays(1).withHour(18).withMinute(0)
-                                .format(quickPresetFormatter)
-                        },
-                        label = { Text("Tomorrow") }
-                    )
-                    AssistChip(
-                        onClick = {
-                            startsAtText = LocalDateTime.now()
-                                .plusDays(7).withHour(11).withMinute(0)
-                                .format(quickPresetFormatter)
-                        },
-                        label = { Text("Next week") }
-                    )
+                    item {
+                        AssistChip(
+                            onClick = {
+                                localError = null
+                                onClearError()
+                                startsAtText = computeNexoTonightEventPreset().format(quickPresetFormatter)
+                            },
+                            label = { Text("Tonight") }
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = {
+                                localError = null
+                                onClearError()
+                                startsAtText = LocalDateTime.now()
+                                    .plusDays(1).withHour(18).withMinute(0)
+                                    .format(quickPresetFormatter)
+                            },
+                            label = { Text("Tomorrow") }
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = {
+                                localError = null
+                                onClearError()
+                                startsAtText = LocalDateTime.now()
+                                    .plusDays(7).withHour(11).withMinute(0)
+                                    .format(quickPresetFormatter)
+                            },
+                            label = { Text("Next week") }
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
