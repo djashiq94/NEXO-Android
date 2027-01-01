@@ -58,6 +58,8 @@ class NexoFacebookParityShellTest {
         assertTrue(actions.contains(NexoQuickCreateAction.POST))
         assertTrue(actions.contains(NexoQuickCreateAction.STORY))
         assertTrue(actions.contains(NexoQuickCreateAction.REEL))
+        assertTrue(actions.contains(NexoQuickCreateAction.EVENT))
+        assertTrue(actions.contains(NexoQuickCreateAction.PAGE))
         assertTrue(actions.contains(NexoQuickCreateAction.MARKETPLACE_LISTING))
         assertTrue(actions.contains(NexoQuickCreateAction.NEW_CHAT))
         assertTrue(actions.contains(NexoQuickCreateAction.GROUP))
