@@ -1,4 +1,3 @@
-
 package com.nexo.community
 
 import androidx.compose.foundation.background
@@ -8,21 +7,36 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,13 +53,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -65,9 +82,18 @@ fun DiscoverScreen(
     joinChannelAction: suspend (String) -> Boolean = { conversationId ->
         ChannelRepository.join(conversationId)
     },
-    onOpenChannel: (String, String) -> Unit = { _, _ -> }
+    onOpenChannel: (String, String) -> Unit = { _, _ -> },
+    currentUserId: String? = null,
+    initialCategory: String = "people",
+    showBackButton: Boolean = false,
+    onBack: () -> Unit = {},
+    onOpenPost: (String) -> Unit = {},
+    onOpenMarketplace: () -> Unit = {},
+    searchGlobalPage: suspend (String, NexoSearchScope, Int) -> Result<List<NexoGlobalSearchResult>> = { query, searchScope, limit ->
+        GlobalSearchRepository.search(query = query, scope = searchScope, limit = limit)
+    }
 ) {
-
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -90,7 +116,7 @@ fun DiscoverScreen(
     var activeSearchQuery by remember { mutableStateOf("") }
     var offset by remember { mutableStateOf(0) }
     var hasMore by remember { mutableStateOf(false) }
-    var searchCategory by rememberSaveable { mutableStateOf("people") }
+    var searchCategory by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
     var isLoadingChannels by remember { mutableStateOf(false) }
     var isLoadingMoreChannels by remember { mutableStateOf(false) }
     var hasSearchedChannels by remember { mutableStateOf(false) }
@@ -99,6 +125,21 @@ fun DiscoverScreen(
     var hasMoreChannels by remember { mutableStateOf(false) }
     var channelSearchError by remember { mutableStateOf<String?>(null) }
     var channels by remember { mutableStateOf<List<NexoBroadcastChannel>>(emptyList()) }
+
+    var recentDiscoverQueries by remember(currentUserId) {
+        mutableStateOf(GlobalSearchRepository.loadRecentSearches(context, currentUserId))
+    }
+    var globalResults by remember(currentUserId) {
+        mutableStateOf<List<NexoGlobalSearchResult>>(emptyList())
+    }
+    var isLoadingGlobal by remember(currentUserId) { mutableStateOf(false) }
+    var globalError by remember(currentUserId) { mutableStateOf<String?>(null) }
+    val isUnifiedScope = searchCategory == "all" || searchCategory == "posts" || searchCategory == "marketplace"
+
+    fun recordRecentDiscovery(rawQuery: String) {
+        val clean = normalizeNexoGlobalSearchQuery(rawQuery) ?: return
+        recentDiscoverQueries = GlobalSearchRepository.recordRecentSearch(context, currentUserId, clean)
+    }
 
     var memberToUnfriend by remember {
         mutableStateOf<NexoDiscoverMember?>(null)
@@ -149,6 +190,9 @@ fun DiscoverScreen(
         if (isLoading || isLoadingMore) return
         val requestedQuery = if (loadMore) activeSearchQuery else searchText.trim()
         if (requestedQuery.isBlank()) return
+        if (!loadMore) {
+            recordRecentDiscovery(requestedQuery)
+        }
 
         scope.launch {
             if (loadMore) {
@@ -168,7 +212,7 @@ fun DiscoverScreen(
 
             try {
                 // Pagination always stays bound to the query that produced the
-                // current result set. Editing the field requires a fresh search.
+                // current result set. Editing the field requires a fresh discover run.
                 val result = searchMembersPage(
                     activeSearchQuery,
                     20,
@@ -184,7 +228,7 @@ fun DiscoverScreen(
                     searchError = null
                 } else {
                     searchError = result.error?.takeIf { it.isNotBlank() }
-                        ?: "Unable to search members."
+                        ?: "Unable to discover members."
                     if (!loadMore) {
                         members.clear()
                     }
@@ -193,7 +237,7 @@ fun DiscoverScreen(
                 throw cancelled
             } catch (e: Exception) {
                 searchError = e.message
-                    ?: "Unable to search members."
+                    ?: "Unable to discover members."
             } finally {
                 isLoading = false
                 isLoadingMore = false
@@ -205,6 +249,9 @@ fun DiscoverScreen(
         if (isLoadingChannels || isLoadingMoreChannels) return
         val requestedQuery = if (loadMore) activeChannelSearchQuery else searchText.trim()
         if (requestedQuery.isBlank()) return
+        if (!loadMore) {
+            recordRecentDiscovery(requestedQuery)
+        }
 
         scope.launch {
             if (loadMore) {
@@ -236,7 +283,7 @@ fun DiscoverScreen(
                 throw cancelled
             } catch (e: Exception) {
                 channelSearchError = e.message
-                    ?: "Unable to search public channels."
+                    ?: "Unable to discover public channels."
             } finally {
                 isLoadingChannels = false
                 isLoadingMoreChannels = false
@@ -244,8 +291,52 @@ fun DiscoverScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadIncomingRequests()
+    fun runUnifiedDiscoverNow(explicitQuery: String? = null) {
+        val target = explicitQuery ?: searchText
+        val clean = normalizeNexoGlobalSearchQuery(target) ?: return
+        recordRecentDiscovery(clean)
+        scope.launch {
+            isLoadingGlobal = true
+            globalError = null
+            val outcome = searchGlobalPage(clean, NexoSearchScope.fromKey(searchCategory), 25)
+            outcome.onSuccess { rows ->
+                globalResults = rows
+            }.onFailure { err ->
+                globalError = err.message ?: "Discover failed. Please try again."
+            }
+            isLoadingGlobal = false
+        }
+    }
+
+    LaunchedEffect(currentUserId, searchText, searchCategory) {
+        if (!isUnifiedScope) {
+            isLoadingGlobal = false
+            globalError = null
+            return@LaunchedEffect
+        }
+        val clean = normalizeNexoGlobalSearchQuery(searchText)
+        if (clean == null) {
+            globalResults = emptyList()
+            globalError = null
+            isLoadingGlobal = false
+            return@LaunchedEffect
+        }
+        delay(260)
+        isLoadingGlobal = true
+        globalError = null
+        val outcome = searchGlobalPage(clean, NexoSearchScope.fromKey(searchCategory), 25)
+        outcome.onSuccess { rows ->
+            globalResults = rows
+        }.onFailure { err ->
+            globalError = err.message ?: "Discover failed. Please try again."
+        }
+        isLoadingGlobal = false
+    }
+
+    LaunchedEffect(showBackButton) {
+        if (!showBackButton) {
+            loadIncomingRequests()
+        }
     }
 
     // The discovery RPC only exposes profile-photo paths allowed by the
@@ -336,45 +427,156 @@ fun DiscoverScreen(
         )
     }
 
+    val scopeOptions = if (showBackButton) {
+        listOf(
+            "all" to "All",
+            "people" to "People",
+            "channels" to "Public Channels",
+            "posts" to "Posts",
+            "marketplace" to "Marketplace"
+        )
+    } else {
+        listOf(
+            "people" to "People",
+            "channels" to "Public Channels",
+            "all" to "All",
+            "posts" to "Posts",
+            "marketplace" to "Marketplace"
+        )
+    }
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(NexoSpacing.md)
-            .nexoResponsiveWidth(maxWidth = 1120.dp)
+        modifier = if (showBackButton) {
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+        } else {
+            Modifier
+                .fillMaxSize()
+                .padding(NexoSpacing.md)
+                .nexoResponsiveWidth(maxWidth = 1120.dp)
+        }
     ) {
+        if (showBackButton) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it.take(120) },
+                    placeholder = { Text("Discover people, posts, Marketplace...") },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchText.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    searchText = ""
+                                    hasSearched = false
+                                    hasSearchedChannels = false
+                                    searchError = null
+                                    channelSearchError = null
+                                    globalError = null
+                                    errorMessage = null
+                                }
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            if (searchText.isNotBlank()) {
+                                when {
+                                    isUnifiedScope -> runUnifiedDiscoverNow()
+                                    searchCategory == "people" && !isLoading && !isLoadingMore -> searchMembers(false)
+                                    searchCategory == "channels" && !isLoadingChannels && !isLoadingMoreChannels -> searchChannels(false)
+                                }
+                            }
+                            keyboardController?.hide()
+                        }
+                    ),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(searchFocusRequester)
+                        .testTag("discover-member-search")
+                )
+                Spacer(Modifier.width(6.dp))
+            }
 
-        NexoHeadingText(
-            text = "Discover NEXO",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+            ) {
+                items(scopeOptions, key = { it.first }) { (key, label) ->
+                    FilterChip(
+                        selected = searchCategory == key,
+                        onClick = { searchCategory = key },
+                        label = { Text(label) }
+                    )
+                }
+            }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = if (searchCategory == "people") "Find people and connect with your community." else "Explore public broadcast channels and follow their updates.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(NexoSpacing.sm))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-        ) {
-            FilterChip(
-                selected = searchCategory == "people",
-                onClick = { searchCategory = "people" },
-                label = { Text("People") }
+            NexoDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        } else {
+            NexoHeadingText(
+                text = "Discover NEXO",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
             )
-            FilterChip(
-                selected = searchCategory == "channels",
-                onClick = { searchCategory = "channels" },
-                label = { Text("Public Channels") }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = when (searchCategory) {
+                    "people" -> "Find people and connect with your community."
+                    "channels" -> "Explore public broadcast channels and follow their updates."
+                    "posts" -> "Discover posts and community updates across NEXO."
+                    "marketplace" -> "Discover Marketplace listings near you."
+                    else -> "Discover people, posts, Marketplace listings, and public channels."
+                },
+                style = MaterialTheme.typography.bodyMedium
             )
+
+            Spacer(modifier = Modifier.height(NexoSpacing.sm))
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+            ) {
+                items(scopeOptions, key = { it.first }) { (key, label) ->
+                    FilterChip(
+                        selected = searchCategory == key,
+                        onClick = { searchCategory = key },
+                        label = { Text(label) }
+                    )
+                }
+            }
         }
 
-        if (searchCategory == "people") {
+        if (searchCategory == "people" && !showBackButton) {
             ContactQrActions(
                 onOpenMemberProfile = onOpenMemberProfile
             )
@@ -554,194 +756,376 @@ fun DiscoverScreen(
         }
 
         // =================================================
-        // DISCOVER SEARCH
+        // UNIFIED DISCOVER
         // =================================================
 
-        NexoHeadingText(
-            text = if (searchCategory == "people") "Find People" else "Discover Public Channels",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        val contentModifier = if (showBackButton) {
+            Modifier.padding(horizontal = 14.dp)
+        } else {
+            Modifier
+        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (!showBackButton) {
+            NexoHeadingText(
+                text = when (searchCategory) {
+                    "people" -> "Find People"
+                    "channels" -> "Discover Public Channels"
+                    "posts" -> "Discover Posts"
+                    "marketplace" -> "Discover Marketplace"
+                    else -> "Discover NEXO"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
 
-        NexoOutlinedTextField(
-            value = searchText,
-            onValueChange = { searchText = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(searchFocusRequester)
-                .testTag("discover-member-search"),
-            label = {
-                Text(
-                    if (searchCategory == "people") {
-                        "Search by name or username"
-                    } else {
-                        "Search public channel names or descriptions"
-                    }
-                )
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    if (searchText.isNotBlank()) {
-                        if (searchCategory == "people" && !isLoading && !isLoadingMore) {
-                            searchMembers(loadMore = false)
-                        } else if (searchCategory == "channels" &&
-                            !isLoadingChannels && !isLoadingMoreChannels
-                        ) {
-                            searchChannels(loadMore = false)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            NexoOutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it.take(120) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(searchFocusRequester)
+                    .testTag("discover-member-search"),
+                label = {
+                    Text(
+                        when (searchCategory) {
+                            "people" -> "Discover by name or username"
+                            "channels" -> "Discover public channel names or descriptions"
+                            "posts" -> "Discover posts across NEXO"
+                            "marketplace" -> "Discover Marketplace listings"
+                            else -> "Discover people, posts, channels, Marketplace..."
                         }
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        if (searchText.isNotBlank()) {
+                            when {
+                                isUnifiedScope -> runUnifiedDiscoverNow()
+                                searchCategory == "people" && !isLoading && !isLoadingMore -> searchMembers(loadMore = false)
+                                searchCategory == "channels" && !isLoadingChannels && !isLoadingMoreChannels -> searchChannels(loadMore = false)
+                            }
+                        }
+                        keyboardController?.hide()
                     }
-                    keyboardController?.hide()
-                }
-            ),
-            shape = RoundedCornerShape(NexoRadii.medium)
-        )
+                ),
+                shape = RoundedCornerShape(NexoRadii.medium)
+            )
 
-        if (searchText.isNotBlank()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                NexoTextButton(
-                    onClick = {
-                        searchText = ""
-                        hasSearched = false
-                        hasSearchedChannels = false
-                        searchError = null
-                        channelSearchError = null
-                        errorMessage = null
-                    }
+            if (searchText.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    Text("Clear search")
+                    NexoTextButton(
+                        onClick = {
+                            searchText = ""
+                            hasSearched = false
+                            hasSearchedChannels = false
+                            searchError = null
+                            channelSearchError = null
+                            globalError = null
+                            errorMessage = null
+                        }
+                    ) {
+                        Text("Clear")
+                    }
                 }
+            }
+
+            NexoPrimaryButton(
+                text = when (searchCategory) {
+                    "people" -> "Discover People"
+                    "channels" -> "Discover Channels"
+                    "posts" -> "Discover Posts"
+                    "marketplace" -> "Discover Marketplace"
+                    else -> "Discover"
+                },
+                onClick = {
+                    when {
+                        isUnifiedScope -> runUnifiedDiscoverNow()
+                        searchCategory == "people" -> searchMembers(false)
+                        else -> searchChannels(false)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = searchText.isNotBlank() && when {
+                    isUnifiedScope -> !isLoadingGlobal
+                    searchCategory == "people" -> !isLoading && !isLoadingMore
+                    else -> !isLoadingChannels && !isLoadingMoreChannels
+                }
+            )
+
+            Spacer(modifier = Modifier.height(NexoSpacing.sm))
+        } else if (searchCategory == "people" || searchCategory == "channels") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                NexoPrimaryButton(
+                    text = if (searchCategory == "people") "Discover People" else "Discover Channels",
+                    onClick = {
+                        if (searchCategory == "people") searchMembers(false)
+                        else searchChannels(false)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = searchText.isNotBlank() &&
+                        if (searchCategory == "people") !isLoading && !isLoadingMore
+                        else !isLoadingChannels && !isLoadingMoreChannels
+                )
             }
         }
 
-        NexoPrimaryButton(
-            text = if (searchCategory == "people") "Search People" else "Search Channels",
-            onClick = {
-                if (searchCategory == "people") searchMembers(false)
-                else searchChannels(false)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = searchText.isNotBlank() &&
-                if (searchCategory == "people") !isLoading && !isLoadingMore
-                else !isLoadingChannels && !isLoadingMoreChannels
-        )
-
-        Spacer(modifier = Modifier.height(NexoSpacing.sm))
-
         errorMessage?.let {
-            NexoInlineError(it, modifier = Modifier.fillMaxWidth())
+            NexoInlineError(it, modifier = contentModifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(NexoSpacing.xs))
         }
 
-        if (searchCategory == "people") {
-            searchError?.let { message ->
-                NexoErrorState(
-                    message = message,
-                    onRetry = { searchMembers(loadMore = members.isNotEmpty()) }
-                )
+        if (isUnifiedScope) {
+            if (isLoadingGlobal) {
+                NexoLinearProgressIndicator(description = "Discovering NEXO")
             }
-
-            if (isLoading) {
-                NexoLoadingState(
-                    message = "Searching people",
-                    modifier = Modifier.height(100.dp)
-                )
-            }
-
-            if (hasSearched && activeSearchQuery.isNotBlank() && searchText.trim() != activeSearchQuery) {
+            globalError?.let { err ->
                 Text(
-                    text = "Results are for \"$activeSearchQuery\". Search again to apply your updated query.",
+                    text = err,
+                    color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = NexoSpacing.xs)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                 )
             }
+        } else if (searchCategory == "people") {
+            Column(modifier = contentModifier) {
+                searchError?.let { message ->
+                    NexoErrorState(
+                        message = message,
+                        onRetry = { searchMembers(loadMore = members.isNotEmpty()) }
+                    )
+                }
 
-            if (
-                hasSearched &&
-                !isLoading &&
-                members.isEmpty() &&
-                searchError == null &&
-                errorMessage == null
-            ) {
-                NexoEmptyState(
-                    title = "No members found",
-                    message = "Try another name or username.",
-                    modifier = Modifier.height(110.dp)
-                )
-            }
+                if (isLoading) {
+                    NexoLoadingState(
+                        message = "Discovering people",
+                        modifier = Modifier.height(100.dp)
+                    )
+                }
 
-            if (!hasSearched) {
-                NexoEmptyState(
-                    title = "Find people",
-                    message = "Search names or usernames to discover NEXO members.",
-                    modifier = Modifier.height(110.dp)
-                )
+                if (hasSearched && activeSearchQuery.isNotBlank() && searchText.trim() != activeSearchQuery) {
+                    Text(
+                        text = "Results are for \"$activeSearchQuery\". Discover again to apply your updated query.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = NexoSpacing.xs)
+                    )
+                }
+
+                if (
+                    hasSearched &&
+                    !isLoading &&
+                    members.isEmpty() &&
+                    searchError == null &&
+                    errorMessage == null
+                ) {
+                    NexoEmptyState(
+                        title = "No members found",
+                        message = "Try another name or username.",
+                        modifier = Modifier.height(110.dp)
+                    )
+                }
+
+                if (!hasSearched) {
+                    NexoEmptyState(
+                        title = "Discover people",
+                        message = "Discover names or usernames to connect with NEXO members.",
+                        modifier = Modifier.height(110.dp)
+                    )
+                }
             }
         } else {
-            channelSearchError?.let { message ->
-                NexoErrorState(
-                    message = message,
-                    onRetry = { searchChannels(loadMore = channels.isNotEmpty()) }
-                )
-            }
+            Column(modifier = contentModifier) {
+                channelSearchError?.let { message ->
+                    NexoErrorState(
+                        message = message,
+                        onRetry = { searchChannels(loadMore = channels.isNotEmpty()) }
+                    )
+                }
 
-            if (isLoadingChannels) {
-                NexoLoadingState(
-                    message = "Searching public channels",
-                    modifier = Modifier.height(100.dp)
-                )
-            }
+                if (isLoadingChannels) {
+                    NexoLoadingState(
+                        message = "Discovering public channels",
+                        modifier = Modifier.height(100.dp)
+                    )
+                }
 
-            if (
-                hasSearchedChannels &&
-                activeChannelSearchQuery.isNotBlank() &&
-                searchText.trim() != activeChannelSearchQuery
-            ) {
-                Text(
-                    text = "Results are for \"$activeChannelSearchQuery\". Search again to apply your updated query.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = NexoSpacing.xs)
-                )
-            }
+                if (
+                    hasSearchedChannels &&
+                    activeChannelSearchQuery.isNotBlank() &&
+                    searchText.trim() != activeChannelSearchQuery
+                ) {
+                    Text(
+                        text = "Results are for \"$activeChannelSearchQuery\". Discover again to apply your updated query.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = NexoSpacing.xs)
+                    )
+                }
 
-            if (
-                hasSearchedChannels &&
-                !isLoadingChannels &&
-                channels.isEmpty() &&
-                channelSearchError == null &&
-                errorMessage == null
-            ) {
-                NexoEmptyState(
-                    title = "No public channels found",
-                    message = "Try another search or create a channel.",
-                    modifier = Modifier.height(110.dp)
-                )
-            }
+                if (
+                    hasSearchedChannels &&
+                    !isLoadingChannels &&
+                    channels.isEmpty() &&
+                    channelSearchError == null &&
+                    errorMessage == null
+                ) {
+                    NexoEmptyState(
+                        title = "No public channels found",
+                        message = "Try another query or create a channel.",
+                        modifier = Modifier.height(110.dp)
+                    )
+                }
 
-            if (!hasSearchedChannels) {
-                NexoEmptyState(
-                    title = "Discover public channels",
-                    message = "Search channel names and descriptions, then follow channels for updates.",
-                    modifier = Modifier.height(110.dp)
-                )
+                if (!hasSearchedChannels) {
+                    NexoEmptyState(
+                        title = "Discover public channels",
+                        message = "Discover channel names and descriptions, then follow channels for updates.",
+                        modifier = Modifier.height(110.dp)
+                    )
+                }
             }
+        }
+
+        val resultsTestTag = when (searchCategory) {
+            "people" -> "discover-member-results"
+            "channels" -> "discover-channel-results"
+            else -> "discover-unified-results"
         }
 
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .testTag(if (searchCategory == "people") "discover-member-results" else "discover-channel-results"),
+                .testTag(resultsTestTag),
+            contentPadding = if (showBackButton) PaddingValues(horizontal = 14.dp, vertical = 12.dp) else PaddingValues(0.dp),
             verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
         ) {
-            if (searchCategory == "people") {
+            if (isUnifiedScope) {
+                val cleanQuery = normalizeNexoGlobalSearchQuery(searchText)
+                if (cleanQuery == null) {
+                    if (recentDiscoverQueries.isEmpty()) {
+                        item {
+                            NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "Discover across NEXO",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "Type at least 2 characters to discover people, posts, Marketplace listings, and public channels.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Recent discoveries",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    GlobalSearchRepository.clearRecentSearches(context, currentUserId)
+                                    recentDiscoverQueries = emptyList()
+                                }) {
+                                    Text("Clear all")
+                                }
+                            }
+                        }
+                        items(recentDiscoverQueries, key = { it }) { itemQuery ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .clickable {
+                                        searchText = itemQuery
+                                        runUnifiedDiscoverNow(itemQuery)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = itemQuery,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                IconButton(
+                                    onClick = {
+                                        recentDiscoverQueries = GlobalSearchRepository.removeRecentSearch(
+                                            context,
+                                            currentUserId,
+                                            itemQuery
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Remove recent discovery",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (!isLoadingGlobal && globalResults.isEmpty() && globalError == null) {
+                    item {
+                        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                "No results for \"$cleanQuery\"",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Try another keyword or switch the Discover filter above.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    items(globalResults, key = { "${it.resultType}:${it.resultId}" }) { item ->
+                        NexoGlobalSearchResultCard(
+                            item = item,
+                            onClick = {
+                                recordRecentDiscovery(cleanQuery)
+                                when (item.resultType) {
+                                    "person" -> onOpenMemberProfile(item.resultId)
+                                    "post" -> onOpenPost(item.resultId)
+                                    "marketplace" -> onOpenMarketplace()
+                                    "channel" -> onOpenChannel(item.resultId, item.title.ifBlank { "Channel" })
+                                }
+                            }
+                        )
+                    }
+                }
+            } else if (searchCategory == "people") {
                 items(
                     items = members,
                 key = { it.userId }

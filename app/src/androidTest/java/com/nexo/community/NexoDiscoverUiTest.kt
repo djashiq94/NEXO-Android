@@ -94,7 +94,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
-        composeRule.onNodeWithText("Search People").performClick()
+        composeRule.onNodeWithText("Discover People").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(19)
@@ -135,7 +135,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Amina")
-        composeRule.onNodeWithText("Search People").performClick()
+        composeRule.onNodeWithText("Discover People").performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("Amina" to 0), requestedPages)
 
@@ -144,12 +144,12 @@ class NexoDiscoverUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(
-            "Results are for \"Amina\". Search again to apply your updated query."
+            "Results are for \"Amina\". Discover again to apply your updated query."
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("discover-member-results").performScrollToIndex(20)
         composeRule.onNodeWithText("Load more").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Search People").performClick()
+        composeRule.onNodeWithText("Discover People").performClick()
         composeRule.waitForIdle()
 
         assertEquals(
@@ -157,7 +157,7 @@ class NexoDiscoverUiTest {
             requestedPages
         )
         composeRule.onNodeWithText(
-            "Results are for \"Amina\". Search again to apply your updated query."
+            "Results are for \"Amina\". Discover again to apply your updated query."
         ).assertDoesNotExist()
     }
 
@@ -227,7 +227,7 @@ class NexoDiscoverUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Public Channels").performClick()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Creators")
-        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.onNodeWithText("Discover Channels").performClick()
         composeRule.waitForIdle()
 
         assertEquals("Creators", searchedQuery)
@@ -270,7 +270,7 @@ class NexoDiscoverUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Public Channels").performClick()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("News")
-        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.onNodeWithText("Discover Channels").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("discover-channel-results").performScrollToIndex(20)
@@ -282,11 +282,11 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithTag("discover-member-search").performTextInput("Music")
         composeRule.waitForIdle()
         composeRule.onNodeWithText(
-            "Results are for \"News\". Search again to apply your updated query."
+            "Results are for \"News\". Discover again to apply your updated query."
         ).assertIsDisplayed()
         composeRule.onNodeWithText("Load more channels").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Search Channels").performClick()
+        composeRule.onNodeWithText("Discover Channels").performClick()
         composeRule.waitForIdle()
         assertEquals(
             listOf("News" to 0, "News" to 20, "Music" to 0),
@@ -319,7 +319,7 @@ class NexoDiscoverUiTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("discover-member-search").performTextInput("community")
-        composeRule.onNodeWithText("Search People").performClick()
+        composeRule.onNodeWithText("Discover People").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Temporary discover search failure").assertIsDisplayed()
@@ -364,5 +364,44 @@ class NexoDiscoverUiTest {
         composeRule.onNodeWithText("No pending friend requests").assertIsDisplayed()
         composeRule.onNodeWithText("Temporary friend-request failure").assertDoesNotExist()
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun unifiedAllScopeRunsGlobalDiscoverFromImeAndRoutesResult() {
+        var requestedScope: NexoSearchScope? = null
+        var openedMarketplace = false
+
+        composeRule.setContent {
+            NexoTheme(darkMode = false) {
+                DiscoverScreen(
+                    initialCategory = NexoSearchScope.ALL.key,
+                    showBackButton = true,
+                    onOpenMarketplace = { openedMarketplace = true },
+                    searchGlobalPage = { query, scope, _ ->
+                        requestedScope = scope
+                        Result.success(
+                            listOf(
+                                NexoGlobalSearchResult(
+                                    resultType = "marketplace",
+                                    resultId = "listing-1",
+                                    title = "Mountain Bike $query",
+                                    subtitle = "Dhaka • ৳12,000"
+                                )
+                            )
+                        )
+                    }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Marketplace").assertIsDisplayed()
+        composeRule.onNodeWithTag("discover-member-search").performTextInput("Bike")
+        composeRule.onNodeWithTag("discover-member-search").performImeAction()
+        composeRule.waitForIdle()
+
+        assertEquals(NexoSearchScope.ALL, requestedScope)
+        composeRule.onNodeWithText("Mountain Bike Bike").performClick()
+        assertTrue(openedMarketplace)
     }
 }

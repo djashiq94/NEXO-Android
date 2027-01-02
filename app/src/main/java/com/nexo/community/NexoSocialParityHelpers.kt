@@ -43,6 +43,11 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.Locale
 
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.MenuBook
+
 enum class NexoNotificationTimeBucket(val label: String) {
     NEW("New"),
     TODAY("Today"),
@@ -58,6 +63,54 @@ private fun parseIsoEpochMs(raw: String?): Long? {
             OffsetDateTime.parse(raw).toInstant().toEpochMilli()
         } catch (_: Exception) {
             null
+        }
+    }
+}
+
+fun formatCompactNotificationTime(
+    lastEventAt: String?,
+    nowEpochMs: Long = System.currentTimeMillis()
+): String {
+    val eventMs = parseIsoEpochMs(lastEventAt) ?: return ""
+    val elapsed = (nowEpochMs - eventMs).coerceAtLeast(0L)
+    return when {
+        elapsed < 60_000L -> "Just now"
+        elapsed < 3_600_000L -> "${elapsed / 60_000L}m"
+        elapsed < 86_400_000L -> "${elapsed / 3_600_000L}h"
+        elapsed < 30L * 86_400_000L -> "${elapsed / 86_400_000L}d"
+        else -> {
+            val months = elapsed / (30L * 86_400_000L)
+            if (months < 12L) "${months}mo" else "${months / 12L}y"
+        }
+    }
+}
+
+fun buildNotificationSummaryAnnotatedText(item: NexoNotificationItem): AnnotatedString {
+    val actor = item.actorName?.trim()?.takeIf { it.isNotBlank() }
+    val rawBody = item.body.trim()
+    val bodyText = when {
+        item.eventCount > 1 && actor != null ->
+            "and ${item.eventCount - 1} others ${rawBody.ifBlank { item.title }}"
+        rawBody.isNotBlank() -> rawBody
+        else -> item.title
+    }
+    return buildAnnotatedString {
+        if (actor != null) {
+            pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+            append(actor)
+            pop()
+            if (bodyText.isNotBlank()) {
+                append(" ")
+                append(bodyText)
+            }
+        } else {
+            pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+            append(item.title)
+            pop()
+            if (rawBody.isNotBlank() && !rawBody.equals(item.title, ignoreCase = true)) {
+                append(" ")
+                append(rawBody)
+            }
         }
     }
 }
@@ -102,12 +155,18 @@ fun resolveNotificationBadgeStyle(
     val type = notificationType.lowercase(Locale.US)
     val cat = category.lowercase(Locale.US)
     return when {
+        type.contains("reel") || type.contains("video") ->
+            NexoNotificationBadgeStyle(Icons.Default.PlayArrow, Color(0xFFE11D48))
+        type.contains("story") ->
+            NexoNotificationBadgeStyle(Icons.Default.MenuBook, Color(0xFF1877F2))
         type.contains("reaction") || type.contains("like") ->
-            NexoNotificationBadgeStyle(Icons.Default.Favorite, Color(0xFFF43F5E))
-        type.contains("comment") || type.contains("reply") ->
+            NexoNotificationBadgeStyle(Icons.Default.ThumbUp, Color(0xFF1877F2))
+        type.contains("comment") || type.contains("reply") || type.contains("share") ->
             NexoNotificationBadgeStyle(Icons.Default.ChatBubble, Color(0xFF22C55E))
         type.contains("friend") || type.contains("follow") ->
             NexoNotificationBadgeStyle(Icons.Default.PersonAdd, Color(0xFF1877F2))
+        type.contains("page") || type.contains("invitation") ->
+            NexoNotificationBadgeStyle(Icons.Default.Flag, Color(0xFFEA580C))
         cat == "messages" || type.contains("message") ->
             NexoNotificationBadgeStyle(Icons.Default.ChatBubble, Color(0xFF8B5CF6))
         cat == "groups" || type.contains("group") || type.contains("event") ->
@@ -115,7 +174,7 @@ fun resolveNotificationBadgeStyle(
         cat == "calls" || type.contains("call") ->
             NexoNotificationBadgeStyle(Icons.Default.Call, Color(0xFF0D9488))
         else ->
-            NexoNotificationBadgeStyle(Icons.Default.Notifications, Color(0xFF2563EB))
+            NexoNotificationBadgeStyle(Icons.Default.Notifications, Color(0xFF1877F2))
     }
 }
 

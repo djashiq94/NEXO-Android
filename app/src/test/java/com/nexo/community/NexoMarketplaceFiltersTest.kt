@@ -1,6 +1,8 @@
 package com.nexo.community
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -119,5 +121,68 @@ class NexoMarketplaceFiltersTest {
         )
         val longDraft = buildMarketplaceInquiryDraft("A".repeat(200))
         assertTrue(longDraft.length <= 120)
+    }
+
+    @Test
+    fun `normalizeMarketplaceCategory recognizes expanded Facebook categories cleanly`() {
+        assertEquals("Rentals", normalizeMarketplaceCategory(" rentals "))
+        assertEquals("Womenswear", normalizeMarketplaceCategory("WOMENSWEAR"))
+        assertEquals("Auto Parts", normalizeMarketplaceCategory("auto parts"))
+        assertEquals("Patio & Garden", normalizeMarketplaceCategory("Patio & Garden"))
+        assertEquals("Musical Instruments", normalizeMarketplaceCategory("musical instruments"))
+        assertEquals("Other", normalizeMarketplaceCategory("not-a-category"))
+        assertEquals(
+            listOf("Vehicles", "Rentals", "Womenswear", "Menswear", "Furniture", "Electronics"),
+            NEXO_MARKETPLACE_TOP_CATEGORIES
+        )
+    }
+
+    @Test
+    fun `formatMarketplaceCompareAtPrice displays strikethrough original only when higher than price`() {
+        val base = sampleListings[1]
+        assertEquals(
+            "৳1,500",
+            formatMarketplaceCompareAtPrice(base.copy(compareAtPrice = 1500.0))
+        )
+        assertNull(formatMarketplaceCompareAtPrice(base.copy(compareAtPrice = 850.0)))
+        assertNull(formatMarketplaceCompareAtPrice(base.copy(compareAtPrice = 500.0)))
+        assertNull(formatMarketplaceCompareAtPrice(base.copy(price = null, compareAtPrice = 1500.0)))
+        assertNull(formatMarketplaceCompareAtPrice(base))
+    }
+
+    @Test
+    fun `location helpers match nearby listings and filter local feed accurately`() {
+        val dhakaListing = sampleListings[1].copy(locationText = "Dhanmondi, Dhaka")
+        val sylhetListing = sampleListings[2].copy(locationText = "Sylhet")
+        val noLocationListing = sampleListings[3].copy(locationText = null)
+
+        assertTrue(isMarketplaceListingNearby(dhakaListing.locationText, "Dhaka, BD"))
+        assertFalse(isMarketplaceListingNearby(sylhetListing.locationText, "Dhaka, BD"))
+        assertFalse(isMarketplaceListingNearby(noLocationListing.locationText, "Dhaka, BD"))
+
+        val localFiltered = filterLocalMarketplaceListings(
+            listOf(dhakaListing, sylhetListing, noLocationListing),
+            userLocation = "Dhaka"
+        )
+        assertEquals(listOf("2"), localFiltered.map { it.id })
+
+        val fallbackWithLoc = filterLocalMarketplaceListings(
+            listOf(dhakaListing, sylhetListing, noLocationListing),
+            userLocation = ""
+        )
+        assertEquals(listOf("2", "3"), fallbackWithLoc.map { it.id })
+    }
+
+    @Test
+    fun `recordMarketplaceRecentId prepends latest, deduplicates, and caps list size`() {
+        var ids = listOf("l1", "l2", "l3")
+        ids = recordMarketplaceRecentId(ids, "   ")
+        assertEquals(listOf("l1", "l2", "l3"), ids)
+
+        ids = recordMarketplaceRecentId(ids, "l2", maxItems = 3)
+        assertEquals(listOf("l2", "l1", "l3"), ids)
+
+        ids = recordMarketplaceRecentId(ids, "l4", maxItems = 3)
+        assertEquals(listOf("l4", "l2", "l1"), ids)
     }
 }
