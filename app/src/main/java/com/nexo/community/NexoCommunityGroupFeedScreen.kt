@@ -1580,15 +1580,32 @@ private fun NexoGroupPostCommentsDialog(
     var loading by remember(post.postId) { mutableStateOf(true) }
     var submitting by remember(post.postId) { mutableStateOf(false) }
     var errorMessage by remember(post.postId) { mutableStateOf<String?>(null) }
+    var actionError by remember(post.postId) { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(post.postId) { mutableStateOf("") }
+    var replyingTo by remember(post.postId) { mutableStateOf<NexoCommunityGroupComment?>(null) }
+    var sortOrder by remember(post.postId) { mutableStateOf(NexoCommentSortOrder.MOST_RELEVANT) }
+    var reactingIds by remember(post.postId) { mutableStateOf(emptySet<String>()) }
+    var downvotingIds by remember(post.postId) { mutableStateOf(emptySet<String>()) }
+    var viewerDisplayName by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         loading = true
         errorMessage = null
         try {
-            CommunityGroupFeedRepository.loadComments(post.postId)
-                .onSuccess { comments = it }
-                .onFailure { err -> errorMessage = err.message ?: "Comments could not be loaded." }
+            if (viewerDisplayName == null) {
+                viewerDisplayName = runCatching {
+                    val p = ProfileRepository.loadCurrentProfile()
+                    listOf(p.firstName, p.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { p.username }
+                }.getOrNull()
+            }
+            val resV2 = CommunityGroupFeedRepository.loadCommentsV2(post.postId)
+            if (resV2.isSuccess) {
+                comments = resV2.getOrDefault(emptyList())
+            } else {
+                CommunityGroupFeedRepository.loadComments(post.postId)
+                    .onSuccess { comments = it }
+                    .onFailure { err -> errorMessage = err.message ?: "Comments could not be loaded." }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
@@ -1598,131 +1615,157 @@ private fun NexoGroupPostCommentsDialog(
 
     LaunchedEffect(post.postId) { reload() }
 
-    NexoAlertDialog(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        title = { Text("Comments") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (loading) {
-                    NexoLinearProgressIndicator(description = "Loading comments")
-                }
-                errorMessage?.let { err ->
-                    NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
-                }
-                if (!loading && comments.isEmpty() && errorMessage == null) {
-                    Text(
-                        text = "No comments yet. Start the conversation below.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    comments.forEach { comment ->
-                        val isOwnComment = currentUserId != null && comment.authorId == currentUserId
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .clickable(enabled = !isOwnComment) {
-                                        onDismiss()
-                                        onOpenMemberProfile(comment.authorId)
-                                    }
-                            ) {
-                                NexoMessengerMemberAvatar(
-                                    userId = comment.authorId,
-                                    displayName = comment.authorName,
-                                    rawPhotoPath = memberPhotoMap[comment.authorId],
-                                    size = 32.dp
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = comment.authorName,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = comment.body,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    formatNexoLocalTimestamp(comment.createdAt)?.let { ts ->
-                                        Text(
-                                            text = ts,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                NexoOutlinedTextField(
-                    value = draft,
-                    onValueChange = { if (it.length <= 2000) draft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 1,
-                    maxLines = 3,
-                    label = { Text("Write a comment…") }
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !submitting && draft.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FbGroupBlue,
-                    contentColor = Color.White
-                ),
-                onClick = {
-                    val validation = validateNexoGroupCommentBody(draft)
-                    if (validation != null) {
-                        errorMessage = validation
-                        return@Button
-                    }
-                    scope.launch {
-                        submitting = true
-                        errorMessage = null
-                        try {
-                            CommunityGroupFeedRepository.addComment(post.postId, draft)
-                                .onSuccess {
-                                    draft = ""
-                                    onCommentAdded()
-                                    reload()
-                                }
-                                .onFailure { err ->
-                                    errorMessage = err.message ?: "Comment could not be posted."
-                                }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } finally {
-                            submitting = false
-                        }
-                    }
-                }
-            ) {
-                Text(if (submitting) "Sending…" else "Send")
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !submitting, onClick = onDismiss) { Text("Close") }
+    val mappedComments = remember(comments, sortOrder, post.authorId, currentUserId, memberPhotoMap) {
+        val asPostComments = comments.map { c ->
+            NexoPostComment(
+                commentId = c.commentId,
+                authorId = c.authorId,
+                authorName = c.authorName,
+                profilePhotoUrl = memberPhotoMap[c.authorId],
+                body = c.body,
+                createdAt = c.createdAt.orEmpty(),
+                isOwnComment = c.isOwnComment || (currentUserId != null && c.authorId == currentUserId),
+                parentCommentId = c.parentCommentId,
+                reactionCount = c.reactionCount,
+                viewerReaction = c.viewerReaction
+            )
         }
+        val extraMap = comments.associateBy(NexoCommunityGroupComment::commentId)
+        sortPostComments(asPostComments, sortOrder).map { sorted ->
+            val src = extraMap[sorted.commentId]
+            NexoCommentUiItem(
+                commentId = sorted.commentId,
+                parentCommentId = sorted.parentCommentId,
+                authorId = sorted.authorId,
+                authorName = sorted.authorName,
+                profilePhotoUrl = sorted.profilePhotoUrl,
+                body = sorted.body,
+                createdAt = sorted.createdAt,
+                isOwnComment = sorted.isOwnComment,
+                isPostAuthor = sorted.authorId == post.authorId,
+                isVerified = false,
+                isFollowingAuthor = true,
+                reactionCount = sorted.reactionCount,
+                viewerReaction = sorted.viewerReaction,
+                viewerDownvoted = src?.viewerDownvoted == true,
+                topReactions = listOfNotNull(sorted.viewerReaction)
+            )
+        }
+    }
+
+    fun submitGroupComment(bodyOverride: String? = null) {
+        val rawBody = bodyOverride ?: draft
+        val validation = validateNexoGroupCommentBody(rawBody)
+        if (validation != null) {
+            actionError = validation
+            return
+        }
+        scope.launch {
+            submitting = true
+            actionError = null
+            try {
+                val parent = replyingTo
+                val res = if (parent == null) {
+                    CommunityGroupFeedRepository.addComment(post.postId, rawBody)
+                } else {
+                    CommunityGroupFeedRepository.addCommentReply(post.postId, parent.commentId, rawBody)
+                }
+                res.onSuccess {
+                    if (bodyOverride == null) draft = ""
+                    replyingTo = null
+                    onCommentAdded()
+                    reload()
+                }.onFailure { err ->
+                    actionError = err.message ?: "Comment could not be posted."
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                submitting = false
+            }
+        }
+    }
+
+    NexoFacebookCommentsBottomSheet(
+        postReactionCount = post.reactionCount,
+        postShareCount = 0L,
+        postTopReactions = listOfNotNull(post.viewerReaction),
+        comments = mappedComments,
+        sortOrder = sortOrder,
+        onSortOrderChange = { sortOrder = it },
+        isLoading = loading,
+        isLoadingMore = false,
+        hasMoreComments = false,
+        commentsLoadError = errorMessage,
+        olderCommentsLoadError = null,
+        commentActionError = actionError,
+        onRetryLoad = { scope.launch { reload() } },
+        onLoadMore = {},
+        viewerDisplayName = viewerDisplayName,
+        draftText = draft,
+        onDraftChange = { draft = it },
+        replyingTo = replyingTo?.let { p -> mappedComments.firstOrNull { it.commentId == p.commentId } },
+        onStartReply = { item ->
+            val root = item.parentCommentId?.let { rId ->
+                comments.firstOrNull { it.commentId == rId }
+            } ?: comments.firstOrNull { it.commentId == item.commentId }
+            replyingTo = root
+            draft = prepareReplyDraftPrefix(draft, item.authorName)
+        },
+        onCancelReply = { replyingTo = null },
+        onSendComment = { submitGroupComment() },
+        onQuickStickerSend = { emoji -> submitGroupComment(emoji) },
+        isSending = submitting,
+        reactingCommentIds = reactingIds,
+        downvotingCommentIds = downvotingIds,
+        onToggleReaction = { item, reaction ->
+            if (item.commentId !in reactingIds) {
+                reactingIds = reactingIds + item.commentId
+                scope.launch {
+                    try {
+                        CommunityGroupFeedRepository.toggleCommentReaction(item.commentId, reaction)
+                            .onSuccess { res ->
+                                comments = comments.map { c ->
+                                    if (c.commentId == item.commentId) {
+                                        c.copy(
+                                            reactionCount = res.reactionCount,
+                                            viewerReaction = res.viewerReaction
+                                        )
+                                    } else c
+                                }
+                            }
+                            .onFailure { err -> actionError = err.message ?: "Reaction failed." }
+                    } finally {
+                        reactingIds = reactingIds - item.commentId
+                    }
+                }
+            }
+        },
+        onToggleDownvote = { item ->
+            if (item.commentId !in downvotingIds) {
+                downvotingIds = downvotingIds + item.commentId
+                scope.launch {
+                    try {
+                        CommunityGroupFeedRepository.toggleCommentDownvote(item.commentId)
+                            .onSuccess { res ->
+                                comments = comments.map { c ->
+                                    if (c.commentId == item.commentId) c.copy(viewerDownvoted = res.viewerDownvoted)
+                                    else c
+                                }
+                            }
+                            .onFailure { err -> actionError = err.message ?: "Feedback failed." }
+                    } finally {
+                        downvotingIds = downvotingIds - item.commentId
+                    }
+                }
+            }
+        },
+        onOpenMemberProfile = { authorId ->
+            if (authorId != currentUserId) {
+                onDismiss()
+                onOpenMemberProfile(authorId)
+            }
+        },
+        onDismiss = onDismiss
     )
 }

@@ -14,27 +14,77 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.WavingHand
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -438,83 +488,60 @@ fun EditProfileScreen(
     initialPhotoTarget: String? = null,
     onInitialPhotoTargetConsumed: () -> Unit = {}
 ) {
-
-    val context =
-        androidx.compose.ui.platform.LocalContext.current
-
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val dark = isSystemInDarkTheme()
+    val screenBg = if (dark) Color(0xFF18191A) else Color.White
+    val subtleSurface = if (dark) Color(0xFF242526) else Color(0xFFF0F2F5)
+    val mutedText = if (dark) Color(0xFFB0B3B8) else Color(0xFF65676B)
+    val fbBlue = Color(0xFF0866FF)
 
-    var profile by remember {
-        mutableStateOf<NexoProfile?>(null)
-    }
+    var profile by remember { mutableStateOf<NexoProfile?>(null) }
+    var privateInfo by remember { mutableStateOf<NexoPrivateInfo?>(null) }
+    var privacy by remember { mutableStateOf<NexoProfilePrivacy?>(null) }
+    var aboutDetails by remember { mutableStateOf(NexoProfileAboutDetails()) }
+    var extendedDetails by remember { mutableStateOf(NexoProfileExtendedDetails()) }
+    var highlights by remember { mutableStateOf<List<NexoFeaturedContent>>(emptyList()) }
+    var groupNames by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    var firstName by remember {
-        mutableStateOf("")
-    }
+    var savedProfilePhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var savedCoverPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var cropTarget by remember { mutableStateOf<PhotoTarget?>(null) }
+    var sourceDialogTarget by remember { mutableStateOf<PhotoTarget?>(null) }
+    var galleryTarget by remember { mutableStateOf<PhotoTarget?>(null) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraTarget by remember { mutableStateOf<PhotoTarget?>(null) }
 
-    var lastName by remember {
-        mutableStateOf("")
-    }
+    var isLoading by remember { mutableStateOf(true) }
+    var profileLoadAttempt by remember { mutableIntStateOf(0) }
+    var profileLoadError by remember { mutableStateOf<String?>(null) }
+    var isUploadingProfile by remember { mutableStateOf(false) }
+    var isUploadingCover by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var statusBanner by remember { mutableStateOf<String?>(null) }
+    var hasSavedAnyEdit by remember { mutableStateOf(false) }
 
-    var username by remember {
-        mutableStateOf("")
-    }
+    var activeSectionModal by remember { mutableStateOf<NexoEditSectionModal?>(null) }
+    var editingLinkItem by remember { mutableStateOf<Pair<Boolean, NexoProfileLink?>?>(null) }
+    var editingExperienceItem by remember { mutableStateOf<Pair<String, NexoProfileExperienceItem?>?>(null) }
+    var showHighlightsDialog by remember { mutableStateOf(false) }
+    var showActionButtonDialog by remember { mutableStateOf(false) }
 
-    var bio by remember {
-        mutableStateOf("")
-    }
-
-    var city by remember {
-        mutableStateOf("")
-    }
-
-    var hometown by remember {
-        mutableStateOf("")
-    }
-
-    var education by remember {
-        mutableStateOf("")
-    }
-
-    var workplace by remember {
-        mutableStateOf("")
-    }
-
-    var savedProfilePhoto by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var savedCoverPhoto by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var profilePhotoBytes by remember {
-        mutableStateOf<ByteArray?>(null)
-    }
-
-    var coverPhotoBytes by remember {
-        mutableStateOf<ByteArray?>(null)
-    }
-
-    var profilePreview by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var coverPreview by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var cropSource by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var cropTarget by remember {
-        mutableStateOf<PhotoTarget?>(null)
-    }
-
-    var sourceDialogTarget by remember {
-        mutableStateOf<PhotoTarget?>(null)
-    }
+    // Collapsible sections matching Screenshots 1-3 (expanded by default)
+    var introExpanded by remember { mutableStateOf(true) }
+    var categoryExpanded by remember { mutableStateOf(true) }
+    var personalExpanded by remember { mutableStateOf(true) }
+    var linksExpanded by remember { mutableStateOf(true) }
+    var communitiesExpanded by remember { mutableStateOf(true) }
+    var offersExpanded by remember { mutableStateOf(true) }
+    var workExpanded by remember { mutableStateOf(true) }
+    var educationExpanded by remember { mutableStateOf(true) }
+    var hobbiesExpanded by remember { mutableStateOf(true) }
+    var interestsExpanded by remember { mutableStateOf(true) }
+    var travelExpanded by remember { mutableStateOf(true) }
+    var contactExpanded by remember { mutableStateOf(true) }
+    var badgesExpanded by remember { mutableStateOf(true) }
 
     LaunchedEffect(initialPhotoTarget) {
         when (initialPhotoTarget?.lowercase()) {
@@ -529,817 +556,1089 @@ fun EditProfileScreen(
         }
     }
 
-    // Keep the selected Gallery target until the picker returns.
-    var galleryTarget by remember {
-        mutableStateOf<PhotoTarget?>(null)
+    suspend fun reloadExtendedSections(userId: String) {
+        ProfileRepository.loadExtendedProfileDetails(userId).onSuccess { extendedDetails = it }
+        ProfileRepository.loadProfileAboutDetails(userId).onSuccess { aboutDetails = it }
+        ProfileFeaturedRepository.loadFeatured(userId).onSuccess { highlights = it }
     }
 
-    var cameraUri by remember {
-        mutableStateOf<Uri?>(null)
-    }
-
-    var cameraTarget by remember {
-        mutableStateOf<PhotoTarget?>(null)
-    }
-
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
-
-    var profileLoadAttempt by remember {
-        mutableIntStateOf(0)
-    }
-
-    var profileLoadError by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var isSaving by remember {
-        mutableStateOf(false)
-    }
-
-    var isSavingPrivateDetails by remember {
-        mutableStateOf(false)
-    }
-
-    var isUploadingProfile by remember {
-        mutableStateOf(false)
-    }
-
-    var isUploadingCover by remember {
-        mutableStateOf(false)
-    }
-
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var successMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    suspend fun selectPhoto(
-        uri: Uri,
-        target: PhotoTarget
-    ) {
-
+    suspend fun selectPhoto(uri: Uri, target: PhotoTarget) {
         try {
-
             errorMessage = null
-            successMessage = null
-
-            val bitmap = withContext(Dispatchers.IO) {
-                decodePhoto(context, uri)
-            }
-
+            statusBanner = null
+            val bitmap = withContext(Dispatchers.IO) { decodePhoto(context, uri) }
             cropSource = bitmap
             cropTarget = target
-
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-
-            errorMessage = e.message
-                ?: "Unable to open the selected photo."
+            errorMessage = e.message ?: "Unable to open the selected photo."
         }
     }
-
-    // GALLERY PICKER
 
     val galleryPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-
         val target = galleryTarget
-
-        // Clear the target only after retrieving it.
         galleryTarget = null
-
         if (uri != null && target != null) {
-
-            scope.launch {
-                selectPhoto(uri, target)
-            }
-
+            scope.launch { selectPhoto(uri, target) }
         } else if (uri != null) {
-
-            errorMessage =
-                "Please select Profile Picture or Cover Photo again."
-
+            errorMessage = "Please select Profile Picture or Cover Photo again."
         }
     }
-
-    // CAMERA PICKER
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-
         val uri = cameraUri
         val target = cameraTarget
-
         if (success && uri != null && target != null) {
-
-            scope.launch {
-                selectPhoto(uri, target)
-            }
-
+            scope.launch { selectPhoto(uri, target) }
         } else if (uri != null) {
-
-            context.contentResolver.delete(
-                uri,
-                null,
-                null
-            )
+            context.contentResolver.delete(uri, null, null)
         }
-
         cameraUri = null
         cameraTarget = null
     }
 
     fun launchCamera(target: PhotoTarget) {
-
         try {
-
             val uri = createCameraUri(context)
-
             cameraUri = uri
             cameraTarget = target
-
             cameraLauncher.launch(uri)
-
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-
-            errorMessage = e.message
-                ?: "Unable to open the camera."
+            errorMessage = e.message ?: "Unable to open the camera."
         }
     }
 
-    // LOAD EXISTING PROFILE AND PHOTOS
-
     LaunchedEffect(profileLoadAttempt) {
-
         isLoading = true
         profileLoadError = null
-
         try {
-
-            val loaded =
-                ProfileRepository.loadCurrentProfile()
-
+            val loaded = ProfileRepository.loadCurrentProfile()
             profile = loaded
-
-            firstName = loaded.firstName
-            lastName = loaded.lastName
-            username = loaded.username
-            bio = loaded.bio.orEmpty()
-            city = loaded.city.orEmpty()
-            hometown = loaded.hometown.orEmpty()
-
-            try {
-                val privateInfo = ProfileRepository.loadPrivateInfo()
-                education = privateInfo.education.orEmpty()
-                workplace = privateInfo.workplace.orEmpty()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (privateInfoError: Exception) {
-                errorMessage = privateInfoError.message
-                    ?: "Private work and education details could not be loaded."
-            }
-
-            savedProfilePhoto = loadSavedPhoto(
-                loaded.profilePhotoUrl,
-                context
-            )
-
-            savedCoverPhoto = loadSavedPhoto(
-                loaded.coverPhotoUrl,
-                context
-            )
-
+            privateInfo = runCatching { ProfileRepository.loadPrivateInfo() }.getOrElse { emptyNexoPrivateInfo(loaded.id) }
+            privacy = runCatching { ProfileRepository.loadPrivacySettings() }.getOrElse { defaultNexoProfilePrivacy(loaded.id) }
+            reloadExtendedSections(loaded.id)
+            runCatching {
+                GroupRepository.loadMyGroups()
+                    .mapNotNull { it.conversation.title?.trim()?.takeIf(String::isNotEmpty) }
+                    .take(4)
+            }.onSuccess { groupNames = it }
+            savedProfilePhoto = loadSavedPhoto(loaded.profilePhotoUrl, context)
+            savedCoverPhoto = loadSavedPhoto(loaded.coverPhotoUrl, context)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-
-            profileLoadError = e.message
-                ?: "Unable to load profile."
-
+            profileLoadError = e.message ?: "Unable to load profile."
         } finally {
-
             isLoading = false
         }
     }
 
-    // CAMERA / GALLERY SOURCE DIALOG
-
+    // CAMERA / GALLERY PICKER DIALOG
     sourceDialogTarget?.let { target ->
-
         NexoAlertDialog(
-            onDismissRequest = {
-                sourceDialogTarget = null
-            },
-            title = {
-                Text(
-                    if (target == PhotoTarget.PROFILE) {
-                        "Profile Picture"
-                    } else {
-                        "Cover Photo"
-                    }
-                )
-            },
-            text = {
-                Text(
-                    "Choose how you want to add your photo."
-                )
-            },
+            onDismissRequest = { sourceDialogTarget = null },
+            title = { Text(if (target == PhotoTarget.PROFILE) "Profile Picture" else "Cover Photo") },
+            text = { Text("Choose how you want to add your photo.") },
             confirmButton = {
-
                 NexoTextButton(
                     onClick = {
                         sourceDialogTarget = null
                         launchCamera(target)
                     }
-                ) {
-                    Text("Camera")
-                }
+                ) { Text("Camera") }
             },
             dismissButton = {
-
                 NexoTextButton(
                     onClick = {
-
-                        // Save the target before closing the dialog.
                         galleryTarget = target
                         sourceDialogTarget = null
-
                         galleryPicker.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                            )
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     }
-                ) {
-                    Text("Gallery")
-                }
+                ) { Text("Gallery") }
             }
         )
     }
 
-    // PHOTO CROP EDITOR
-
-    if (
-        cropSource != null &&
-        cropTarget != null
-    ) {
-
+    // PHOTO CROP EDITOR (Auto-uploads right upon Use Photo like native Facebook)
+    if (cropSource != null && cropTarget != null) {
         PhotoCropDialog(
             source = cropSource!!,
             isProfile = cropTarget == PhotoTarget.PROFILE,
             onCancel = {
-
                 cropSource = null
                 cropTarget = null
             },
             onConfirm = { cropped ->
-
                 val selectedTarget = cropTarget
-
+                cropSource = null
+                cropTarget = null
                 scope.launch {
-
                     try {
-
-                        val prepared = withContext(Dispatchers.IO) {
-                            compressPhoto(cropped)
-                        }
-
+                        val prepared = withContext(Dispatchers.IO) { compressPhoto(cropped) }
                         when (selectedTarget) {
-
                             PhotoTarget.PROFILE -> {
-
-                                profilePreview = prepared.bitmap
-                                profilePhotoBytes = prepared.bytes
-
-                                successMessage =
-                                    "Profile picture ready. Tap Upload Profile Photo."
+                                isUploadingProfile = true
+                                errorMessage = null
+                                statusBanner = "Updating profile picture…"
+                                ProfileRepository.uploadProfilePhoto(prepared.bytes)
+                                val updated = ProfileRepository.loadCurrentProfile()
+                                profile = updated
+                                savedProfilePhoto = prepared.bitmap
+                                statusBanner = "Profile picture updated."
+                                hasSavedAnyEdit = true
                             }
-
                             PhotoTarget.COVER -> {
-
-                                coverPreview = prepared.bitmap
-                                coverPhotoBytes = prepared.bytes
-
-                                successMessage =
-                                    "Cover photo ready. Tap Upload Cover Photo."
+                                isUploadingCover = true
+                                errorMessage = null
+                                statusBanner = "Updating cover photo…"
+                                ProfileRepository.uploadCoverPhoto(prepared.bytes)
+                                val updated = ProfileRepository.loadCurrentProfile()
+                                profile = updated
+                                savedCoverPhoto = prepared.bitmap
+                                statusBanner = "Cover photo updated."
+                                hasSavedAnyEdit = true
                             }
-
-                            null -> {
-                                errorMessage =
-                                    "Unable to identify the photo type."
-                            }
+                            null -> Unit
                         }
-
-                        errorMessage = null
-
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (e: Exception) {
-
-                        errorMessage = e.message
-                            ?: "Unable to prepare the cropped photo."
-
+                        statusBanner = null
+                        errorMessage = e.message ?: "Unable to upload photo."
                     } finally {
-
-                        cropSource = null
-                        cropTarget = null
+                        isUploadingProfile = false
+                        isUploadingCover = false
                     }
                 }
             }
         )
     }
 
-    // MAIN SCREEN
+    val currentProfile = profile
+    val currentPrivate = privateInfo
+    val currentPrivacy = privacy
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(NexoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .background(screenBg)
     ) {
-
-        NexoHeadingText(
-            "Edit Profile",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-
-        if (isLoading) {
-
-            NexoLoadingState(message = "Loading your profile…")
-
-        } else if (profile == null) {
-
-            NexoErrorState(
-                message = profileLoadError ?: "Profile could not be loaded.",
-                onRetry = {
-                    if (!isLoading) profileLoadAttempt += 1
-                }
-            )
-
-            NexoTextButton(onClick = onBack) {
-                Text("Back")
-            }
-
-        } else {
-
-            // PROFILE PICTURE
-
-            NexoHeadingText(
-                "Profile Picture",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
+        // TOP HEADER (Matches Facebook "Edit profile" bar)
+        Surface(color = screenBg) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-
-                val displayedProfilePhoto =
-                    profilePreview ?: savedProfilePhoto
-
-                if (displayedProfilePhoto != null) {
-
-                    Image(
-                        bitmap = displayedProfilePhoto.asImageBitmap(),
-                        contentDescription = "Profile picture",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(120.dp)
-                            .clip(CircleShape)
+                IconButton(onClick = { if (hasSavedAnyEdit) onSaved() else onBack() }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(28.dp)
                     )
-
-                } else {
-
-                    Surface(
-                        modifier = Modifier
-                            .size(120.dp)
-                            .clip(CircleShape),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-
-                        Box(
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("No photo")
-                        }
-                    }
                 }
-            }
-
-            NexoOutlinedActionButton(
-                text = "Change Profile Picture",
-                onClick = { sourceDialogTarget = PhotoTarget.PROFILE },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isUploadingProfile && !isUploadingCover
-            )
-
-            NexoPrimaryButton(
-                text = "Upload Profile Photo",
-                onClick = {
-                    val bytes = profilePhotoBytes ?: return@NexoPrimaryButton
-
-                    scope.launch {
-                        isUploadingProfile = true
-                        errorMessage = null
-                        successMessage = null
-
-                        try {
-                            ProfileRepository.uploadProfilePhoto(bytes)
-                            profile = ProfileRepository.loadCurrentProfile()
-                            savedProfilePhoto = loadSavedPhoto(
-                                profile?.profilePhotoUrl,
-                                context
-                            )
-                            profilePhotoBytes = null
-                            profilePreview = null
-                            successMessage = "Profile picture uploaded successfully."
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unable to upload profile picture."
-                        } finally {
-                            isUploadingProfile = false
-                        }
-                    }
-                },
-                enabled = profilePhotoBytes != null && !isUploadingProfile && !isUploadingCover,
-                loading = isUploadingProfile,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoDivider()
-
-            // COVER PHOTO
-
-            NexoHeadingText(
-                "Cover Photo",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            val displayedCoverPhoto =
-                coverPreview ?: savedCoverPhoto
-
-            if (displayedCoverPhoto != null) {
-
-                Image(
-                    bitmap = displayedCoverPhoto.asImageBitmap(),
-                    contentDescription = "Cover photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(NexoRadii.medium))
+                Text(
+                    text = "Edit profile",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-            } else {
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(NexoRadii.medium)
-                ) {
-
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("No cover photo")
-                    }
+        when {
+            isLoading -> {
+                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    NexoLoadingState(message = "Loading your profile…")
                 }
             }
 
-            NexoOutlinedActionButton(
-                text = "Change Cover Photo",
-                onClick = { sourceDialogTarget = PhotoTarget.COVER },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isUploadingProfile && !isUploadingCover
-            )
-
-            NexoPrimaryButton(
-                text = "Upload Cover Photo",
-                onClick = {
-                    val bytes = coverPhotoBytes ?: return@NexoPrimaryButton
-
-                    scope.launch {
-                        isUploadingCover = true
-                        errorMessage = null
-                        successMessage = null
-
-                        try {
-                            ProfileRepository.uploadCoverPhoto(bytes)
-                            profile = ProfileRepository.loadCurrentProfile()
-                            savedCoverPhoto = loadSavedPhoto(
-                                profile?.coverPhotoUrl,
-                                context
-                            )
-                            coverPhotoBytes = null
-                            coverPreview = null
-                            successMessage = "Cover photo uploaded successfully."
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unable to upload cover photo."
-                        } finally {
-                            isUploadingCover = false
-                        }
-                    }
-                },
-                enabled = coverPhotoBytes != null && !isUploadingProfile && !isUploadingCover,
-                loading = isUploadingCover,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoDivider()
-
-            // PERSONAL INFORMATION
-
-            NexoHeadingText(
-                "Personal Information",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            NexoOutlinedTextField(
-                value = firstName,
-                onValueChange = {
-                    firstName = it
-                },
-                label = {
-                    Text("First Name")
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoOutlinedTextField(
-                value = lastName,
-                onValueChange = {
-                    lastName = it
-                },
-                label = {
-                    Text("Last Name")
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoOutlinedTextField(
-                value = username,
-                onValueChange = {
-                    username = it.lowercase()
-                },
-                label = {
-                    Text("Username")
-                },
-                supportingText = {
-                    Text(
-                        "4–20 characters: lowercase letters, numbers, dots and underscores."
+            currentProfile == null -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    NexoErrorState(
+                        message = profileLoadError ?: "Profile could not be loaded.",
+                        onRetry = { if (!isLoading) profileLoadAttempt += 1 }
                     )
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+                    NexoTextButton(onClick = onBack) { Text("Back") }
+                }
+            }
 
-            NexoOutlinedTextField(
-                value = bio,
-                onValueChange = {
-                    bio = it
-                },
-                label = {
-                    Text("Bio")
-                },
-                minLines = 3,
-                maxLines = 5,
-                modifier = Modifier.fillMaxWidth()
-            )
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 28.dp)
+                ) {
+                    errorMessage?.let { err ->
+                        NexoInlineError(
+                            message = err,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                    statusBanner?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = fbBlue,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
 
-            NexoOutlinedTextField(
-                value = city,
-                onValueChange = {
-                    city = it
-                },
-                label = {
-                    Text("Current City")
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoOutlinedTextField(
-                value = hometown,
-                onValueChange = {
-                    hometown = it
-                },
-                label = {
-                    Text("Hometown")
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            NexoDivider()
-
-            NexoHeadingText(
-                "Work & Education",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "These details are private by default. Choose their audience in Privacy Settings.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            NexoOutlinedTextField(
-                value = workplace,
-                onValueChange = { workplace = it },
-                label = { Text("Workplace") },
-                singleLine = true,
-                supportingText = { Text("Up to 160 characters") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            NexoOutlinedTextField(
-                value = education,
-                onValueChange = { education = it },
-                label = { Text("Education") },
-                singleLine = true,
-                supportingText = { Text("Up to 160 characters") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            NexoPrimaryButton(
-                text = "Save Work & Education",
-                onClick = {
-                    val cleanWorkplace = workplace.trim()
-                    val cleanEducation = education.trim()
-                    when {
-                        cleanWorkplace.length > 160 || cleanEducation.length > 160 -> {
-                            errorMessage = "Workplace and education must each be 160 characters or fewer."
-                        }
-                        else -> scope.launch {
-                            isSavingPrivateDetails = true
-                            errorMessage = null
-                            successMessage = null
-                            try {
-                                val saved = ProfileRepository.savePrivateProfileDetails(
-                                    education = cleanEducation.ifBlank { null },
-                                    workplace = cleanWorkplace.ifBlank { null }
+                    // 1. COVER + OVERLAPPING AVATAR HERO (Matches Screenshot 1!)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .height(238.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(190.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(subtleSurface)
+                                .clickable(enabled = !isUploadingCover && !isUploadingProfile) {
+                                    sourceDialogTarget = PhotoTarget.COVER
+                                }
+                        ) {
+                            if (savedCoverPhoto != null) {
+                                Image(
+                                    bitmap = savedCoverPhoto!!.asImageBitmap(),
+                                    contentDescription = "Cover photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
                                 )
-                                education = saved.education.orEmpty()
-                                workplace = saved.workplace.orEmpty()
-                                successMessage = "Work and education details saved."
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (exception: Exception) {
-                                errorMessage = exception.message
-                                    ?: "Unable to save work and education details."
-                            } finally {
-                                isSavingPrivateDetails = false
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Tap to add cover photo", color = mutedText, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            if (isUploadingCover) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.35f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    NexoInlineProgressIndicator(description = "Uploading cover", size = 28.dp)
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (dark) Color(0xFF3A3B3C) else Color.White,
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp)
+                                    .size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.CameraAlt,
+                                        contentDescription = "Change cover photo",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
-                    }
-                },
-                enabled = !isSavingPrivateDetails && !isSaving,
-                loading = isSavingPrivateDetails,
-                modifier = Modifier.fillMaxWidth()
-            )
 
-            // STATUS MESSAGES
-
-            errorMessage?.let {
-                NexoInlineError(it, modifier = Modifier.fillMaxWidth())
-            }
-
-            successMessage?.let {
-
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            // SAVE PROFILE DETAILS
-
-            NexoPrimaryButton(
-                text = "Save Changes",
-                onClick = {
-
-                    errorMessage = null
-                    successMessage = null
-
-                    val cleanFirstName =
-                        firstName.trim()
-
-                    val cleanLastName =
-                        lastName.trim()
-
-                    val cleanUsername =
-                        username.trim().lowercase()
-
-                    when {
-
-                        cleanFirstName.isBlank() ||
-                            cleanLastName.isBlank() -> {
-
-                            errorMessage =
-                                "First name and last name are required."
-                        }
-
-                        !cleanFirstName.matches(
-                            Regex("^[A-Za-z][A-Za-z '-]*$")
-                        ) -> {
-
-                            errorMessage =
-                                "Please enter a valid first name."
-                        }
-
-                        !cleanLastName.matches(
-                            Regex("^[A-Za-z][A-Za-z '-]*$")
-                        ) -> {
-
-                            errorMessage =
-                                "Please enter a valid last name."
-                        }
-
-                        !cleanUsername.matches(
-                            Regex("^[a-z0-9._]{4,20}$")
-                        ) -> {
-
-                            errorMessage =
-                                "Username must be 4–20 characters and use only lowercase letters, numbers, dots or underscores."
-                        }
-
-                        bio.length > 500 -> {
-
-                            errorMessage =
-                                "Bio cannot exceed 500 characters."
-                        }
-
-                        else -> {
-
-                            isSaving = true
-
-                            scope.launch {
-
-                                try {
-
-                                    ProfileRepository.saveProfile(
-                                        NexoProfileUpdate(
-                                            firstName = cleanFirstName,
-                                            lastName = cleanLastName,
-                                            username = cleanUsername,
-                                            bio = bio.trim().ifBlank { null },
-                                            city = city.trim().ifBlank { null },
-                                            hometown = hometown.trim().ifBlank { null }
-                                        )
+                        // Overlapping avatar bottom-left
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 10.dp)
+                                .size(110.dp)
+                                .clickable(enabled = !isUploadingCover && !isUploadingProfile) {
+                                    sourceDialogTarget = PhotoTarget.PROFILE
+                                }
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = screenBg,
+                                border = BorderStroke(3.5.dp, screenBg),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                if (savedProfilePhoto != null) {
+                                    Image(
+                                        bitmap = savedProfilePhoto!!.asImageBitmap(),
+                                        contentDescription = "Profile picture",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
                                     )
-
-                                    successMessage =
-                                        "Profile updated successfully."
-
-                                    onSaved()
-
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (e: Exception) {
-
-                                    errorMessage = e.message
-                                        ?: "Unable to save profile. Please try again."
-
-                                } finally {
-
-                                    isSaving = false
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize().background(subtleSurface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = "No photo",
+                                            tint = mutedText,
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (isUploadingProfile) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.4f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    NexoInlineProgressIndicator(description = "Uploading profile photo", size = 24.dp)
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (dark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB),
+                                border = BorderStroke(2.dp, screenBg),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.CameraAlt,
+                                        contentDescription = "Change profile picture",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         }
                     }
-                },
-                enabled = !isSaving &&
-                    !isUploadingProfile &&
-                    !isUploadingCover,
-                loading = isSaving,
-                modifier = Modifier.fillMaxWidth()
-            )
 
-            NexoOutlinedActionButton(
-                text = "Cancel",
-                onClick = onBack,
-                enabled = !isSaving && !isUploadingProfile && !isUploadingCover,
-                modifier = Modifier.fillMaxWidth()
+                    // 2. INTRO
+                    EditProfileAccordionHeader(
+                        title = "Intro",
+                        expanded = introExpanded,
+                        onToggle = { introExpanded = !introExpanded }
+                    )
+                    if (introExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.WavingHand,
+                            title = "Bio",
+                            subtitle = currentProfile.bio?.trim()?.takeIf { it.isNotEmpty() } ?: "Describe yourself…",
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Bio }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.PushPin,
+                            title = "Pinned details",
+                            subtitle = buildPinnedIntroSummary(currentProfile, aboutDetails, extendedDetails.experienceItems),
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.PinnedDetails }
+                        )
+                    }
+
+                    // 3. CATEGORY
+                    EditProfileAccordionHeader(
+                        title = "Category",
+                        expanded = categoryExpanded,
+                        onToggle = { categoryExpanded = !categoryExpanded }
+                    )
+                    if (categoryExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Category,
+                            title = aboutDetails.category.ifBlank { "Digital creator" },
+                            subtitle = if (aboutDetails.category.isBlank()) "Choose your profile category" else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Category }
+                        )
+                    }
+
+                    // 4. PERSONAL DETAILS
+                    EditProfileAccordionHeader(
+                        title = "Personal details",
+                        expanded = personalExpanded,
+                        onToggle = { personalExpanded = !personalExpanded }
+                    )
+                    if (personalExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Badge,
+                            title = "${currentProfile.firstName} ${currentProfile.lastName}".trim(),
+                            subtitle = "@${currentProfile.username}",
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.BasicIdentity }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.LocationOn,
+                            title = currentProfile.city?.trim()?.takeIf { it.isNotEmpty() } ?: "Add current city",
+                            audienceVisibility = aboutDetails.cityVisibility,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.City }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Home,
+                            title = currentProfile.hometown?.trim()?.takeIf { it.isNotEmpty() } ?: "Add hometown",
+                            audienceVisibility = aboutDetails.hometownVisibility,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Hometown }
+                        )
+                        val bdaySplit = splitBirthdayForFacebookDisplay(currentPrivate?.dateOfBirth)
+                        val dobVis = currentPrivacy?.dobVisibility ?: "only_me"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { activeSectionModal = NexoEditSectionModal.Birthday }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Icon(Icons.Default.Cake, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (bdaySplit != null) {
+                                    Text(bdaySplit.first, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    AudienceTinyIcon(visibility = "public", tint = mutedText)
+                                    bdaySplit.second?.let { year ->
+                                        Text(year, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        AudienceTinyIcon(visibility = dobVis, tint = mutedText)
+                                    }
+                                } else {
+                                    Text("Add birthday", style = MaterialTheme.typography.bodyMedium, color = mutedText)
+                                }
+                            }
+                            Icon(Icons.Default.Edit, contentDescription = "Edit birthday", tint = mutedText, modifier = Modifier.size(20.dp))
+                        }
+
+                        val relText = formatRelationshipSummary(aboutDetails.relationshipStatus, aboutDetails.relationshipPartner)
+                        EditProfileDetailRow(
+                            icon = Icons.Default.FavoriteBorder,
+                            title = relText,
+                            subtitle = aboutDetails.relationshipPartner.takeIf { it.isNotBlank() },
+                            audienceVisibility = if (aboutDetails.relationshipStatus.isNotBlank()) aboutDetails.relationshipVisibility else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Relationship }
+                        )
+
+                        EditProfileDetailRow(
+                            icon = Icons.Default.People,
+                            title = "Family",
+                            subtitle = formatFamilySummary(aboutDetails.familyMembers),
+                            audienceVisibility = if (aboutDetails.familyMembers.isNotEmpty()) aboutDetails.familyVisibility else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Family }
+                        )
+
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Person,
+                            title = currentPrivate?.gender?.trim()?.takeIf { it.isNotEmpty() } ?: "Add gender",
+                            audienceVisibility = aboutDetails.genderVisibility,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Gender }
+                        )
+
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Translate,
+                            title = formatDotListSummary(aboutDetails.languages, "Add languages"),
+                            audienceVisibility = if (aboutDetails.languages.isNotEmpty()) aboutDetails.languagesVisibility else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Languages }
+                        )
+                    }
+
+                    // 5. HIGHLIGHTS (Screenshot 2)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showHighlightsDialog = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Highlights",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit highlights",
+                            tint = mutedText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        item(key = "create-highlight") {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (dark) Color(0xFF263951) else Color(0xFFE7F3FF),
+                                modifier = Modifier
+                                    .width(102.dp)
+                                    .height(156.dp)
+                                    .clickable { showHighlightsDialog = true }
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Spacer(Modifier.height(14.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.FavoriteBorder,
+                                        contentDescription = null,
+                                        tint = fbBlue,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    Text(
+                                        text = "Create\nhighlight",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = fbBlue,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                        items(highlights, key = { it.featuredId ?: it.sourceId }) { item ->
+                            Box(
+                                modifier = Modifier
+                                    .width(102.dp)
+                                    .height(156.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(subtleSurface)
+                                    .clickable { showHighlightsDialog = true }
+                            ) {
+                                if (!item.mediaUrl.isNullOrBlank()) {
+                                    SubcomposeAsyncImage(
+                                        model = item.mediaUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                            )
+                                        )
+                                )
+                                Text(
+                                    text = item.title.ifBlank { "Highlights" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(10.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // 6. LINKS (Screenshot 2)
+                    EditProfileAccordionHeader(
+                        title = "Links",
+                        expanded = linksExpanded,
+                        onToggle = { linksExpanded = !linksExpanded }
+                    )
+                    if (linksExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Link,
+                            title = "Links",
+                            subtitle = buildProfileLinksSummary(extendedDetails.links),
+                            audienceVisibility = extendedDetails.links.firstOrNull()?.visibility ?: "public",
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.LinksHub }
+                        )
+                    }
+
+                    // 7. COMMUNITIES (Screenshot 2)
+                    EditProfileAccordionHeader(
+                        title = "Communities",
+                        expanded = communitiesExpanded,
+                        onToggle = { communitiesExpanded = !communitiesExpanded }
+                    )
+                    if (communitiesExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Groups,
+                            title = "NEXO groups",
+                            subtitle = if (groupNames.isEmpty()) "Facebook & NEXO groups you belong to"
+                            else groupNames.joinToString(" · "),
+                            mutedText = mutedText,
+                            showEditPencil = false,
+                            onEditClick = {}
+                        )
+                    }
+
+                    // 8. OFFERS (Screenshot 2)
+                    EditProfileAccordionHeader(
+                        title = "Offers",
+                        expanded = offersExpanded,
+                        onToggle = { offersExpanded = !offersExpanded }
+                    )
+                    if (offersExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.LocalOffer,
+                            title = aboutDetails.promoOfferTitle.ifBlank { "Promotions or affiliate links" },
+                            subtitle = aboutDetails.promoOfferUrl,
+                            mutedText = mutedText,
+                            showEditPencil = aboutDetails.promoOfferTitle.isNotBlank(),
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Offer }
+                        )
+                    }
+
+                    // 9. WORK (Screenshot 2)
+                    EditProfileAccordionHeader(
+                        title = "Work",
+                        expanded = workExpanded,
+                        onToggle = { workExpanded = !workExpanded }
+                    )
+                    if (workExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Work,
+                            title = "Work experience",
+                            mutedText = mutedText,
+                            showEditPencil = false,
+                            onEditClick = { editingExperienceItem = "work" to null }
+                        )
+                        val workItems = extendedDetails.experienceItems.filter { it.entryType == "work" }
+                        if (workItems.isEmpty() && !currentPrivate?.workplace.isNullOrBlank()) {
+                            EditProfileDetailRow(
+                                icon = Icons.Default.Apartment,
+                                title = currentPrivate?.workplace.orEmpty(),
+                                subtitle = "Workplace",
+                                audienceVisibility = currentPrivacy?.workplaceVisibility ?: "only_me",
+                                mutedText = mutedText,
+                                onEditClick = {
+                                    editingExperienceItem = "work" to NexoProfileExperienceItem(
+                                        entryType = "work",
+                                        organization = currentPrivate?.workplace.orEmpty(),
+                                        isCurrent = true,
+                                        visibility = "public"
+                                    )
+                                }
+                            )
+                        }
+                        workItems.forEach { work ->
+                            val subParts = listOfNotNull(
+                                work.roleOrDegree?.takeIf { it.isNotBlank() },
+                                work.subtitle?.takeIf { it.isNotBlank() } ?: if (work.isCurrent) "Present" else null
+                            )
+                            EditProfileDetailRow(
+                                icon = Icons.Default.Apartment,
+                                title = work.organization,
+                                subtitle = subParts.joinToString(" · ").ifBlank { null },
+                                audienceVisibility = work.visibility,
+                                mutedText = mutedText,
+                                onEditClick = { editingExperienceItem = "work" to work }
+                            )
+                        }
+                    }
+
+                    // 10. EDUCATION (Screenshots 2 & 3)
+                    EditProfileAccordionHeader(
+                        title = "Education",
+                        expanded = educationExpanded,
+                        onToggle = { educationExpanded = !educationExpanded }
+                    )
+                    if (educationExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.School,
+                            title = "High school or college",
+                            mutedText = mutedText,
+                            showEditPencil = false,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.EducationTypeChooser }
+                        )
+                        val colleges = extendedDetails.experienceItems.filter {
+                            it.entryType == "education" && !isHighSchoolItem(it)
+                        }
+                        val highSchools = extendedDetails.experienceItems.filter { isHighSchoolItem(it) }
+                        if (colleges.isEmpty() && highSchools.isEmpty() && !currentPrivate?.education.isNullOrBlank()) {
+                            EditProfileDetailRow(
+                                icon = Icons.Default.School,
+                                title = "Studied at ${currentPrivate?.education}",
+                                audienceVisibility = currentPrivacy?.educationVisibility ?: "only_me",
+                                mutedText = mutedText,
+                                onEditClick = {
+                                    editingExperienceItem = "education" to NexoProfileExperienceItem(
+                                        entryType = "education",
+                                        organization = currentPrivate?.education.orEmpty(),
+                                        visibility = "public"
+                                    )
+                                }
+                            )
+                        }
+                        colleges.forEach { edu ->
+                            EditProfileDetailRow(
+                                icon = Icons.Default.School,
+                                title = "Studied at ${edu.organization}",
+                                subtitle = edu.subtitle?.takeIf { it.isNotBlank() } ?: edu.roleOrDegree?.takeIf { it.isNotBlank() },
+                                audienceVisibility = edu.visibility,
+                                mutedText = mutedText,
+                                onEditClick = { editingExperienceItem = "education" to edu }
+                            )
+                        }
+                        highSchools.forEach { hs ->
+                            EditProfileDetailRow(
+                                icon = Icons.Default.Apartment,
+                                title = "Went to ${hs.organization}",
+                                subtitle = hs.subtitle?.takeIf { it.isNotBlank() } ?: hs.roleOrDegree?.takeIf { it.isNotBlank() },
+                                audienceVisibility = hs.visibility,
+                                mutedText = mutedText,
+                                onEditClick = { editingExperienceItem = "high_school" to hs }
+                            )
+                        }
+                    }
+
+                    // 11. HOBBIES (Screenshot 3)
+                    EditProfileAccordionHeader(
+                        title = "Hobbies",
+                        expanded = hobbiesExpanded,
+                        onToggle = { hobbiesExpanded = !hobbiesExpanded }
+                    )
+                    if (hobbiesExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.GridView,
+                            title = "Hobbies",
+                            subtitle = formatDotListSummary(aboutDetails.hobbies, "Add your hobbies"),
+                            audienceVisibility = if (aboutDetails.hobbies.isNotEmpty()) aboutDetails.hobbiesVisibility else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Hobbies }
+                        )
+                    }
+
+                    // 12. INTERESTS (Screenshot 3)
+                    EditProfileAccordionHeader(
+                        title = "Interests",
+                        expanded = interestsExpanded,
+                        onToggle = { interestsExpanded = !interestsExpanded }
+                    )
+                    if (interestsExpanded) {
+                        listOf(
+                            Triple(Icons.Default.MusicNote, "Music", "music" to aboutDetails.interestsMusic),
+                            Triple(Icons.Default.Tv, "TV shows", "tv" to aboutDetails.interestsTv),
+                            Triple(Icons.Default.Videocam, "Movies", "movies" to aboutDetails.interestsMovies),
+                            Triple(Icons.Default.SportsEsports, "Games", "games" to aboutDetails.interestsGames),
+                            Triple(Icons.Default.EmojiEvents, "Sports teams and athletes", "sports" to aboutDetails.interestsSports)
+                        ).forEach { (icon, title, keyVal) ->
+                            EditProfileDetailRow(
+                                icon = icon,
+                                title = title,
+                                subtitle = keyVal.second.takeIf { it.isNotBlank() },
+                                mutedText = mutedText,
+                                showEditPencil = keyVal.second.isNotBlank(),
+                                onEditClick = { activeSectionModal = NexoEditSectionModal.Interest(keyVal.first, title) }
+                            )
+                        }
+                    }
+
+                    // 13. TRAVEL (Screenshot 3)
+                    EditProfileAccordionHeader(
+                        title = "Travel",
+                        expanded = travelExpanded,
+                        onToggle = { travelExpanded = !travelExpanded }
+                    )
+                    if (travelExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.LocationOn,
+                            title = "Places",
+                            subtitle = aboutDetails.placesLived.takeIf { it.isNotBlank() },
+                            mutedText = mutedText,
+                            showEditPencil = aboutDetails.placesLived.isNotBlank(),
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Interest("places", "Places you've traveled") }
+                        )
+                    }
+
+                    // 14. CONTACT INFO (Screenshot 3)
+                    EditProfileAccordionHeader(
+                        title = "Contact info",
+                        expanded = contactExpanded,
+                        onToggle = { contactExpanded = !contactExpanded }
+                    )
+                    if (contactExpanded) {
+                        val socialSummary = extendedDetails.links
+                            .map { it.label.ifBlank { it.platform } }
+                            .ifEmpty { listOf(currentProfile.username) }
+                            .joinToString(" · ")
+                        EditProfileDetailRow(
+                            icon = Icons.Default.AlternateEmail,
+                            title = "Social media",
+                            subtitle = socialSummary,
+                            audienceVisibility = aboutDetails.socialHandlesVisibility,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.LinksHub }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Phone,
+                            title = currentPrivate?.mobileNumber?.trim()?.takeIf { it.isNotEmpty() } ?: "Add phone number",
+                            audienceVisibility = if (!currentPrivate?.mobileNumber.isNullOrBlank()) aboutDetails.phoneVisibility else null,
+                            mutedText = mutedText,
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.Phone }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.Email,
+                            title = aboutDetails.contactEmail.ifBlank { "Add email" },
+                            audienceVisibility = if (aboutDetails.contactEmail.isNotBlank()) aboutDetails.contactEmailVisibility else null,
+                            mutedText = mutedText,
+                            showEditPencil = aboutDetails.contactEmail.isNotBlank(),
+                            onEditClick = { activeSectionModal = NexoEditSectionModal.ContactEmail }
+                        )
+                        EditProfileDetailRow(
+                            icon = Icons.Default.VideoLibrary,
+                            title = "Media kit",
+                            subtitle = extendedDetails.preferences.actionButtonLabel.takeIf { it.isNotBlank() },
+                            mutedText = mutedText,
+                            showEditPencil = extendedDetails.preferences.actionButtonLabel.isNotBlank(),
+                            onEditClick = { showActionButtonDialog = true }
+                        )
+                    }
+
+                    // 15. BADGES (Screenshot 3)
+                    EditProfileAccordionHeader(
+                        title = "Badges",
+                        expanded = badgesExpanded,
+                        onToggle = { badgesExpanded = !badgesExpanded }
+                    )
+                    if (badgesExpanded) {
+                        EditProfileDetailRow(
+                            icon = Icons.Default.VerifiedUser,
+                            title = buildEarnedBadgesSummary(currentProfile),
+                            mutedText = mutedText,
+                            showEditPencil = false,
+                            onEditClick = {}
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Active Modal Editors
+    if (currentProfile != null && currentPrivate != null && currentPrivacy != null) {
+        activeSectionModal?.let { modal ->
+            EditProfileSectionModalDialog(
+                modal = modal,
+                profile = currentProfile,
+                privateInfo = currentPrivate,
+                privacy = currentPrivacy,
+                aboutDetails = aboutDetails,
+                links = extendedDetails.links,
+                experienceItems = extendedDetails.experienceItems,
+                onDismiss = { activeSectionModal = null },
+                onProfileSaved = { updated ->
+                    profile = updated
+                    statusBanner = "Profile updated."
+                    hasSavedAnyEdit = true
+                },
+                onPrivateInfoSaved = {
+                    privateInfo = it
+                    statusBanner = "Details saved."
+                    hasSavedAnyEdit = true
+                },
+                onPrivacySaved = {
+                    privacy = it
+                    hasSavedAnyEdit = true
+                },
+                onAboutSaved = {
+                    aboutDetails = it
+                    statusBanner = "Details saved."
+                    hasSavedAnyEdit = true
+                },
+                onOpenLinkEditor = { editingLinkItem = true to it },
+                onOpenExperienceEditor = { entryType, exp -> editingExperienceItem = entryType to exp }
+            )
+        }
+
+        editingLinkItem?.let { (_, editingLink) ->
+            NexoProfileLinkDialog(
+                editingLink = editingLink,
+                onDismiss = { editingLinkItem = null },
+                onSaved = {
+                    editingLinkItem = null
+                    hasSavedAnyEdit = true
+                    scope.launch { reloadExtendedSections(currentProfile.id) }
+                }
+            )
+        }
+
+        editingExperienceItem?.let { (entryType, item) ->
+            NexoProfileExperienceDialog(
+                entryType = entryType,
+                editingItem = item,
+                onDismiss = { editingExperienceItem = null },
+                onSaved = {
+                    editingExperienceItem = null
+                    hasSavedAnyEdit = true
+                    scope.launch { reloadExtendedSections(currentProfile.id) }
+                }
+            )
+        }
+
+        if (showHighlightsDialog) {
+            NexoProfileHighlightsManagerDialog(
+                memberUserId = currentProfile.id,
+                initialItems = highlights,
+                onDismiss = { showHighlightsDialog = false },
+                onChanged = {
+                    highlights = it
+                    hasSavedAnyEdit = true
+                }
+            )
+        }
+
+        if (showActionButtonDialog) {
+            NexoProfileActionButtonDialog(
+                preferences = extendedDetails.preferences,
+                onDismiss = { showActionButtonDialog = false },
+                onSaved = {
+                    showActionButtonDialog = false
+                    hasSavedAnyEdit = true
+                    scope.launch { reloadExtendedSections(currentProfile.id) }
+                }
             )
         }
     }
+}
+
+@Composable
+private fun EditProfileAccordionHeader(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun EditProfileDetailRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    audienceVisibility: String? = null,
+    mutedText: Color,
+    showEditPencil: Boolean = true,
+    onEditClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEditClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = mutedText,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!audienceVisibility.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 1.dp)
+                ) {
+                    AudienceTinyIcon(visibility = audienceVisibility, tint = mutedText)
+                    Text(
+                        text = formatEditProfileAudienceLabel(audienceVisibility),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = mutedText
+                    )
+                }
+            }
+        }
+        if (showEditPencil) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Edit $title",
+                tint = mutedText,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudienceTinyIcon(
+    visibility: String,
+    tint: Color
+) {
+    val icon = when (visibility.lowercase()) {
+        "public" -> Icons.Default.Public
+        "only_me" -> Icons.Default.Lock
+        else -> Icons.Default.People
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.size(13.dp)
+    )
 }

@@ -7,9 +7,12 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 
@@ -940,7 +943,7 @@ object ProfileRepository {
         requireUserId()
         val cleanType = entryType.trim().lowercase()
         val cleanOrg = organization.trim()
-        require(cleanType in setOf("work", "education")) { "Choose Work or Education." }
+        require(cleanType in setOf("work", "education", "high_school")) { "Choose Work, College, or High school." }
         require(cleanOrg.length in 1..120) { "Organization name must be 1 to 120 characters." }
         require(visibility in setOf("public", "friends", "only_me")) {
             "Choose a valid visibility option."
@@ -1137,6 +1140,32 @@ object ProfileRepository {
             }
             attachment.copy(signedUrl = signedUrl)
         }
+    }
+
+    suspend fun loadProfileAboutDetails(
+        memberUserId: String? = null
+    ): Result<NexoProfileAboutDetails> = extendedProfileResult {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_get_about_details",
+            parameters = buildJsonObject {
+                if (memberUserId.isNullOrBlank()) put("p_member_user_id", JsonNull)
+                else put("p_member_user_id", memberUserId)
+            }
+        ).decodeAs<NexoProfileAboutDetails>()
+    }
+
+    suspend fun upsertProfileAboutDetails(
+        details: NexoProfileAboutDetails
+    ): Result<NexoProfileAboutDetails> = extendedProfileResult {
+        requireUserId()
+        val payload = Json { encodeDefaults = true }.encodeToJsonElement(details).jsonObject
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_upsert_about_details",
+            parameters = buildJsonObject {
+                put("p_payload", payload)
+            }
+        ).decodeAs<NexoProfileAboutDetails>()
     }
 
 }
