@@ -55,6 +55,8 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -371,22 +373,25 @@ private fun VoiceMessageAttachment(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
-            Slider(
-                value = positionMs.coerceIn(0, durationMs.coerceAtLeast(1)).toFloat(),
-                onValueChange = { positionMs = it.toInt() },
-                onValueChangeFinished = {
+            NexoVoiceWaveformBarStrip(
+                seed = attachment.id,
+                progressFraction = if (durationMs > 0) positionMs.toFloat() / durationMs.toFloat() else 0f,
+                isMine = isMine,
+                accentColor = MaterialTheme.colorScheme.primary,
+                enabled = isPrepared && !playbackError && durationMs > 0,
+                onSeekFraction = { fraction ->
+                    val targetMs = computeVoiceSeekPositionMs(fraction, durationMs)
+                    positionMs = targetMs
                     try {
                         if (isPrepared && durationMs > 0) {
-                            player.seekTo(positionMs.coerceIn(0, durationMs))
+                            player.seekTo(targetMs)
                         }
                     } catch (_: Exception) {
                         playbackError = true
                         isPlaying = false
                     }
                 },
-                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
-                enabled = isPrepared && !playbackError && durationMs > 0,
-                modifier = Modifier.fillMaxWidth().height(28.dp)
+                modifier = Modifier.fillMaxWidth()
             )
             Text(
                 when {
@@ -1075,6 +1080,14 @@ fun ChatScreen(
     var isUpdatingDisappearingTimer by remember(conversationId) {
         mutableStateOf(false)
     }
+    val activeAccountSlotId = NexoSupabase.activeAccountSlotId()
+    val quickEmojiContext = LocalContext.current
+    var quickReactionEmoji by remember(conversationId, activeAccountSlotId) {
+        mutableStateOf(NexoMessengerQuickEmojiStore.getQuickEmoji(quickEmojiContext, activeAccountSlotId, conversationId))
+    }
+    var showChatInfoDialog by remember(conversationId) { mutableStateOf(false) }
+    var showQuickEmojiDialog by remember(conversationId) { mutableStateOf(false) }
+    var composerToolsExpanded by remember(conversationId) { mutableStateOf(false) }
 
     var messageDraft by remember(conversationId) { mutableStateOf("") }
     var draftClientMessageId by remember(conversationId) {
@@ -3277,10 +3290,32 @@ fun ChatScreen(
         }
     }
 
-    val activeChatPalette = chatThemePalette(chatTheme)
-    val ownBubbleColor = activeChatPalette.first
-    val otherBubbleColor = if (chatTheme == "default") MaterialTheme.colorScheme.surfaceVariant else activeChatPalette.second
-    val chatCanvasColor = if (chatTheme == "default") MaterialTheme.colorScheme.background else activeChatPalette.third
+    val messengerTheme = resolveNexoMessengerTheme(chatTheme)
+    val isDarkTheme = isSystemInDarkTheme()
+    val ownBubbleBrush = messengerTheme.outgoingBrush()
+    val ownBubbleColor = messengerTheme.accentColor
+    val otherBubbleColor = if (isDarkTheme) messengerTheme.incomingDark else messengerTheme.incomingLight
+    val chatCanvasColor = when {
+        chatTheme == "default" -> MaterialTheme.colorScheme.background
+        isDarkTheme -> messengerTheme.canvasDark
+        else -> messengerTheme.canvasLight
+    }
+    val headerDisplayName = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName
+    val headerSubtitle = when {
+        isBroadcastChannel -> if (canPublishChannel) "Broadcast channel · Publisher" else "Broadcast channel · Following"
+        isGroupConversation -> "Group conversation"
+        e2eeSession?.canEncryptOutgoing == true -> "End-to-end encrypted"
+        e2eeSession?.state?.enabled == true -> "Secret Chat · waiting for peer key"
+        otherUserOnline == true -> "Active now"
+        otherUserLastActive != null -> "Active ${formatLastSeen(otherUserLastActive)}"
+        otherUserOnline == false -> "Offline"
+        else -> "Messenger"
+    }
+    val headerSubtitleColor = when {
+        e2eeSession?.state?.enabled == true -> messengerTheme.accentColor
+        otherUserOnline == true -> Color(0xFF31A24C)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Column(
         modifier = Modifier
@@ -3289,124 +3324,28 @@ fun ChatScreen(
             .imePadding()
     ) {
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(
-                    horizontal = NexoSpacing.xs,
-                    vertical = 6.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NexoIconActionButton(
-                image = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                onClick = onBack
+        Box(modifier = Modifier.fillMaxWidth()) {
+            NexoMessengerChatHeader(
+                displayName = headerDisplayName,
+                subtitle = headerSubtitle,
+                subtitleColor = headerSubtitleColor,
+                avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+                isOnline = otherUserOnline == true,
+                isGroupConversation = isGroupConversation,
+                isBroadcastChannel = isBroadcastChannel,
+                isE2eeActive = e2eeSession?.state?.enabled == true,
+                accentColor = messengerTheme.accentColor,
+                isBusy = isLoading || isUpdatingMute,
+                isStartingCall = isStartingCall,
+                onBack = onBack,
+                onHeaderClick = { showChatInfoDialog = true },
+                onAudioCall = { startCall("audio") },
+                onVideoCall = { startCall("video") },
+                onOpenChatInfo = { showChatInfoDialog = true },
+                onToggleSearch = { isSearchVisible = !isSearchVisible }
             )
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                NexoHeadingText(
-                    text = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Text(
-                    when {
-                        isBroadcastChannel -> if (canPublishChannel) "Broadcast channel · Publisher" else "Broadcast channel · Following"
-                        isGroupConversation -> "Group conversation"
-                        e2eeSession?.canEncryptOutgoing == true -> "🔒 End-to-end encrypted"
-                        e2eeSession?.state?.enabled == true -> "🔒 Secret Chat (waiting for peer key)"
-                        otherUserOnline == true -> "Online"
-                        otherUserLastActive != null -> "Last seen ${formatLastSeen(otherUserLastActive)}"
-                        otherUserOnline == false -> "Last seen unavailable"
-                        else -> "Checking active status…"
-                    },
-                    color = if (e2eeSession?.state?.enabled == true) {
-                        MaterialTheme.colorScheme.primary
-                    } else if (otherUserOnline == true) {
-                        Color(0xFF16A34A)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            if (!isGroupConversation && !isBroadcastChannel) {
-                NexoIconActionButton(
-                    image = if (e2eeSession?.state?.enabled == true) Icons.Default.Lock else Icons.Default.LockOpen,
-                    contentDescription = if (e2eeSession?.state?.enabled == true) {
-                        "End-to-end encryption active"
-                    } else {
-                        "End-to-end encryption settings"
-                    },
-                    onClick = {
-                        e2eeError = null
-                        showE2eeDialog = true
-                        val uid = currentUserId ?: MessagingRepository.currentUserId()
-                        if (!uid.isNullOrBlank()) {
-                            scope.launch {
-                                E2eeRepository.loadConversationSession(context, conversationId, uid)
-                                    .onSuccess { e2eeSession = it }
-                            }
-                        }
-                    },
-                    enabled = !isLoading
-                )
-            }
-
-            if (!isBroadcastChannel) {
-                NexoIconActionButton(
-                    image = Icons.Default.Info,
-                    contentDescription = "Chat info",
-                    onClick = { showConversationMenu = true },
-                    enabled = !isUpdatingMute
-                )
-
-                NexoIconActionButton(
-                    image = Icons.Default.Call,
-                    contentDescription = "Start audio call",
-                    onClick = { startCall("audio") },
-                    enabled = !isLoading && !isStartingCall
-                )
-    
-                NexoIconActionButton(
-                    image = Icons.Default.Videocam,
-                    contentDescription = "Start video call",
-                    onClick = { startCall("video") },
-                    enabled = !isLoading && !isStartingCall
-                )
-            }
-
-            NexoIconActionButton(
-                image = Icons.Default.Search,
-                contentDescription = "Search messages",
-                onClick = { isSearchVisible = !isSearchVisible },
-                enabled = !isLoading
-            )
-
-            NexoTextButton(
-                onClick = {
-                    showMediaGallery = true
-                    mediaGalleryFilter = "All"
-                    scope.launch { loadConversationMedia() }
-                },
-                enabled = !isLoading && !isLoadingMediaGallery
-            ) { Text("Media") }
-
-            Box {
-                NexoIconActionButton(
-                    image = Icons.Default.MoreVert,
-                    contentDescription = "Chat info and conversation options",
-                    onClick = { showConversationMenu = true },
-                    enabled = !isUpdatingMute
-                )
-
+            Box(modifier = Modifier.align(Alignment.BottomEnd)) {
                 DropdownMenu(
                     expanded = showConversationMenu,
                     onDismissRequest = { showConversationMenu = false }
@@ -3707,16 +3646,27 @@ fun ChatScreen(
                     }
                 }
             }
+        }
 
-            NexoIconActionButton(
-                image = Icons.Default.Refresh,
-                contentDescription = "Refresh messages",
-                onClick = {
-                    scope.launch {
-                        loadConversation(NexoConversationRefreshMode.FULL)
+        if (!isBroadcastChannel && disappearingTimerSeconds > 0) {
+            NexoMessengerVanishBanner(
+                disappearingTimerSeconds = disappearingTimerSeconds,
+                onTurnOff = {
+                    if (!isUpdatingDisappearingTimer) {
+                        scope.launch {
+                            isUpdatingDisappearingTimer = true
+                            val result = MessagingRepository.setConversationDisappearingTimer(conversationId, 0)
+                            if (result.success && result.data == true) {
+                                disappearingTimerSeconds = 0
+                                selectedDisappearingTimerSeconds = 0
+                                statusMessage = "Vanish Mode turned off for new messages."
+                            } else {
+                                errorMessage = safeError(result.error, "Vanish Mode could not be updated.")
+                            }
+                            isUpdatingDisappearingTimer = false
+                        }
                     }
-                },
-                enabled = !isLoading
+                }
             )
         }
 
@@ -4117,16 +4067,30 @@ fun ChatScreen(
                                             onClick = { selectedActionMessage = null },
                                             onDoubleClick = {
                                                 selectedActionMessage = null
-                                                selectedReactionMessage = message
-                                                selectedReactionAnchor = messageReactionAnchors[message.id]
+                                                if (message.deletedAt == null) {
+                                                    val quickEmoji = resolveDoubleTapReactionEmoji(quickReactionEmoji)
+                                                    scope.launch {
+                                                        val result = MessagingRepository.addReaction(message.id, quickEmoji)
+                                                        if (result.success) {
+                                                            refreshMessageReactions(message.id)
+                                                        } else {
+                                                            selectedReactionMessage = message
+                                                            selectedReactionAnchor = messageReactionAnchors[message.id]
+                                                        }
+                                                    }
+                                                }
                                             },
                                             onLongClick = { selectedActionMessage = message }
                                         )
                                         .widthIn(max = 300.dp)
-                                        .background(
-                                            color = if (isMine) ownBubbleColor else otherBubbleColor,
-                                            shape = nexoMessageBubbleShape(isMine, bubblePosition)
-                                        )
+                                        .let { baseModifier ->
+                                            val bubbleShape = nexoMessageBubbleShape(isMine, bubblePosition)
+                                            if (isMine) {
+                                                baseModifier.background(brush = ownBubbleBrush, shape = bubbleShape)
+                                            } else {
+                                                baseModifier.background(color = otherBubbleColor, shape = bubbleShape)
+                                            }
+                                        }
                                         .padding(
                                             horizontal = 14.dp,
                                             vertical = 10.dp
@@ -4907,10 +4871,19 @@ fun ChatScreen(
                 .navigationBarsPadding()
                 .padding(
                     horizontal = 10.dp,
-                    vertical = 9.dp
+                    vertical = 8.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val collapseLeftTools = messageDraft.isNotBlank() && !composerToolsExpanded && !isRecordingVoice
+            if (collapseLeftTools) {
+                NexoIconActionButton(
+                    image = Icons.Default.ChevronRight,
+                    contentDescription = "Show composer actions",
+                    onClick = { composerToolsExpanded = true },
+                    tint = messengerTheme.accentColor
+                )
+            } else {
             NexoIconActionButton(
                 image = Icons.Default.CameraAlt,
                 contentDescription = "Take photo",
@@ -4928,7 +4901,7 @@ fun ChatScreen(
                     }
                 },
                 enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
-                tint = MaterialTheme.colorScheme.primary
+                tint = messengerTheme.accentColor
             )
 
             NexoIconActionButton(
@@ -4940,7 +4913,7 @@ fun ChatScreen(
                     }
                 },
                 enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
-                tint = MaterialTheme.colorScheme.primary
+                tint = messengerTheme.accentColor
             )
 
             NexoIconActionButton(
@@ -4959,7 +4932,8 @@ fun ChatScreen(
                 },
                 enabled = !isUploadingAttachment && !isSending,
                 loading = isUploadingAttachment,
-                loadingDescription = "Uploading attachment"
+                loadingDescription = "Uploading attachment",
+                tint = messengerTheme.accentColor
             )
 
             if (!isBroadcastChannel) {
@@ -4970,7 +4944,7 @@ fun ChatScreen(
                     enabled = !isUploadingAttachment && !isSending && !isRecordingVoice && !isSharingLocation,
                     loading = isSharingLocation,
                     loadingDescription = "Sharing location",
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = messengerTheme.accentColor
                 )
             }
 
@@ -4984,7 +4958,7 @@ fun ChatScreen(
                         }
                     },
                     enabled = !isUploadingAttachment && !isSending && !isRecordingVoice,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = messengerTheme.accentColor
                 )
             }
 
@@ -5013,7 +4987,7 @@ fun ChatScreen(
                     !isUploadingAttachment &&
                     !isSending
                 ),
-                tint = if (isRecordingVoice) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                tint = if (isRecordingVoice) MaterialTheme.colorScheme.error else messengerTheme.accentColor
             )
 
             NexoStickerPickerAction(
@@ -5021,6 +4995,7 @@ fun ChatScreen(
                 enabled = !isSending && !isUploadingAttachment && !isRecordingVoice &&
                     voiceRecordingFile == null && editingMessage == null && replyingToMessage == null
             )
+            }
 
             NexoOutlinedTextField(
                 value = messageDraft,
@@ -5028,6 +5003,9 @@ fun ChatScreen(
                     if (it.length <= 10000) {
                         if (draftClientMessageBody != null && it.trim() != draftClientMessageBody) {
                             textSendErrorMessage = null
+                        }
+                        if (it.isNotBlank() && messageDraft.isBlank()) {
+                            composerToolsExpanded = false
                         }
                         messageDraft = it
                         publishTyping(it.isNotBlank())
@@ -5039,7 +5017,7 @@ fun ChatScreen(
                         when {
                             editingMessage != null -> "Edit your message..."
                             replyingToMessage != null -> "Write a reply..."
-                            else -> "Write a message..."
+                            else -> "Message"
                         }
                     )
                 },
@@ -5051,24 +5029,39 @@ fun ChatScreen(
                 )
             )
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
 
-            NexoIconActionButton(
-                image = if (messageDraft.isBlank()) Icons.Default.ThumbUp else Icons.AutoMirrored.Filled.Send,
-                contentDescription = if (messageDraft.isBlank()) "Send quick like" else "Send message",
-                onClick = {
-                    if (messageDraft.isBlank()) {
-                        messageDraft = "👍"
+            if (messageDraft.isBlank() && !isSending) {
+                IconButton(
+                    onClick = {
+                        messageDraft = quickReactionEmoji
                         sendDraftMessage()
-                    } else {
-                        sendDraftMessage()
-                    }
-                },
-                enabled = !isSending && !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null,
-                loading = isSending,
-                loadingDescription = "Sending message",
-                tint = MaterialTheme.colorScheme.primary
-            )
+                    },
+                    enabled = !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null
+                ) {
+                    Text(
+                        text = quickReactionEmoji,
+                        fontSize = 22.sp,
+                        modifier = Modifier.semantics {
+                            contentDescription = if (quickReactionEmoji == "👍") {
+                                "Send quick like"
+                            } else {
+                                "Send quick reaction $quickReactionEmoji"
+                            }
+                        }
+                    )
+                }
+            } else {
+                NexoIconActionButton(
+                    image = Icons.AutoMirrored.Filled.Send,
+                    contentDescription = "Send message",
+                    onClick = { sendDraftMessage() },
+                    enabled = !isSending && !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null,
+                    loading = isSending,
+                    loadingDescription = "Sending message",
+                    tint = messengerTheme.accentColor
+                )
+            }
         }
     }
 
@@ -6563,40 +6556,44 @@ fun ChatScreen(
     }
 
     if (showChatThemeDialog) {
-        val themeOptions = listOf(
-            "default" to "Default", "ocean" to "Ocean", "forest" to "Forest",
-            "sunset" to "Sunset", "lavender" to "Lavender", "midnight" to "Midnight"
-        )
         NexoAlertDialog(
             onDismissRequest = { if (!isUpdatingChatTheme) showChatThemeDialog = false },
             title = { Text("Chat theme") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                    Text("This changes the chat appearance only on your account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    themeOptions.forEach { (value, label) ->
-                        val preview = chatThemePalette(value)
+                    Text(
+                        "Pick a Messenger gradient theme for this chat.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    NEXO_MESSENGER_THEMES.forEach { spec ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(NexoRadii.medium),
-                            color = if (selectedChatTheme == value) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+                            color = if (selectedChatTheme == spec.key) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .selectable(
-                                        selected = selectedChatTheme == value,
+                                        selected = selectedChatTheme == spec.key,
                                         enabled = !isUpdatingChatTheme,
                                         role = Role.RadioButton,
-                                        onClick = { selectedChatTheme = value }
+                                        onClick = { selectedChatTheme = spec.key }
                                     )
                                     .padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(modifier = Modifier.size(28.dp), shape = RoundedCornerShape(9.dp), color = if (value == "default") MaterialTheme.colorScheme.primary else preview.first) { }
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(spec.outgoingBrush())
+                                )
                                 Spacer(Modifier.width(12.dp))
-                                Text(label, modifier = Modifier.weight(1f))
+                                Text(spec.label, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                 RadioButton(
-                                    selected = selectedChatTheme == value,
+                                    selected = selectedChatTheme == spec.key,
                                     onClick = null,
                                     enabled = !isUpdatingChatTheme
                                 )
@@ -6625,6 +6622,136 @@ fun ChatScreen(
                 }
             },
             dismissButton = { NexoTextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showChatInfoDialog) {
+        NexoMessengerChatInfoDialog(
+            displayName = headerDisplayName,
+            subtitle = headerSubtitle,
+            avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+            isGroupConversation = isGroupConversation,
+            isBroadcastChannel = isBroadcastChannel,
+            isMuted = isConversationMuted,
+            isE2eeActive = e2eeSession?.state?.enabled == true,
+            isVanishModeOn = disappearingTimerSeconds > 0,
+            currentTheme = messengerTheme,
+            quickEmoji = quickReactionEmoji,
+            onDismiss = { showChatInfoDialog = false },
+            onOpenProfile = if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
+                { onOpenProfile(otherUserId) }
+            } else null,
+            onToggleMute = { updateConversationMute(if (isConversationMuted) null else -1L) },
+            onOpenSearch = { isSearchVisible = true },
+            onOpenMediaGallery = {
+                showMediaGallery = true
+                mediaGalleryFilter = "All"
+                scope.launch { loadConversationMedia() }
+            },
+            onOpenThemePicker = {
+                selectedChatTheme = chatTheme
+                showChatThemeDialog = true
+            },
+            onOpenQuickEmojiPicker = { showQuickEmojiDialog = true },
+            onOpenNicknames = {
+                showMemberPreferencesDialog = true
+                isLoadingMemberPreferences = true
+                memberPreferencesError = null
+                scope.launch {
+                    val result = MessagingRepository.loadConversationMemberPreferences(conversationId)
+                    if (result.success) {
+                        val preferences = result.data
+                        memberNickname = preferences?.nickname.orEmpty()
+                        typingIndicatorEnabled = preferences?.typingIndicatorEnabled ?: true
+                        autoSavePhotosEnabled = preferences?.autoSavePhotos ?: false
+                    } else {
+                        memberPreferencesError = safeError(result.error, "Conversation preferences could not be loaded.")
+                    }
+                    isLoadingMemberPreferences = false
+                }
+            },
+            onOpenE2ee = if (!isGroupConversation && !isBroadcastChannel) {
+                {
+                    e2eeError = null
+                    showE2eeDialog = true
+                    val uid = currentUserId ?: MessagingRepository.currentUserId()
+                    if (!uid.isNullOrBlank()) {
+                        scope.launch {
+                            E2eeRepository.loadConversationSession(context, conversationId, uid)
+                                .onSuccess { e2eeSession = it }
+                        }
+                    }
+                }
+            } else null,
+            onToggleVanishMode = {
+                if (!isUpdatingDisappearingTimer) {
+                    val targetSeconds = if (disappearingTimerSeconds > 0) 0 else 86400
+                    scope.launch {
+                        isUpdatingDisappearingTimer = true
+                        val result = MessagingRepository.setConversationDisappearingTimer(conversationId, targetSeconds)
+                        if (result.success && result.data == true) {
+                            disappearingTimerSeconds = targetSeconds
+                            selectedDisappearingTimerSeconds = targetSeconds
+                            statusMessage = if (targetSeconds > 0) {
+                                "Vanish Mode turned on (new messages disappear after 24h)."
+                            } else {
+                                "Vanish Mode turned off."
+                            }
+                        } else {
+                            errorMessage = safeError(result.error, "Vanish Mode could not be updated.")
+                        }
+                        isUpdatingDisappearingTimer = false
+                    }
+                }
+            },
+            onOpenDisappearingTimer = {
+                selectedDisappearingTimerSeconds = disappearingTimerSeconds
+                showDisappearingTimerDialog = true
+            },
+            onOpenPinnedMessages = {
+                showPinnedMessagesDialog = true
+                isLoadingPinnedMessages = true
+                pinnedMessagesLoadError = null
+                scope.launch {
+                    val result = MessagingRepository.loadPinnedMessages(conversationId)
+                    if (result.success) pinnedMessages = result.data.orEmpty()
+                    else pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                    isLoadingPinnedMessages = false
+                }
+            },
+            onOpenStarredMessages = {
+                val count = starredMessageIds.size
+                statusMessage = if (count > 0) {
+                    "$count starred message${if (count == 1) "" else "s"} in this chat (marked with ★)."
+                } else {
+                    "No starred messages yet. Long-press any message to star it."
+                }
+            },
+            onOpenSharedAlbum = {
+                showAlbumsDialog = true
+                loadConversationAlbums()
+            },
+            onOpenGroupManagement = if (isGroupConversation && !isBroadcastChannel) {
+                { showConversationMenu = true }
+            } else null,
+            onOpenMoreOptions = { showConversationMenu = true }
+        )
+    }
+
+    if (showQuickEmojiDialog) {
+        NexoQuickEmojiPickerDialog(
+            selectedEmoji = quickReactionEmoji,
+            onSelect = { chosen ->
+                quickReactionEmoji = NexoMessengerQuickEmojiStore.setQuickEmoji(
+                    quickEmojiContext,
+                    activeAccountSlotId,
+                    conversationId,
+                    chosen
+                )
+                statusMessage = "Quick reaction updated to $quickReactionEmoji."
+                showQuickEmojiDialog = false
+            },
+            onDismiss = { showQuickEmojiDialog = false }
         )
     }
 

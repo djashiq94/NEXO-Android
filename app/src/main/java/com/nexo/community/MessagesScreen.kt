@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VolumeOff
@@ -25,12 +27,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.jan.supabase.realtime.PostgresAction
@@ -504,44 +509,185 @@ fun MessagesScreen(
             .background(MaterialTheme.colorScheme.background)
             .nexoResponsiveWidth(maxWidth = 1080.dp)
     ) {
+        var activeHubSection by rememberSaveable { mutableStateOf(NexoMessengerHubSection.CHATS) }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = NexoSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                NexoHeadingText(
-                    if (showArchived) "Archived messages" else "NEXO Messenger",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    if (showArchived) "Conversations archived only for you"
-                    else "Your conversations, groups and calls",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Text(
+                text = when {
+                    showArchived -> "Archived chats"
+                    activeHubSection == NexoMessengerHubSection.PEOPLE -> "People"
+                    else -> "Chats"
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                IconButton(
+                    onClick = { showCallHistory = true },
+                    enabled = !callHistoryLoading
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = "Call history",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-            NexoIconActionButton(
-                image = Icons.Default.Chat,
-                contentDescription = "New message",
-                onClick = { showNewChatDialog = true },
-                enabled = !isLoading
-            )
-            NexoIconActionButton(
-                image = Icons.Default.Call,
-                contentDescription = "Call history",
-                onClick = { showCallHistory = true },
-                enabled = !callHistoryLoading
-            )
-            NexoIconActionButton(
-                image = Icons.Default.Refresh,
-                contentDescription = "Refresh inbox",
-                onClick = { scope.launch { refreshInbox() } },
-                enabled = !isLoading && !isLoadingMore
-            )
+            Surface(
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                IconButton(
+                    onClick = { showNewChatDialog = true },
+                    enabled = !isLoading
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "New message",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                IconButton(
+                    onClick = { scope.launch { refreshInbox() } },
+                    enabled = !isLoading && !isLoadingMore
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh inbox",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
+
+        if (activeHubSection == NexoMessengerHubSection.PEOPLE) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "people_header") {
+                    Text(
+                        text = "Active & Friends (${friendMembers.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (friendMembers.isEmpty()) {
+                    item(key = "people_empty") {
+                        NexoEmptyState(
+                            title = "No friends yet",
+                            message = "Add friends to see who's available to message on NEXO Messenger.",
+                            icon = Icons.Default.People,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    items(friendMembers, key = { it.userId }) { friend ->
+                        val friendName = listOfNotNull(friend.firstName, friend.lastName)
+                            .joinToString(" ")
+                            .ifBlank { friend.username ?: "NEXO member" }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { openPersonConversation(friend.userId) }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(modifier = Modifier.size(48.dp)) {
+                                Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (!friend.profilePhotoUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = friend.profilePhotoUrl,
+                                                contentDescription = friendName,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.Person, contentDescription = null)
+                                        }
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(13.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(2.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF31A24C))
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(friendName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    friend.username?.let { "@$it" } ?: "Tap to chat",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Chat,
+                                    contentDescription = "Message $friendName",
+                                    tint = Color(0xFF0084FF),
+                                    modifier = Modifier.padding(8.dp).size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+        NexoOutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("messages-search"),
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = { Text("Search") },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
+                }
+            }
+        )
 
         NexoMessengerFilterChipsRow(
             selectedFilter = selectedInboxFilter,
@@ -553,28 +699,6 @@ fun MessagesScreen(
                 } else {
                     showArchived = false
                     inboxFilter = selected.key
-                }
-            }
-        )
-
-        NexoOutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs)
-                .testTag("messages-search"),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search people, conversations or messages...") },
-            supportingText = {
-                Text(
-                    "Searches conversations and message contents across your chats."
-                )
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
                 }
             }
         )
@@ -986,14 +1110,60 @@ fun MessagesScreen(
             ) {
                 items(filteredConversations, key = { it.conversationId }) { conversation ->
                     val isGroup = conversation.conversationType != "direct"
+                    val isMuted = conversation.conversationId in mutedConversationIds
+                    val isUnread = conversation.unreadCount > 0
                     var menuExpanded by remember(conversation.conversationId) { mutableStateOf(false) }
                     var isUpdating by remember(conversation.conversationId) { mutableStateOf(false) }
 
+                    NexoSwipeableInboxRow(
+                        isMuted = isMuted,
+                        isArchived = showArchived,
+                        onToggleMute = {
+                            scope.launch {
+                                isUpdating = true
+                                val mutedUntil = if (isMuted) null else Instant.parse("9999-12-31T23:59:59Z").toString()
+                                val result = MessagingRepository.setConversationMuted(conversation.conversationId, mutedUntil)
+                                if (result.success && result.data == true) {
+                                    mutedConversationIds = if (isMuted) {
+                                        mutedConversationIds - conversation.conversationId
+                                    } else {
+                                        mutedConversationIds + conversation.conversationId
+                                    }
+                                } else {
+                                    errorMessage = result.error ?: "Could not update notification mute."
+                                }
+                                isUpdating = false
+                            }
+                        },
+                        onMarkUnread = if (!showArchived) {
+                            {
+                                scope.launch {
+                                    isUpdating = true
+                                    val result = MessagingRepository.markConversationUnread(conversation.conversationId)
+                                    if (result.success && result.data == true) refreshInbox()
+                                    else errorMessage = result.error ?: "Could not mark conversation unread."
+                                    isUpdating = false
+                                }
+                            }
+                        } else null,
+                        onToggleArchive = {
+                            scope.launch {
+                                isUpdating = true
+                                val result = MessagingRepository.setConversationArchived(
+                                    conversation.conversationId,
+                                    archived = !showArchived
+                                )
+                                if (result.success && result.data == true) refreshInbox()
+                                else errorMessage = result.error ?: "Could not update archive status."
+                                isUpdating = false
+                            }
+                        }
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics(mergeDescendants = true) {
-                                stateDescription = if (conversation.unreadCount > 0) {
+                                stateDescription = if (isUnread) {
                                     "${conversation.unreadCount} unread messages"
                                 } else {
                                     "No unread messages"
@@ -1004,11 +1174,11 @@ fun MessagesScreen(
                                 role = Role.Button,
                                 onClick = { onOpenConversation(conversation) }
                             )
-                            .padding(start = NexoSpacing.md, end = NexoSpacing.xxs, top = 10.dp, bottom = 10.dp),
+                            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            modifier = Modifier.size(52.dp),
+                            modifier = Modifier.size(56.dp),
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
@@ -1017,7 +1187,8 @@ fun MessagesScreen(
                                     AsyncImage(
                                         model = conversation.otherUserPhoto,
                                         contentDescription = conversation.otherUserName,
-                                        modifier = Modifier.size(52.dp).clip(CircleShape)
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
                                     )
                                 } else {
                                     Icon(
@@ -1029,23 +1200,26 @@ fun MessagesScreen(
                             }
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     conversation.otherUserName,
                                     modifier = Modifier.weight(1f),
-                                    fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
-                                    maxLines = 1
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 conversation.lastMessageTime?.let { timestamp ->
                                     Text(
                                         formatNexoInboxTimestamp(timestamp),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isUnread) Color(0xFF0084FF) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
                                         maxLines = 1
                                     )
                                 }
@@ -1054,11 +1228,11 @@ fun MessagesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                if (conversation.conversationId in mutedConversationIds) {
+                                if (isMuted) {
                                     Icon(
                                         Icons.Default.VolumeOff,
                                         contentDescription = "Notifications muted",
-                                        modifier = Modifier.size(15.dp),
+                                        modifier = Modifier.size(14.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -1069,26 +1243,28 @@ fun MessagesScreen(
                                         ?: "No messages yet",
                                     modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (conversation.conversationId in priorityConversationIds) {
                                 Text(
                                     "Priority",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = Color(0xFF0084FF),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
-                        if (conversation.unreadCount > 0) {
+                        if (isUnread) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                            Surface(shape = CircleShape, color = Color(0xFF0084FF)) {
                                 Text(
                                     conversation.unreadCount.coerceAtMost(99).toString(),
-                                    modifier = Modifier.padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xxs),
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    color = Color.White,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1145,9 +1321,10 @@ fun MessagesScreen(
                             }
                         }
                     }
+                    }
                     NexoDivider(
-                        modifier = Modifier.padding(start = 76.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        modifier = Modifier.padding(start = 84.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                 }
                 if (hasMore) {
@@ -1160,6 +1337,56 @@ fun MessagesScreen(
                                 loading = isLoadingMore
                             )
                         }
+                    }
+                }
+            }
+        }
+        }
+
+        // Messenger Hub bottom quick-switcher bar (Chats / People / Calls)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NexoMessengerHubSection.entries.forEach { section ->
+                    val selected = when (section) {
+                        NexoMessengerHubSection.CALLS -> showCallHistory
+                        else -> !showCallHistory && activeHubSection == section
+                    }
+                    val icon = when (section) {
+                        NexoMessengerHubSection.CHATS -> Icons.Default.Chat
+                        NexoMessengerHubSection.PEOPLE -> Icons.Default.People
+                        NexoMessengerHubSection.CALLS -> Icons.Default.Call
+                    }
+                    val tint = if (selected) Color(0xFF0084FF) else MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable {
+                                if (section == NexoMessengerHubSection.CALLS) {
+                                    showCallHistory = true
+                                } else {
+                                    showCallHistory = false
+                                    activeHubSection = section
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = section.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = tint
+                        )
                     }
                 }
             }
