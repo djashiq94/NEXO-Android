@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
@@ -40,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
@@ -150,7 +152,9 @@ fun NexoStoriesStrip(
     currentUserId: String?,
     loading: Boolean,
     onCreateStory: () -> Unit,
-    onOpenStories: (List<NexoStoryRow>) -> Unit
+    onOpenStories: (List<NexoStoryRow>) -> Unit,
+    currentUserPhotoPath: String? = null,
+    authorPhotoMap: Map<String, String?> = emptyMap()
 ) {
     val grouped = stories
         .groupBy { it.userId }
@@ -160,80 +164,109 @@ fun NexoStoriesStrip(
             if (it.key == currentUserId) 0 else 1
         }.thenByDescending { it.value.firstOrNull()?.createdAt.orEmpty() }
     )
+    val resolvedMyPhoto = rememberResolvedProfilePhotoUrl(currentUserId, currentUserPhotoPath)
+    val fbBlue = Color(0xFF1877F2)
 
-    Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NexoHeadingText(
-                "Stories",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            NexoTextButton(onClick = onCreateStory) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.width(3.dp))
-                Text("Add story")
-            }
-        }
-
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface
+    ) {
         if (loading && stories.isEmpty()) {
             NexoLoadingState(
                 message = "Loading stories…",
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
             )
         } else {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                contentPadding = PaddingValues(vertical = 3.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 item(key = "add-story") {
-                    Column(
+                    Surface(
                         modifier = Modifier
-                            .width(108.dp)
-                            .height(164.dp)
-                            .clip(RoundedCornerShape(NexoRadii.medium))
-                            .background(MaterialTheme.colorScheme.surface)
+                            .width(112.dp)
+                            .height(194.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable(
                                 onClickLabel = "Create a story",
                                 role = Role.Button,
                                 onClick = onCreateStory
-                            )
+                            ),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        ),
+                        shadowElevation = 1.dp
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = "Create story",
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(0.68f)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF1D4ED8), Color(0xFF7C3AED), Color(0xFFEC4899))
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!resolvedMyPhoto.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = resolvedMyPhoto,
+                                            contentDescription = "Your photo",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(0.32f)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(top = 14.dp, bottom = 6.dp, start = 6.dp, end = 6.dp),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Text(
+                                        text = "Create story",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            // Iconic overlapping centered blue + badge
+                            Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 42.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .padding(NexoSpacing.xs),
-                                tint = Color.White
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .background(MaterialTheme.colorScheme.surface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "Create story",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .padding(3.5.dp)
+                                    .clip(CircleShape)
+                                    .background(fbBlue),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Create story",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -245,11 +278,13 @@ fun NexoStoriesStrip(
                         latest.firstName?.takeIf { it.isNotBlank() },
                         latest.lastName?.takeIf { it.isNotBlank() }
                     ).joinToString(" ").ifBlank { latest.username ?: "NEXO member" }
-                    val initials = listOfNotNull(
-                        latest.firstName?.firstOrNull(),
-                        latest.lastName?.firstOrNull()
-                    ).joinToString("").ifBlank { ownerName.firstOrNull()?.uppercase() ?: "N" }
+                    val initials = computeAvatarInitials(ownerName)
                     val allViewed = rows.all { it.viewedByMe }
+                    val authorRawPhoto = if (entry.key == currentUserId) {
+                        currentUserPhotoPath
+                    } else {
+                        authorPhotoMap[entry.key]
+                    }
                     var previewUrl by remember(latest.storyId) { mutableStateOf<String?>(null) }
 
                     LaunchedEffect(latest.storyId, latest.mediaPath) {
@@ -268,15 +303,15 @@ fun NexoStoriesStrip(
 
                     Box(
                         modifier = Modifier
-                            .width(108.dp)
-                            .height(164.dp)
-                            .clip(RoundedCornerShape(NexoRadii.medium))
+                            .width(112.dp)
+                            .height(194.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(
                                 Brush.linearGradient(
                                     listOf(
-                                        MaterialTheme.colorScheme.primary,
-                                        MaterialTheme.colorScheme.tertiary,
-                                        MaterialTheme.colorScheme.secondary
+                                        Color(0xFF1E3A8A),
+                                        Color(0xFF7C3AED),
+                                        Color(0xFFDB2777)
                                     )
                                 )
                             )
@@ -305,7 +340,7 @@ fun NexoStoriesStrip(
                                 modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 10.dp, vertical = 28.dp),
                                 color = Color.White,
                                 style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 5,
                                 textAlign = TextAlign.Center
                             )
@@ -347,32 +382,35 @@ fun NexoStoriesStrip(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(76.dp)
+                                .height(84.dp)
                                 .align(Alignment.BottomCenter)
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color.Transparent, Color.Black.copy(alpha = .82f))
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = .80f))
                                     )
                                 )
                         )
 
+                        // Top-left blue-ringed circular author avatar
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(NexoSpacing.xs)
-                                .size(36.dp)
+                                .padding(8.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(if (allViewed) Color.White.copy(alpha = .75f) else MaterialTheme.colorScheme.primary)
-                                .padding(2.dp)
+                                .background(if (allViewed) Color.White.copy(alpha = 0.72f) else fbBlue)
+                                .padding(2.5.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface),
+                                .background(Color.Black.copy(alpha = 0.25f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                initials,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold
+                            NexoMessengerMemberAvatar(
+                                userId = entry.key,
+                                displayName = ownerName,
+                                rawPhotoPath = authorRawPhoto,
+                                size = 35.dp,
+                                isGroup = false,
+                                presenceStatus = null
                             )
                         }
 
@@ -381,11 +419,12 @@ fun NexoStoriesStrip(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 9.dp),
+                                .padding(horizontal = 9.dp, vertical = 9.dp),
                             color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

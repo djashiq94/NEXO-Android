@@ -214,6 +214,17 @@ fun LiveFeedScreen(
     var showStoryCreator by remember { mutableStateOf(false) }
     var viewingStories by remember { mutableStateOf<List<NexoStoryRow>?>(null) }
     val context = LocalContext.current
+    val accountSlotId = remember { NexoSupabase.activeAccountSlotId() }
+    var myProfile by remember(currentUserId) { mutableStateOf<NexoProfile?>(null) }
+    var showNewPostOverlay by rememberSaveable { mutableStateOf(false) }
+    var savedPostDraft by remember(accountSlotId) {
+        mutableStateOf(NexoPostDraftStore.load(context, accountSlotId))
+    }
+    LaunchedEffect(currentUserId) {
+        if (!currentUserId.isNullOrBlank()) {
+            myProfile = runCatching { ProfileRepository.loadCurrentProfile() }.getOrNull()
+        }
+    }
     val connectivityManager = remember(context) {
         context.getSystemService(ConnectivityManager::class.java)
     }
@@ -546,405 +557,217 @@ fun LiveFeedScreen(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().nexoResponsiveWidth(maxWidth = 1120.dp),
-        contentPadding = PaddingValues(start = NexoSpacing.xs, end = NexoSpacing.xs, top = NexoSpacing.xs, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-    ) {
-    if (!networkAvailable) {
-        item {
-            NexoSurfaceCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        "You're offline",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        if (posts.isEmpty()) {
-                            "Connect to the internet to load your feed. NEXO will retry automatically when you're back online."
+    fun publishCurrentPost() {
+        if (posting) return
+        val mediaToUpload = selectedMediaUris.toList()
+        val caption = draft
+        val selectedBackground = backgroundStyle
+        val selectedFeeling = composerFeeling
+        val selectedLocation = composerLocation
+        val selectedCustomAudience = customPostAudienceIds.toSet()
+        scope.launch {
+            posting = true
+            error = null
+            try {
+                if (mediaToUpload.isEmpty()) {
+                    if (visibility == "custom") {
+                        if (selectedBackground != null) {
+                            PostsRepository.createPostWithBackgroundCustom(
+                                content = caption,
+                                backgroundStyle = selectedBackground,
+                                viewerUserIds = selectedCustomAudience,
+                                feelingActivity = selectedFeeling,
+                                locationName = selectedLocation
+                            ).getOrThrow()
                         } else {
-                            "You're viewing posts already loaded. New posts will appear when your connection returns."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                            PostsRepository.createPostCustom(
+                                content = caption,
+                                viewerUserIds = selectedCustomAudience,
+                                feelingActivity = selectedFeeling,
+                                locationName = selectedLocation
+                            ).getOrThrow()
+                        }
+                    } else if (selectedBackground != null) {
+                        PostsRepository.createPostWithBackground(
+                            content = caption,
+                            visibility = visibility,
+                            backgroundStyle = selectedBackground,
+                            feelingActivity = selectedFeeling,
+                            locationName = selectedLocation
+                        ).getOrThrow()
+                    } else {
+                        PostsRepository.createPost(
+                            content = caption,
+                            visibility = visibility,
+                            feelingActivity = selectedFeeling,
+                            locationName = selectedLocation
+                        ).getOrThrow()
+                    }
+                } else {
+                    val draftVisibility = if (visibility == "custom") "only_me" else visibility
+                    val postId = PostsRepository.createPostDraft(caption, draftVisibility).getOrThrow()
+                    try {
+                        mediaToUpload.forEachIndexed { index, uri ->
+                            val file = withContext(Dispatchers.IO) {
+                                readSelectedPostMedia(context, uri)
+                            }
+                            PostsRepository.uploadPostAttachment(
+                                context = context,
+                                postId = postId,
+                                originalFileName = file.fileName,
+                                mimeType = file.mimeType,
+                                bytes = file.bytes,
+                                sortOrder = index
+                            ).getOrThrow()
+                        }
+                        if (visibility == "custom") {
+                            val audienceSaved = PostsRepository.setPostCustomAudience(
+                                postId,
+                                selectedCustomAudience
+                            ).getOrThrow()
+                            check(audienceSaved) { "Your custom audience could not be saved." }
+                        }
+                        if (selectedFeeling != null || selectedLocation != null) {
+                            val metaResult = PostsRepository.setPostMeta(
+                                postId = postId,
+                                feelingActivity = selectedFeeling,
+                                locationName = selectedLocation
+                            )
+                            if (metaResult.isFailure) {
+                                NexoDiagnostics.record(
+                                    "post_meta_save_failed",
+                                    "postId=$postId",
+                                    metaResult.exceptionOrNull()
+                                )
+                            }
+                        }
+                        val published = PostsRepository.publishPostDraft(postId).getOrThrow()
+                        check(published) { "Your post could not be published." }
+                    } catch (uploadError: Exception) {
+                        discardNexoPostDraftAfterFailure(postId, uploadError) {
+                            PostsRepository.discardPostDraft(it).getOrThrow()
+                        }
+                        throw uploadError
+                    }
                 }
+                draft = ""
+                backgroundStyle = null
+                composerFeeling = null
+                composerLocation = null
+                selectedMediaUris = emptyList()
+                customPostAudienceIds = emptySet()
+                visibility = defaultPostVisibility
+                NexoPostDraftStore.clear(context, accountSlotId)
+                savedPostDraft = null
+                showNewPostOverlay = false
+                refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                NexoDiagnostics.record(
+                    "post_publish_failed",
+                    buildNexoPostPublishFailureDetail(
+                        mediaToUpload.size,
+                        selectedBackground != null
+                    ),
+                    e
+                )
+                error = e.message ?: "Your post could not be published."
+            } finally {
+                posting = false
             }
         }
     }
 
-        item {
-            NexoSurfaceCard {
-                Column(Modifier.padding(NexoSpacing.md)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+    val isDarkFeed = androidx.compose.foundation.isSystemInDarkTheme()
+    val feedSeparatorColor = if (isDarkFeed) Color(0xFF0A0A0D) else Color(0xFFF0F2F5)
+    val myDisplayName = listOfNotNull(
+        myProfile?.firstName?.takeIf { it.isNotBlank() },
+        myProfile?.lastName?.takeIf { it.isNotBlank() }
+    ).joinToString(" ").ifBlank { myProfile?.username ?: "You" }
+    val storyAuthorPhotoMap = remember(friends) {
+        friends.associate { it.userId to it.profilePhotoUrl }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(feedSeparatorColor)
+            .nexoResponsiveWidth(maxWidth = 1120.dp),
+        contentPadding = PaddingValues(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (!networkAvailable) {
+            item(key = "offline_banner") {
+                NexoSurfaceCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Create post", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        if (composerExpanded) {
-                            NexoTextButton(onClick = {
-                                composerExpanded = false
-                                draft = ""
-                                backgroundStyle = null
-                                composerFeeling = null
-                                composerLocation = null
-                                selectedMediaUris = emptyList()
-                            }) { Text("Clear") }
-                        }
-                    }
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                    NexoOutlinedTextField(
-                        value = draft,
-                        onValueChange = {
-                            draft = it.take(5000)
-                            if (it.length > 280) backgroundStyle = null
-                        },
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) composerExpanded = true },
-                        placeholder = { Text("What's on your mind?") },
-                        minLines = if (composerExpanded) 3 else 1,
-                        maxLines = if (composerExpanded) 6 else 2,
-                        shape = MaterialTheme.shapes.medium
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    NexoPostComposerMetaRow(
-                        feeling = composerFeeling,
-                        location = composerLocation,
-                        enabled = !posting,
-                        onFeelingChanged = {
-                            composerFeeling = it
-                            if (it != null) composerExpanded = true
-                        },
-                        onLocationChanged = {
-                            composerLocation = it
-                            if (it != null) composerExpanded = true
-                        }
-                    )
-                    if (selectedMediaUris.isEmpty() && draft.length <= 280) {
                         Text(
-                            "Text background",
-                            style = MaterialTheme.typography.labelMedium,
+                            "You're offline",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            if (posts.isEmpty()) {
+                                "Connect to the internet to load your feed. NEXO will retry automatically when you're back online."
+                            } else {
+                                "You're viewing posts already loaded. New posts will appear when your connection returns."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
-                            contentPadding = PaddingValues(vertical = 4.dp)
-                        ) {
-                            items(NexoPostBackgroundStyles.presets, key = { it.id }) { preset ->
-                                FilterChip(
-                                    selected = backgroundStyle == preset.id,
-                                    onClick = {
-                                        backgroundStyle = if (backgroundStyle == preset.id) null else preset.id
-                                    },
-                                    label = { Text(preset.label) }
-                                )
-                            }
-                        }
-                        backgroundStyle?.let { style ->
-                            NexoPostBackgroundSurface(
-                                styleId = style,
-                                content = draft.ifBlank { "What's on your mind?" },
-                                modifier = Modifier.fillMaxWidth(),
-                                minHeight = 132.dp
-                            )
-                        }
-                    }
-                    if (selectedMediaUris.isNotEmpty()) {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
-                            contentPadding = PaddingValues(vertical = 8.dp)
-                        ) {
-                            items(selectedMediaUris.size) { index ->
-                                val uri = selectedMediaUris[index]
-                                val mime = remember(uri) { context.contentResolver.getType(uri).orEmpty() }
-                                Box(
-                                    Modifier.size(88.dp).clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    if (mime.startsWith("image/")) {
-                                        AsyncImage(
-                                            model = uri,
-                                            contentDescription = "Selected photo",
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        NexoVideoPoster(
-                                            source = uri.toString(),
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop,
-                                            description = "Selected post video"
-                                        )
-                                    }
-                                    NexoIconActionButton(
-                                        image = Icons.Default.Close,
-                                        contentDescription = "Remove media",
-                                        onClick = { selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != index } },
-                                        modifier = Modifier.align(Alignment.TopEnd),
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                    NexoDivider()
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
-                    ) {
-                        NexoTextButton(
-                            onClick = {
-                                mediaPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                )
-                            },
-                            enabled = !posting && selectedMediaUris.size < 10,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = Color(0xFF45BD62))
-                            Spacer(Modifier.width(5.dp))
-                            Text(if (selectedMediaUris.isEmpty()) "Photo/video" else "Media ${selectedMediaUris.size}/10")
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            NexoTextButton(
-                                onClick = { visibilityMenu = true },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    when (visibility) {
-                                        "public" -> "Public"
-                                        "followers" -> "Followers"
-                                        "only_me" -> "Only me"
-                                        "custom" -> "Custom"
-                                        else -> "Friends"
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                            DropdownMenu(expanded = visibilityMenu, onDismissRequest = { visibilityMenu = false }) {
-                                listOf(
-                                    "public" to "Public",
-                                    "friends" to "Friends",
-                                    "followers" to "Followers",
-                                    "only_me" to "Only me",
-                                    "custom" to "Custom"
-                                ).forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.second) },
-                                        onClick = { visibility = option.first; visibilityMenu = false }
-                                    )
-                                }
-                            }
-                        }
-                        NexoPrimaryButton(
-                            text = if (posting) "Posting" else "Post",
-                            enabled = (draft.isNotBlank() || selectedMediaUris.isNotEmpty()) &&
-                                !posting && (visibility != "custom" || customPostAudienceIds.isNotEmpty()),
-                            loading = posting,
-                            onClick = {
-                                val mediaToUpload = selectedMediaUris.toList()
-                                val caption = draft
-                                val selectedBackground = backgroundStyle
-                                val selectedFeeling = composerFeeling
-                                val selectedLocation = composerLocation
-                                val selectedCustomAudience = customPostAudienceIds.toSet()
-                                scope.launch {
-                                    posting = true
-                                    error = null
-                                    try {
-                                        if (mediaToUpload.isEmpty()) {
-                                            if (visibility == "custom") {
-                                                if (selectedBackground != null) {
-                                                    PostsRepository.createPostWithBackgroundCustom(
-                                                        content = caption,
-                                                        backgroundStyle = selectedBackground,
-                                                        viewerUserIds = selectedCustomAudience,
-                                                        feelingActivity = selectedFeeling,
-                                                        locationName = selectedLocation
-                                                    ).getOrThrow()
-                                                } else {
-                                                    PostsRepository.createPostCustom(
-                                                        content = caption,
-                                                        viewerUserIds = selectedCustomAudience,
-                                                        feelingActivity = selectedFeeling,
-                                                        locationName = selectedLocation
-                                                    ).getOrThrow()
-                                                }
-                                            } else if (selectedBackground != null) {
-                                                PostsRepository.createPostWithBackground(
-                                                    content = caption,
-                                                    visibility = visibility,
-                                                    backgroundStyle = selectedBackground,
-                                                    feelingActivity = selectedFeeling,
-                                                    locationName = selectedLocation
-                                                ).getOrThrow()
-                                            } else {
-                                                PostsRepository.createPost(
-                                                    content = caption,
-                                                    visibility = visibility,
-                                                    feelingActivity = selectedFeeling,
-                                                    locationName = selectedLocation
-                                                ).getOrThrow()
-                                            }
-                                        } else {
-                                            val draftVisibility = if (visibility == "custom") "only_me" else visibility
-                                            val postId = PostsRepository.createPostDraft(caption, draftVisibility).getOrThrow()
-                                            try {
-                                                mediaToUpload.forEachIndexed { index, uri ->
-                                                    val file = withContext(Dispatchers.IO) {
-                                                        readSelectedPostMedia(context, uri)
-                                                    }
-                                                    PostsRepository.uploadPostAttachment(
-                                                        context = context,
-                                                        postId = postId,
-                                                        originalFileName = file.fileName,
-                                                        mimeType = file.mimeType,
-                                                        bytes = file.bytes,
-                                                        sortOrder = index
-                                                    ).getOrThrow()
-                                                }
-                                                if (visibility == "custom") {
-                                                    val audienceSaved = PostsRepository.setPostCustomAudience(
-                                                        postId,
-                                                        selectedCustomAudience
-                                                    ).getOrThrow()
-                                                    check(audienceSaved) { "Your custom audience could not be saved." }
-                                                }
-                                                if (selectedFeeling != null || selectedLocation != null) {
-                                                    val metaResult = PostsRepository.setPostMeta(
-                                                        postId = postId,
-                                                        feelingActivity = selectedFeeling,
-                                                        locationName = selectedLocation
-                                                    )
-                                                    if (metaResult.isFailure) {
-                                                        NexoDiagnostics.record(
-                                                            "post_meta_save_failed",
-                                                            "postId=$postId",
-                                                            metaResult.exceptionOrNull()
-                                                        )
-                                                    }
-                                                }
-                                                val published = PostsRepository.publishPostDraft(postId).getOrThrow()
-                                                check(published) { "Your post could not be published." }
-                                            } catch (uploadError: Exception) {
-                                                discardNexoPostDraftAfterFailure(postId, uploadError) {
-                                                    PostsRepository.discardPostDraft(it).getOrThrow()
-                                                }
-                                                throw uploadError
-                                            }
-                                        }
-                                        draft = ""
-                                        backgroundStyle = null
-                                        composerFeeling = null
-                                        composerLocation = null
-                                        selectedMediaUris = emptyList()
-                                        customPostAudienceIds = emptySet()
-                                        visibility = defaultPostVisibility
-                                        refresh()
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (e: Exception) {
-                                        NexoDiagnostics.record(
-                                            "post_publish_failed",
-                                            buildNexoPostPublishFailureDetail(
-                                                mediaToUpload.size,
-                                                selectedBackground != null
-                                            ),
-                                            e
-                                        )
-                                        error = e.message ?: "Your post could not be published."
-                                    } finally {
-                                        posting = false
-                                    }
-                                }
-                            }
-                        )
-                    }
-                    if (visibility == "custom") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                "Custom audience · choose friends who can see this post",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (friends.isEmpty()) {
-                                Text(
-                                    "Add friends before creating a custom audience.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                audienceFriends.forEach { friend ->
-                                    val selected = friend.userId in customPostAudienceIds
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().clickable {
-                                            customPostAudienceIds = if (selected) {
-                                                customPostAudienceIds - friend.userId
-                                            } else if (customPostAudienceIds.size < 500) {
-                                                customPostAudienceIds + friend.userId
-                                            } else customPostAudienceIds
-                                        }.padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(
-                                            checked = selected,
-                                            onCheckedChange = { checked ->
-                                                customPostAudienceIds = when {
-                                                    checked && customPostAudienceIds.size < 500 ->
-                                                        customPostAudienceIds + friend.userId
-                                                    !checked -> customPostAudienceIds - friend.userId
-                                                    else -> customPostAudienceIds
-                                                }
-                                            },
-                                            enabled = !posting
-                                        )
-                                        Text(
-                                            listOfNotNull(friend.firstName, friend.lastName)
-                                                .joinToString(" ").ifBlank { friend.username ?: "NEXO member" },
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                "${customPostAudienceIds.size}/500 selected",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
         }
 
-        item {
+        item(key = "composer_launch_bar") {
+            NexoFeedComposerLaunchBar(
+                userId = currentUserId,
+                displayName = myDisplayName,
+                rawPhotoPath = myProfile?.profilePhotoUrl,
+                hasSavedDraft = savedPostDraft != null,
+                onOpenComposer = { showNewPostOverlay = true },
+                onOpenGalleryDirect = {
+                    showNewPostOverlay = true
+                    mediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                },
+                onResumeDraft = {
+                    savedPostDraft?.let { saved ->
+                        draft = saved.text
+                        composerFeeling = saved.feeling
+                        composerLocation = saved.location
+                        backgroundStyle = saved.backgroundStyle
+                        visibility = saved.visibility
+                    }
+                    showNewPostOverlay = true
+                }
+            )
+        }
+
+        item(key = "stories_tray") {
             NexoStoriesStrip(
                 stories = stories,
                 currentUserId = currentUserId,
                 loading = storiesLoading,
                 onCreateStory = { showStoryCreator = true },
-                onOpenStories = { viewingStories = it }
+                onOpenStories = { viewingStories = it },
+                currentUserPhotoPath = myProfile?.profilePhotoUrl,
+                authorPhotoMap = storyAuthorPhotoMap
             )
         }
         if (storiesError != null) {
-            item {
+            item(key = "stories_error") {
                 NexoErrorState(
                     message = storiesError.orEmpty(),
                     onRetry = { scope.launch { loadHomeStories() } },
@@ -952,50 +775,15 @@ fun LiveFeedScreen(
                 )
             }
         }
-        item {
-            HomeConnectionsStrip(
-                friends = friends,
-                loading = friendsLoading,
-                error = friendsError,
-                onRetry = { scope.launch { loadHomeFriends() } },
-                onlineStatuses = onlineStatuses,
-                photoUrls = friendPhotoUrls,
-                onOpenMemberProfile = onOpenMemberProfile
-            )
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NexoHeadingText(
-                        "Home",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    NexoTextButton(onClick = { showResetFeedDialog = true }, enabled = !loading && !loadingMore) { Text("Reset") }
-                    NexoTextButton(onClick = { refresh() }, enabled = !loading && !loadingMore) { Text("Refresh") }
-                }
-                val feedTabs = listOf(
-                    "all" to "For you",
-                    "friends" to "Friends",
-                    "following" to "Following",
-                    "latest" to "Latest",
-                    "favorites" to "Favorites"
-                )
-                ScrollableTabRow(
-                    selectedTabIndex = feedTabs.indexOfFirst { it.first == feedScope }.coerceAtLeast(0),
-                    edgePadding = 0.dp
-                ) {
-                    feedTabs.forEach { (scopeKey, label) ->
-                        Tab(
-                            selected = feedScope == scopeKey,
-                            onClick = { if (feedScope != scopeKey) feedScope = scopeKey },
-                            text = { Text(label) }
-                        )
-                    }
-                }
-            }
+        item(key = "feed_scope_pills") {
+            NexoFeedScopePillRow(
+                selectedScope = feedScope,
+                isBusy = loading || loadingMore,
+                onSelectScope = { if (feedScope != it) feedScope = it },
+                onRefresh = { refresh() },
+                onResetPreferences = { showResetFeedDialog = true }
+            )
         }
 
         val feedContentState = resolveNexoFeedContentState(
@@ -1374,6 +1162,72 @@ fun LiveFeedScreen(
             },
             onOpenSharedPost = onOpenPost
         )
+    }
+
+    if (showNewPostOverlay) {
+        val myAuthorName = listOfNotNull(
+            myProfile?.firstName?.takeIf { it.isNotBlank() },
+            myProfile?.lastName?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank { myProfile?.username ?: "You" }
+        NexoFacebookNewPostOverlay(
+            currentUserId = currentUserId,
+            authorName = myAuthorName,
+            authorPhotoPath = myProfile?.profilePhotoUrl,
+            draft = draft,
+            backgroundStyle = backgroundStyle,
+            feeling = composerFeeling,
+            location = composerLocation,
+            visibility = visibility,
+            selectedMediaUris = selectedMediaUris,
+            friends = friends,
+            audienceFriends = audienceFriends,
+            customPostAudienceIds = customPostAudienceIds,
+            posting = posting,
+            errorMessage = error,
+            onDraftChange = { draft = it },
+            onBackgroundStyleChange = { backgroundStyle = it },
+            onFeelingChange = { composerFeeling = it },
+            onLocationChange = { composerLocation = it },
+            onVisibilityChange = { visibility = it },
+            onCustomAudienceChange = { customPostAudienceIds = it },
+            onPickMedia = {
+                mediaPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
+            },
+            onRemoveMediaAt = { idx ->
+                selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != idx }
+            },
+            onPublish = { publishCurrentPost() },
+            onSaveDraftAndClose = {
+                val saved = NexoSavedPostDraft(
+                    text = draft,
+                    feeling = composerFeeling,
+                    location = composerLocation,
+                    backgroundStyle = backgroundStyle,
+                    visibility = visibility
+                )
+                if (saved.isNotEmpty) {
+                    NexoPostDraftStore.save(context, accountSlotId, saved)
+                    savedPostDraft = saved
+                }
+                showNewPostOverlay = false
+            },
+            onDiscardAndClose = {
+                draft = ""
+                backgroundStyle = null
+                composerFeeling = null
+                composerLocation = null
+                selectedMediaUris = emptyList()
+                customPostAudienceIds = emptySet()
+                visibility = defaultPostVisibility
+                NexoPostDraftStore.clear(context, accountSlotId)
+                savedPostDraft = null
+                showNewPostOverlay = false
+            },
+            onCloseDirectly = { showNewPostOverlay = false }
+        )
+    }
     }
 }
 
