@@ -835,4 +835,308 @@ object ProfileRepository {
             .decodeList<NexoRestrictedMember>()
     }
 
+    private suspend fun <T> extendedProfileResult(
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    suspend fun loadExtendedProfileDetails(memberUserId: String): Result<NexoProfileExtendedDetails> =
+        extendedProfileResult {
+            val client = NexoSupabase.client
+            val accountSlotId = NexoSupabase.activeAccountSlotId()
+            val viewerId = requireUserId()
+            require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
+            val result = client.postgrest.rpc(
+                function = "nexo_profile_get_extended_details",
+                parameters = buildJsonObject {
+                    put("p_member_user_id", memberUserId)
+                }
+            ).decodeAs<NexoProfileExtendedDetails>()
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, viewerId)) {
+                "The active account changed. Please retry."
+            }
+            result
+        }
+
+    suspend fun upsertProfileNote(
+        noteText: String,
+        visibility: String = "friends"
+    ): Result<NexoProfileNote> = extendedProfileResult {
+        requireUserId()
+        val cleanNote = noteText.trim()
+        require(cleanNote.length in 1..60) { "Note must be between 1 and 60 characters." }
+        require(visibility in setOf("public", "friends", "followers", "only_me")) {
+            "Choose a valid note audience."
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_upsert_note",
+            parameters = buildJsonObject {
+                put("p_note_text", cleanNote)
+                put("p_visibility", visibility)
+            }
+        ).decodeAs<NexoProfileNote>()
+    }
+
+    suspend fun clearProfileNote(): Result<Boolean> = extendedProfileResult {
+        requireUserId()
+        NexoSupabase.client.postgrest.rpc(function = "nexo_profile_clear_note")
+            .decodeAs<Boolean>()
+    }
+
+    suspend fun upsertProfileLink(
+        id: String? = null,
+        platform: String,
+        label: String,
+        url: String,
+        visibility: String = "friends"
+    ): Result<NexoProfileLink> = extendedProfileResult {
+        requireUserId()
+        val cleanPlatform = platform.trim()
+        val cleanLabel = label.trim()
+        val cleanUrl = validateHttpProfileUrl(url)
+            ?: throw IllegalArgumentException("Enter a valid link URL starting with https:// or http://.")
+        require(cleanPlatform.length in 1..40 && cleanLabel.length in 1..80) {
+            "Link platform and label cannot be empty."
+        }
+        require(visibility in setOf("public", "friends", "only_me")) {
+            "Choose a valid visibility option."
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_upsert_link",
+            parameters = buildJsonObject {
+                if (id.isNullOrBlank()) put("p_id", kotlinx.serialization.json.JsonNull)
+                else put("p_id", id)
+                put("p_platform", cleanPlatform)
+                put("p_label", cleanLabel)
+                put("p_url", cleanUrl)
+                put("p_visibility", visibility)
+            }
+        ).decodeAs<NexoProfileLink>()
+    }
+
+    suspend fun deleteProfileLink(id: String): Result<Boolean> = extendedProfileResult {
+        requireUserId()
+        require(id.isNotBlank()) { "Invalid link ID." }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_delete_link",
+            parameters = buildJsonObject { put("p_id", id) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun upsertProfileExperience(
+        id: String? = null,
+        entryType: String,
+        organization: String,
+        roleOrDegree: String? = null,
+        subtitle: String? = null,
+        isCurrent: Boolean = false,
+        visibility: String = "friends"
+    ): Result<NexoProfileExperienceItem> = extendedProfileResult {
+        requireUserId()
+        val cleanType = entryType.trim().lowercase()
+        val cleanOrg = organization.trim()
+        require(cleanType in setOf("work", "education")) { "Choose Work or Education." }
+        require(cleanOrg.length in 1..120) { "Organization name must be 1 to 120 characters." }
+        require(visibility in setOf("public", "friends", "only_me")) {
+            "Choose a valid visibility option."
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_upsert_experience",
+            parameters = buildJsonObject {
+                if (id.isNullOrBlank()) put("p_id", kotlinx.serialization.json.JsonNull)
+                else put("p_id", id)
+                put("p_entry_type", cleanType)
+                put("p_organization", cleanOrg)
+                roleOrDegree?.trim()?.takeIf { it.isNotEmpty() }?.let { put("p_role_or_degree", it) }
+                    ?: put("p_role_or_degree", kotlinx.serialization.json.JsonNull)
+                subtitle?.trim()?.takeIf { it.isNotEmpty() }?.let { put("p_subtitle", it) }
+                    ?: put("p_subtitle", kotlinx.serialization.json.JsonNull)
+                put("p_is_current", isCurrent)
+                put("p_visibility", visibility)
+            }
+        ).decodeAs<NexoProfileExperienceItem>()
+    }
+
+    suspend fun deleteProfileExperience(id: String): Result<Boolean> = extendedProfileResult {
+        requireUserId()
+        require(id.isNotBlank()) { "Invalid experience ID." }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_delete_experience",
+            parameters = buildJsonObject { put("p_id", id) }
+        ).decodeAs<Boolean>()
+    }
+
+    suspend fun updateProfilePreferences(
+        proModeEnabled: Boolean,
+        verifiedBadgeVisible: Boolean,
+        actionButtonLabel: String = "",
+        actionButtonUrl: String? = null,
+        cameraRollSuggestionsEnabled: Boolean = true
+    ): Result<NexoProfilePreferences> = extendedProfileResult {
+        requireUserId()
+        val cleanLabel = actionButtonLabel.trim()
+        require(cleanLabel.length <= 40) { "Action button label must be 40 characters or fewer." }
+        val cleanUrl = actionButtonUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            validateHttpProfileUrl(raw)
+                ?: throw IllegalArgumentException("Action button URL must start with https:// or http://.")
+        }
+        NexoSupabase.client.postgrest.rpc(
+            function = "nexo_profile_update_preferences",
+            parameters = buildJsonObject {
+                put("p_pro_mode_enabled", proModeEnabled)
+                put("p_verified_badge_visible", verifiedBadgeVisible)
+                put("p_action_button_label", cleanLabel)
+                if (cleanUrl == null) put("p_action_button_url", kotlinx.serialization.json.JsonNull)
+                else put("p_action_button_url", cleanUrl)
+                put("p_camera_roll_suggestions_enabled", cameraRollSuggestionsEnabled)
+            }
+        ).decodeAs<NexoProfilePreferences>()
+    }
+
+    suspend fun setPostArchived(postId: String, archive: Boolean = true): Result<Boolean> =
+        extendedProfileResult {
+            requireUserId()
+            require(postId.isNotBlank()) { "Invalid post." }
+            NexoSupabase.client.postgrest.rpc(
+                function = "nexo_profile_archive_post",
+                parameters = buildJsonObject {
+                    put("p_post_id", postId)
+                    put("p_archive", archive)
+                }
+            ).decodeAs<Boolean>()
+        }
+
+    suspend fun loadArchivedPosts(
+        limit: Int = 30,
+        offset: Int = 0
+    ): Result<List<NexoProfileArchivedPost>> = extendedProfileResult {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val viewerId = requireUserId()
+        val rows = client.postgrest.rpc(
+            function = "nexo_profile_get_archive",
+            parameters = buildJsonObject {
+                put("p_limit", limit.coerceIn(1, 50))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoProfileArchivedPost>()
+        check(NexoSupabase.isCurrentAccount(client, accountSlotId, viewerId)) {
+            "The active account changed. Please retry."
+        }
+        rows
+    }
+
+    suspend fun loadMyStoriesArchive(
+        limit: Int = 30,
+        offset: Int = 0
+    ): Result<List<NexoStoryArchiveItem>> = extendedProfileResult {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val viewerId = requireUserId()
+        val rows = client.postgrest.rpc(
+            function = "nexo_stories_my_archive",
+            parameters = buildJsonObject {
+                put("p_limit", limit.coerceIn(1, 50))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoStoryArchiveItem>()
+        rows.map { item ->
+            val signed = item.mediaPath?.takeIf { it.isNotBlank() }?.let { path ->
+                try {
+                    StoriesRepository.getSignedMediaUrl(path)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, viewerId)) {
+                "The active account changed. Please retry."
+            }
+            item.copy(signedUrl = signed)
+        }
+    }
+
+    suspend fun loadMyReelsFiltered(
+        filter: String = "all",
+        limit: Int = 20,
+        offset: Int = 0
+    ): Result<List<NexoShortVideoItem>> = extendedProfileResult {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val viewerId = requireUserId()
+        val normalizedFilter = filter.trim().lowercase()
+        require(normalizedFilter in setOf("all", "saved", "liked", "shared")) {
+            "Invalid Reels filter."
+        }
+        val rows = client.postgrest.rpc(
+            function = "nexo_posts_get_my_reels_filtered",
+            parameters = buildJsonObject {
+                put("p_filter", normalizedFilter)
+                put("p_limit", limit.coerceIn(1, 30))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoShortVideoItem>()
+        rows.map { item ->
+            val signedVideo = if (item.videoStorageBucket == "nexo-post-media" && item.videoStoragePath.isNotBlank()) {
+                try {
+                    client.storage.from(item.videoStorageBucket).createSignedUrl(
+                        item.videoStoragePath,
+                        expiresIn = with(kotlin.time.Duration.Companion) { 60.minutes }
+                    )
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, viewerId)) {
+                "The active account changed. Please retry."
+            }
+            item.copy(videoSignedUrl = signedVideo)
+        }
+    }
+
+    suspend fun loadTaggedPhotos(
+        memberUserId: String,
+        limit: Int = 60,
+        offset: Int = 0
+    ): Result<List<NexoPostAttachment>> = extendedProfileResult {
+        val client = NexoSupabase.client
+        val accountSlotId = NexoSupabase.activeAccountSlotId()
+        val viewerId = requireUserId()
+        require(memberUserId.isNotBlank()) { "Member profile is unavailable." }
+        val rows = client.postgrest.rpc(
+            function = "nexo_posts_get_tagged_photos",
+            parameters = buildJsonObject {
+                put("p_member_user_id", memberUserId)
+                put("p_limit", limit.coerceIn(1, 60))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoPostAttachment>()
+        rows.map { attachment ->
+            val signedUrl = if (attachment.storageBucket == "nexo-post-media" && attachment.storagePath.isNotBlank()) {
+                try {
+                    client.storage.from(attachment.storageBucket).createSignedUrl(
+                        attachment.storagePath,
+                        expiresIn = with(kotlin.time.Duration.Companion) { 60.minutes }
+                    )
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            check(NexoSupabase.isCurrentAccount(client, accountSlotId, viewerId)) {
+                "The active account changed. Please retry."
+            }
+            attachment.copy(signedUrl = signedUrl)
+        }
+    }
+
 }
