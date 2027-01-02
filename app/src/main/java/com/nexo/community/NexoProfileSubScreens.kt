@@ -524,6 +524,7 @@ fun NexoFacebookProfilePhotosTab(
     onSelectFilter: (NexoProfilePhotosFilter) -> Unit,
     onEditProfilePhoto: () -> Unit,
     onEditCoverPhoto: () -> Unit,
+    isOwnProfile: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val dark = isSystemInDarkTheme()
@@ -617,7 +618,7 @@ fun NexoFacebookProfilePhotosTab(
                 Box(Modifier.padding(horizontal = 12.dp)) {
                     NexoProfileAlbumsScreen(
                         memberUserId = userId,
-                        isOwnProfile = true
+                        isOwnProfile = isOwnProfile
                     )
                 }
             }
@@ -692,8 +693,10 @@ fun NexoFacebookProfilePhotosTab(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
-                        NexoTextButton(onClick = onEditProfilePhoto) {
-                            Text("Update photo")
+                        if (isOwnProfile) {
+                            NexoTextButton(onClick = onEditProfilePhoto) {
+                                Text("Update photo")
+                            }
                         }
                     }
                     if (!resolvedAvatar.isNullOrBlank()) {
@@ -722,8 +725,12 @@ fun NexoFacebookProfilePhotosTab(
                         )
                     } else {
                         NexoEmptyState(
-                            title = "No profile picture uploaded",
-                            message = "Upload a clear profile picture so friends recognize you.",
+                            title = if (isOwnProfile) "No profile picture uploaded" else "No profile picture",
+                            message = if (isOwnProfile) {
+                                "Upload a clear profile picture so friends recognize you."
+                            } else {
+                                "This member hasn't uploaded a profile picture yet."
+                            },
                             icon = Icons.Default.AddPhotoAlternate,
                             expandToFill = false
                         )
@@ -746,8 +753,10 @@ fun NexoFacebookProfilePhotosTab(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
-                        NexoTextButton(onClick = onEditCoverPhoto) {
-                            Text("Update cover")
+                        if (isOwnProfile) {
+                            NexoTextButton(onClick = onEditCoverPhoto) {
+                                Text("Update cover")
+                            }
                         }
                     }
                     if (!resolvedCover.isNullOrBlank()) {
@@ -777,8 +786,12 @@ fun NexoFacebookProfilePhotosTab(
                         )
                     } else {
                         NexoEmptyState(
-                            title = "No cover photo uploaded",
-                            message = "Add a wide landscape cover photo at the top of your profile.",
+                            title = if (isOwnProfile) "No cover photo uploaded" else "No cover photo",
+                            message = if (isOwnProfile) {
+                                "Add a wide landscape cover photo at the top of your profile."
+                            } else {
+                                "This member hasn't added a cover photo yet."
+                            },
                             icon = Icons.Default.AddPhotoAlternate,
                             expandToFill = false
                         )
@@ -792,14 +805,14 @@ fun NexoFacebookProfilePhotosTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Your photos",
+                        text = if (isOwnProfile) "Your photos" else "Photos",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                     NexoProfileMediaGallery(
                         memberUserId = userId,
-                        isOwnProfile = true,
+                        isOwnProfile = isOwnProfile,
                         mediaTypeFilter = "image"
                     )
                 }
@@ -2610,7 +2623,8 @@ fun NexoProfileSeeMoreDetailsDialog(
     links: List<NexoProfileLink>,
     experienceItems: List<NexoProfileExperienceItem>,
     onEditProfile: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isOwnProfile: Boolean = true
 ) {
     NexoAlertDialog(
         onDismissRequest = onDismiss,
@@ -2654,12 +2668,20 @@ fun NexoProfileSeeMoreDetailsDialog(
             }
         },
         confirmButton = {
-            NexoTextButton(onClick = {
-                onDismiss()
-                onEditProfile()
-            }) { Text("Edit details") }
+            if (isOwnProfile) {
+                NexoTextButton(onClick = {
+                    onDismiss()
+                    onEditProfile()
+                }) { Text("Edit details") }
+            } else {
+                NexoTextButton(onClick = onDismiss) { Text("Close") }
+            }
         },
-        dismissButton = { NexoTextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = {
+            if (isOwnProfile) {
+                NexoTextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
     )
 }
 

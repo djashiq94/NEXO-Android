@@ -45,6 +45,21 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        resources {
+            excludes += setOf(
+                "META-INF/native-image/**",
+                "META-INF/**/LICENSE.txt",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "META-INF/INDEX.LIST",
+                "META-INF/beans.xml"
+            )
+        }
+    }
+
+    androidResources {
+        localeFilters += listOf("en")
     }
 
     // ABI-specific flavors remain available for local diagnostics; release publication uses only the universal flavor.

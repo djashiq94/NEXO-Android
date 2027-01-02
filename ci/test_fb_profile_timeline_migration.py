@@ -51,6 +51,17 @@ class ProfileTimelineParityMigrationTest(unittest.TestCase):
         self.assertIn("n.expires_at > pg_catalog.now()", self.sql)
         self.assertIn("^https?://", self.sql)
 
+    def test_rls_initplan_followup_wraps_auth_uid(self):
+        fix_sql = (ROOT / "supabase/migrations/20270102081122_nexo_fix_profile_rls_initplan.sql").read_text(encoding="utf-8").lower()
+        for policy in (
+            "profile_notes_owner_all",
+            "profile_links_owner_all",
+            "profile_experience_items_owner_all",
+            "profile_preferences_owner_all",
+        ):
+            self.assertIn(policy, fix_sql)
+        self.assertEqual(fix_sql.count("(select auth.uid()) = user_id"), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -105,4 +105,50 @@ class NexoProfileFacebookHelpersTest {
             NexoProfileSectionTab.entries.map { it.label }
         )
     }
+
+    @Test
+    fun resolveVisibleOtherProfileTabs_hidesFriendsTabWhenFriendListPrivate() {
+        val allowedTabs = resolveVisibleOtherProfileTabs(canViewFriendList = true)
+        assertTrue(NexoOtherProfileSectionTab.FRIENDS in allowedTabs)
+        assertEquals(listOf("All", "Reels", "Photos", "Videos", "Friends", "About"), allowedTabs.map { it.label })
+
+        val hiddenTabs = resolveVisibleOtherProfileTabs(canViewFriendList = false)
+        assertFalse(NexoOtherProfileSectionTab.FRIENDS in hiddenTabs)
+        assertEquals(listOf("All", "Reels", "Photos", "Videos", "About"), hiddenTabs.map { it.label })
+    }
+
+    @Test
+    fun resolveOtherProfilePresenceDisplay_hidesOnlineGreenStateWhenBlockedOrRestricted() {
+        assertEquals(false to "Blocked", resolveOtherProfilePresenceDisplay(isBlockedByMe = true, isRestrictedByMe = false, isMemberOnline = true, formattedLastSeen = "Last seen today"))
+        assertEquals(false to "Restricted", resolveOtherProfilePresenceDisplay(isBlockedByMe = false, isRestrictedByMe = true, isMemberOnline = true, formattedLastSeen = "Last seen today"))
+        assertEquals(true to "Online", resolveOtherProfilePresenceDisplay(isBlockedByMe = false, isRestrictedByMe = false, isMemberOnline = true, formattedLastSeen = "Last seen today"))
+        assertEquals(false to "Last seen today", resolveOtherProfilePresenceDisplay(isBlockedByMe = false, isRestrictedByMe = false, isMemberOnline = false, formattedLastSeen = "Last seen today"))
+    }
+
+    @Test
+    fun memberProfileDisplayAdapters_preserveIdentityAndPrivateFieldsSafely() {
+        val member = NexoOtherMemberProfile(
+            userId = "u-9",
+            memberId = 42L,
+            username = "ashiq",
+            firstName = "Ashiq",
+            lastName = "Islam",
+            profilePhotoUrl = "u-9/avatar.jpg",
+            coverPhotoUrl = "u-9/cover.jpg",
+            bio = "Android engineer",
+            city = "Dhaka",
+            hometown = "Cumilla",
+            workplace = "NEXO",
+            education = "BRACU",
+            dateOfBirth = "1994-11-18"
+        )
+        val profile = member.toDisplayProfile()
+        val priv = member.toDisplayPrivateInfo()
+        assertEquals("u-9", profile.id)
+        assertEquals("Ashiq", profile.firstName)
+        assertEquals("Dhaka", profile.city)
+        assertEquals("NEXO", priv.workplace)
+        assertEquals("BRACU", priv.education)
+        assertEquals("1994-11-18", priv.dateOfBirth)
+    }
 }
