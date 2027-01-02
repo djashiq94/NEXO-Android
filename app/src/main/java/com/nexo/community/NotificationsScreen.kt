@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.Call
 import coil.compose.AsyncImage
@@ -545,6 +546,11 @@ fun NotificationsScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            var friendRequestBusyId by remember { mutableStateOf<String?>(null) }
+            var friendRequestOutcomes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+            val groupedSections = remember(notifications) {
+                groupNotificationsByTimeBucket(notifications)
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -553,54 +559,107 @@ fun NotificationsScreen(
                     start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp
                 )
             ) {
-                items(notifications, key = { it.id }) { item ->
-                    NotificationCard(
-                        item = item,
-                        avatarUrl = item.actorId?.let { actorId -> item.actorPhotoPath?.let { path -> actorPhotoUrls["$actorId|$path"] } },
-                        onClick = {
-                            if (item.readAt == null) {
+                groupedSections.forEach { (bucket, bucketItems) ->
+                    item(key = "section_${bucket.name}") {
+                        Text(
+                            text = bucket.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp, start = 2.dp)
+                        )
+                    }
+                    items(bucketItems, key = { it.id }) { item ->
+                        NotificationCard(
+                            item = item,
+                            avatarUrl = item.actorId?.let { actorId -> item.actorPhotoPath?.let { path -> actorPhotoUrls["$actorId|$path"] } },
+                            friendRequestBusy = friendRequestBusyId == item.id,
+                            friendRequestOutcome = friendRequestOutcomes[item.id],
+                            onRespondFriendRequest = if (isActionableFriendRequestNotification(item)) {
+                                { accept ->
+                                    val requestId = item.targetId.orEmpty()
+                                    if (requestId.isNotBlank() && friendRequestBusyId == null) {
+                                        scope.launch {
+                                            friendRequestBusyId = item.id
+                                            actionErrorMessage = null
+                                            try {
+                                                val response = if (accept) {
+                                                    ProfileRepository.acceptFriendRequest(requestId)
+                                                } else {
+                                                    ProfileRepository.rejectFriendRequest(requestId)
+                                                }
+                                                if (response.success) {
+                                                    friendRequestOutcomes = friendRequestOutcomes + (
+                                                        item.id to if (accept) "Request confirmed" else "Request deleted"
+                                                    )
+                                                    if (item.readAt == null) {
+                                                        val markResult = markReadPage(item.id)
+                                                        if (markResult.success) {
+                                                            notifications = notifications.map {
+                                                                if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
+                                                            }
+                                                            refreshUnreadCount()
+                                                        }
+                                                    }
+                                                } else {
+                                                    actionErrorMessage = "Could not update friend request."
+                                                }
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (_: Exception) {
+                                                actionErrorMessage = "Could not update friend request. Please try again."
+                                            } finally {
+                                                friendRequestBusyId = null
+                                            }
+                                        }
+                                    }
+                                }
+                            } else null,
+                            onClick = {
+                                if (item.readAt == null) {
+                                    scope.launch {
+                                        actionErrorMessage = null
+                                        try {
+                                            val result = markReadPage(item.id)
+                                            if (result.success) {
+                                                notifications = notifications.map {
+                                                    if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
+                                                }
+                                                refreshUnreadCount()
+                                            } else {
+                                                actionErrorMessage = result.error
+                                                    ?: "Notification could not be marked as read."
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            actionErrorMessage = "Notification could not be marked as read. Please try again."
+                                        }
+                                    }
+                                }
+                                onOpenNotification(item)
+                            },
+                            onToggleRead = { toggleReadState(item) },
+                            onDelete = {
                                 scope.launch {
                                     actionErrorMessage = null
                                     try {
-                                        val result = markReadPage(item.id)
+                                        val result = deleteNotificationPage(item.id)
                                         if (result.success) {
-                                            notifications = notifications.map {
-                                                if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it
-                                            }
+                                            notifications = notifications.filterNot { it.id == item.id }
                                             refreshUnreadCount()
                                         } else {
-                                            actionErrorMessage = result.error
-                                                ?: "Notification could not be marked as read."
+                                            actionErrorMessage = result.error ?: "This notification could not be deleted."
                                         }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: Exception) {
-                                        actionErrorMessage = "Notification could not be marked as read. Please try again."
+                                        actionErrorMessage = "This notification could not be deleted. Please try again."
                                     }
                                 }
                             }
-                            onOpenNotification(item)
-                        },
-                        onToggleRead = { toggleReadState(item) },
-                        onDelete = {
-                            scope.launch {
-                                actionErrorMessage = null
-                                try {
-                                    val result = deleteNotificationPage(item.id)
-                                    if (result.success) {
-                                        notifications = notifications.filterNot { it.id == item.id }
-                                        refreshUnreadCount()
-                                    } else {
-                                        actionErrorMessage = result.error ?: "This notification could not be deleted."
-                                    }
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    actionErrorMessage = "This notification could not be deleted. Please try again."
-                                }
-                            }
-                        }
-                    )
+                        )
+                    }
                 }
                 if (loadMoreError != null) {
                     item(key = "notification_page_error") {
@@ -637,11 +696,17 @@ fun NotificationsScreen(
 private fun NotificationCard(
     item: NexoNotificationItem,
     avatarUrl: String?,
+    friendRequestBusy: Boolean = false,
+    friendRequestOutcome: String? = null,
+    onRespondFriendRequest: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit,
     onToggleRead: () -> Unit,
     onDelete: () -> Unit
 ) {
     val unread = item.readAt == null
+    val badgeStyle = remember(item.notificationType, item.category) {
+        resolveNotificationBadgeStyle(item.notificationType, item.category)
+    }
     val icon = when (item.category) {
         "messages" -> Icons.Default.ChatBubbleOutline
         "groups" -> Icons.Default.Groups
@@ -692,66 +757,123 @@ private fun NotificationCard(
         else MaterialTheme.colorScheme.surface,
         elevation = if (unread) NexoElevation.card else NexoElevation.flat
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 13.dp, top = NexoSpacing.sm, bottom = NexoSpacing.sm, end = NexoSpacing.xxs),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 13.dp, top = NexoSpacing.sm, bottom = NexoSpacing.sm, end = NexoSpacing.xxs),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            NexoAvatar(
-                imageUrl = avatarUrl,
-                displayName = actor ?: "NEXO",
-                size = 42.dp,
-                fallbackIcon = icon,
-                contentDescription = "Notification sender"
-            )
-            Column(
-                modifier = Modifier.weight(1f).padding(start = NexoSpacing.sm, end = NexoSpacing.xxs)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.title,
-                        modifier = Modifier.weight(1f, fill = false),
-                        fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                Box(modifier = Modifier.size(52.dp)) {
+                    NexoAvatar(
+                        imageUrl = avatarUrl,
+                        displayName = actor ?: "NEXO",
+                        size = 48.dp,
+                        fallbackIcon = icon,
+                        contentDescription = "Notification sender"
                     )
-                    if (item.priority >= 2) {
-                        Spacer(Modifier.size(6.dp))
-                        Badge { Text("Important") }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(badgeStyle.backgroundColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = badgeStyle.icon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
                     }
                 }
-                if (description.isNotBlank()) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(start = NexoSpacing.sm, end = NexoSpacing.xxs)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            item.title,
+                            modifier = Modifier.weight(1f, fill = false),
+                            fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (item.priority >= 2) {
+                            Spacer(Modifier.size(6.dp))
+                            Badge { Text("Important") }
+                        }
+                    }
+                    if (description.isNotBlank()) {
+                        Text(
+                            description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        relativeTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (unread) Color(0xFF1877F2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
+                if (unread) {
+                    Box(
+                        modifier = Modifier.size(8.dp).clip(CircleShape)
+                            .background(Color(0xFF1877F2))
+                    )
+                }
+                NexoIconActionButton(
+                    image = if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
+                    contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
+                    onClick = onToggleRead,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NexoIconActionButton(
+                    image = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete notification",
+                    onClick = onDelete,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (friendRequestOutcome != null) {
                 Text(
-                    relativeTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = friendRequestOutcome,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 60.dp)
                 )
+            } else if (onRespondFriendRequest != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 60.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NexoPrimaryButton(
+                        text = "Confirm",
+                        onClick = { onRespondFriendRequest(true) },
+                        enabled = !friendRequestBusy,
+                        loading = friendRequestBusy,
+                        modifier = Modifier.weight(1f)
+                    )
+                    NexoOutlinedActionButton(
+                        text = "Delete",
+                        onClick = { onRespondFriendRequest(false) },
+                        enabled = !friendRequestBusy,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            if (unread) {
-                Box(
-                    modifier = Modifier.size(8.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
-            NexoIconActionButton(
-                image = if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
-                contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
-                onClick = onToggleRead,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            NexoIconActionButton(
-                image = Icons.Default.DeleteOutline,
-                contentDescription = "Delete notification",
-                onClick = onDelete,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
