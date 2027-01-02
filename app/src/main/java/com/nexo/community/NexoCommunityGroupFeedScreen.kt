@@ -1,13 +1,19 @@
 package com.nexo.community
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,7 +27,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ThumbUpOffAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,11 +39,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+
+private val FbGroupBlue = Color(0xFF0866FF)
+private val FbGroupBlueSoft = Color(0xFFE7F3FF)
+private val FbGroupBlueSoftDark = Color(0xFF263951)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -42,11 +64,17 @@ fun NexoCommunityGroupFeedScreen(
     currentUserId: String? = PostsRepository.currentUserId(),
     fullScreenInsets: Boolean = true,
     onBack: () -> Unit,
-    onOpenGroupChat: () -> Unit
+    onOpenGroupChat: () -> Unit,
+    onOpenMemberProfile: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val groupId = group.conversation.id
     val groupTitle = group.conversation.title?.takeIf { it.isNotBlank() } ?: "NEXO Group"
+    val settingsKey = "${currentUserId.orEmpty()}|$groupId"
+    val dark = isSystemInDarkTheme()
+    val surfaceBg = MaterialTheme.colorScheme.surface
+    val neutralPillBg = if (dark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB)
+    val neutralPillFg = if (dark) Color(0xFFE4E6EB) else Color(0xFF050505)
 
     var settings by remember(groupId, currentUserId) {
         mutableStateOf(
@@ -59,18 +87,25 @@ fun NexoCommunityGroupFeedScreen(
         )
     }
     var loadedSettingsForKey by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
-    var selectedTab by rememberSaveable(groupId, currentUserId) { mutableStateOf(NexoGroupFeedTab.DISCUSSION) }
+    var selectedDetailTab by rememberSaveable(groupId, currentUserId) {
+        mutableStateOf(NexoGroupDetailTab.FEED)
+    }
     var refreshNonce by remember(groupId, currentUserId) { mutableIntStateOf(0) }
     var posts by remember(groupId, currentUserId) { mutableStateOf<List<NexoCommunityGroupPost>>(emptyList()) }
+    var groupCoverUrl by remember(groupId) { mutableStateOf<String?>(null) }
+    var members by remember(groupId) { mutableStateOf<List<NexoGroupMemberDetails>>(emptyList()) }
+    var membersLoading by remember(groupId) { mutableStateOf(false) }
+    var myProfile by remember(currentUserId) { mutableStateOf<NexoProfile?>(null) }
+
     var loading by remember(groupId, currentUserId) { mutableStateOf(true) }
+    var working by remember(groupId, currentUserId) { mutableStateOf(false) }
     var errorMessage by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
     var statusBanner by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
-    var working by remember(groupId, currentUserId) { mutableStateOf(false) }
     var inFlightReactionPostIds by remember(groupId, currentUserId) { mutableStateOf<Set<String>>(emptySet()) }
 
     var draftContent by rememberSaveable(groupId, currentUserId) { mutableStateOf("") }
     var draftAnnouncement by rememberSaveable(groupId, currentUserId) { mutableStateOf(false) }
-
+    var composerExpanded by rememberSaveable(groupId, currentUserId) { mutableStateOf(false) }
     var showRulesDialog by rememberSaveable(groupId, currentUserId) { mutableStateOf(false) }
     var rulesSubmitError by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
     var commentsTarget by remember(groupId, currentUserId) { mutableStateOf<NexoCommunityGroupPost?>(null) }
@@ -79,18 +114,73 @@ fun NexoCommunityGroupFeedScreen(
     var reactionPickerPostId by remember(groupId, currentUserId) { mutableStateOf<String?>(null) }
 
     val effectiveRole = settings.myRole.ifBlank { group.myRole }
-    val isAdmin = effectiveRole.equals("admin", ignoreCase = true)
-    val showPendingTab = shouldShowNexoGroupPendingTab(effectiveRole, settings.requirePostApproval)
+    val isAdmin = effectiveRole.trim().equals("admin", ignoreCase = true)
+    val showPendingTab = shouldShowNexoGroupPendingTab(
+        myRole = effectiveRole,
+        requirePostApproval = settings.requirePostApproval
+    )
+    val visibleTabs = remember(showPendingTab) { filterVisibleGroupDetailTabs(showPendingTab) }
+    val activeDetailTab = if (selectedDetailTab == NexoGroupDetailTab.PENDING && !showPendingTab) {
+        NexoGroupDetailTab.FEED
+    } else {
+        selectedDetailTab
+    }
+    val memberPhotoMap = remember(members, currentUserId, myProfile) {
+        buildGroupMembersPhotoMap(members, currentUserId, myProfile)
+    }
 
     BackHandler(onBack = onBack)
 
-    val settingsKey = "$groupId:${currentUserId.orEmpty()}"
+    // Load group hero metadata (cover photo, members, current user profile) alongside posts.
+    LaunchedEffect(groupId, currentUserId, refreshNonce) {
+        coroutineScope {
+            launch {
+                val path = group.conversation.avatarPath?.takeIf { it.isNotBlank() }
+                if (path != null) {
+                    groupCoverUrl = try {
+                        GroupRepository.getMyGroupAvatarSignedUrl(groupId, path)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else {
+                    groupCoverUrl = null
+                }
+            }
+            launch {
+                membersLoading = true
+                try {
+                    members = GroupRepository.loadGroupMembers(groupId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Graceful fallback: hero & author rows degrade to initials cleanly.
+                } finally {
+                    membersLoading = false
+                }
+            }
+            launch {
+                if (currentUserId != null && myProfile == null) {
+                    myProfile = try {
+                        ProfileRepository.loadCurrentProfile()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+        }
+    }
 
-    LaunchedEffect(groupId, currentUserId, selectedTab, refreshNonce) {
+    LaunchedEffect(groupId, currentUserId, activeDetailTab, refreshNonce) {
         loading = true
         errorMessage = null
         try {
-            if (loadedSettingsForKey != settingsKey) {
+            val resolvedSettings = if (loadedSettingsForKey == settingsKey) {
+                settings
+            } else {
                 CommunityGroupFeedRepository.loadSettings(groupId)
                     .onSuccess {
                         settings = it
@@ -99,24 +189,25 @@ fun NexoCommunityGroupFeedScreen(
                     .onFailure { err ->
                         errorMessage = err.message ?: "Group settings could not be loaded."
                     }
+                    .getOrNull()
             }
-            val effectiveTab = if (
-                selectedTab == NexoGroupFeedTab.PENDING &&
-                !shouldShowNexoGroupPendingTab(
-                    settings.myRole.ifBlank { group.myRole },
-                    settings.requirePostApproval
+            val currentSettings = resolvedSettings ?: settings
+            if (activeDetailTab == NexoGroupDetailTab.FEED || activeDetailTab == NexoGroupDetailTab.PENDING) {
+                val canViewPending = shouldShowNexoGroupPendingTab(
+                    myRole = currentSettings.myRole.ifBlank { group.myRole },
+                    requirePostApproval = currentSettings.requirePostApproval
                 )
-            ) {
-                selectedTab = NexoGroupFeedTab.DISCUSSION
-                NexoGroupFeedTab.DISCUSSION
-            } else {
-                selectedTab
-            }
-            CommunityGroupFeedRepository.loadPosts(groupId, effectiveTab)
-                .onSuccess { posts = it }
-                .onFailure { err ->
-                    errorMessage = err.message ?: "Group feed could not be loaded."
+                val effectiveFeedTab = if (activeDetailTab == NexoGroupDetailTab.PENDING && canViewPending) {
+                    NexoGroupFeedTab.PENDING
+                } else {
+                    NexoGroupFeedTab.DISCUSSION
                 }
+                CommunityGroupFeedRepository.loadPosts(groupId, effectiveFeedTab)
+                    .onSuccess { posts = it }
+                    .onFailure { err ->
+                        errorMessage = err.message ?: "Group feed could not be loaded."
+                    }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
@@ -129,12 +220,12 @@ fun NexoCommunityGroupFeedScreen(
     }
 
     fun publishPost() {
-        val validationError = validateNexoGroupPostContent(draftContent)
-        if (validationError != null) {
-            errorMessage = validationError
+        if (working) return
+        val validation = validateNexoGroupPostContent(draftContent)
+        if (validation != null) {
+            errorMessage = validation
             return
         }
-        if (working) return
         scope.launch {
             working = true
             errorMessage = null
@@ -144,18 +235,19 @@ fun NexoCommunityGroupFeedScreen(
                     conversationId = groupId,
                     content = draftContent,
                     isAnnouncement = isAdmin && draftAnnouncement
-                ).onSuccess { created ->
+                ).onSuccess { result ->
                     draftContent = ""
                     draftAnnouncement = false
-                    val nextTab = if (created.approvalStatus == "pending") {
+                    composerExpanded = false
+                    val nextTab = if (result.approvalStatus == "pending") {
                         statusBanner = "Your post was submitted for group admin approval."
-                        NexoGroupFeedTab.PENDING
+                        NexoGroupDetailTab.PENDING
                     } else {
                         statusBanner = "Published to $groupTitle."
-                        NexoGroupFeedTab.DISCUSSION
+                        NexoGroupDetailTab.FEED
                     }
-                    if (selectedTab != nextTab) {
-                        selectedTab = nextTab
+                    if (selectedDetailTab != nextTab) {
+                        selectedDetailTab = nextTab
                     } else {
                         requestRefresh()
                     }
@@ -185,7 +277,7 @@ fun NexoCommunityGroupFeedScreen(
                 CommunityGroupFeedRepository.moderatePost(post.postId, action)
                     .onSuccess {
                         statusBanner = when (action) {
-                            NexoGroupModerationAction.APPROVE -> "Post approved and moved to Discussion."
+                            NexoGroupModerationAction.APPROVE -> "Post approved and moved to Feed."
                             NexoGroupModerationAction.REJECT -> "Pending post rejected."
                             NexoGroupModerationAction.PIN -> "Post pinned to the top of the group."
                             NexoGroupModerationAction.UNPIN -> "Post unpinned."
@@ -196,11 +288,7 @@ fun NexoCommunityGroupFeedScreen(
                     }
                     .onFailure { err ->
                         val msg = err.message ?: "Moderation action failed."
-                        if (onError != null) {
-                            onError(msg)
-                        } else {
-                            errorMessage = msg
-                        }
+                        if (onError != null) onError(msg) else errorMessage = msg
                     }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -234,7 +322,6 @@ fun NexoCommunityGroupFeedScreen(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
             .navigationBarsPadding()
     } else {
         Modifier
@@ -243,190 +330,310 @@ fun NexoCommunityGroupFeedScreen(
     }
 
     Column(modifier = containerModifier) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to groups")
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = groupTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = buildString {
-                            val memberWord = if (group.memberCount == 1) "member" else "members"
-                            append("${group.memberCount} $memberWord")
-                            append(" · ")
-                            append(effectiveRole.replaceFirstChar { it.uppercase() })
-                            if (settings.requirePostApproval) {
-                                append(" · Admin approval")
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = {
-                    rulesSubmitError = null
-                    showRulesDialog = true
-                }) {
-                    Icon(
-                        Icons.Default.Gavel,
-                        contentDescription = if (isAdmin) "Group rules and moderation settings" else "Group rules"
-                    )
-                }
-                FilledTonalButton(
-                    onClick = onOpenGroupChat,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Chat")
-                }
-            }
-        }
-
         if (loading) {
             NexoLinearProgressIndicator(description = "Loading group feed")
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (settings.groupRules.isNotBlank()) {
-                item(key = "group-rules-banner") {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxWidth()
+            // 1. Facebook Group Hero Cover + Overlapping Member Stack + Actions + Tabs
+            item(key = "facebook-group-hero") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(surfaceBg)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFF0866FF),
+                                        Color(0xFF1D4ED8),
+                                        Color(0xFF0F172A)
+                                    )
+                                )
+                            )
                     ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        if (!groupCoverUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = groupCoverUrl,
+                                contentDescription = "$groupTitle cover",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        // Subtle dark gradient scrims for crisp contrast
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Black.copy(alpha = 0.56f), Color.Transparent)
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
+                                    )
+                                )
+                        )
+
+                        // Translucent Top Header Overlay
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (fullScreenInsets) Modifier.statusBarsPadding() else Modifier)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GroupHeroFrostedButton(
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to groups",
+                                onClick = onBack
+                            )
+                            Spacer(Modifier.weight(1f))
+                            GroupHeroFrostedButton(
+                                icon = Icons.Default.Refresh,
+                                contentDescription = "Refresh group",
+                                onClick = ::requestRefresh
+                            )
+                            GroupHeroFrostedButton(
+                                icon = Icons.Default.Gavel,
+                                contentDescription = if (isAdmin) "Group rules and moderation settings" else "Group rules",
+                                onClick = {
+                                    rulesSubmitError = null
+                                    showRulesDialog = true
+                                }
+                            )
+                        }
+
+                        // Bottom-left Group privacy pill
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp)
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.Gavel,
+                                    imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "Group rules",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "Private NEXO Group",
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = Color.White
                                 )
                             }
+                        }
+                    }
+
+                    // Group Title, Metadata, Description & Member Avatar Stack
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = groupTitle,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildGroupHeroSubtitle(
+                                memberCount = group.memberCount,
+                                role = effectiveRole,
+                                requirePostApproval = settings.requirePostApproval
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                        group.conversation.description?.takeIf { it.isNotBlank() }?.let { desc ->
                             Text(
-                                text = settings.groupRules,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 4,
+                                text = desc,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-                }
-            }
 
-            item(key = "group-composer") {
-                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "Start a discussion",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        NexoOutlinedTextField(
-                            value = draftContent,
-                            onValueChange = {
-                                if (it.length <= 5000) draftContent = it
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            maxLines = 5,
-                            label = { Text("Write something to $groupTitle…") }
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            if (isAdmin) {
-                                FilterChip(
-                                    selected = draftAnnouncement,
-                                    onClick = { draftAnnouncement = !draftAnnouncement },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Campaign,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                        // Overlapping Member Avatars Strip
+                        if (members.isNotEmpty()) {
+                            val stackMembers = members.take(5)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(
+                                        onClickLabel = "View group members",
+                                        role = Role.Button
+                                    ) { selectedDetailTab = NexoGroupDetailTab.MEMBERS }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width((30 + (stackMembers.size - 1) * 18).dp)
+                                        .height(30.dp)
+                                ) {
+                                    stackMembers.forEachIndexed { idx, member ->
+                                        val memberName = resolveGroupMemberDisplayName(
+                                            member = member,
+                                            currentUserId = currentUserId,
+                                            currentUserProfile = myProfile
                                         )
-                                    },
-                                    label = { Text("Announcement") }
-                                )
-                            } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = (idx * 18).dp)
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(surfaceBg)
+                                                .padding(1.5.dp)
+                                        ) {
+                                            NexoMessengerMemberAvatar(
+                                                userId = member.membership.userId,
+                                                displayName = memberName,
+                                                rawPhotoPath = memberPhotoMap[member.membership.userId],
+                                                size = 27.dp
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
-                                    text = if (settings.requirePostApproval) {
-                                        "Reviewed by group admins"
+                                    text = if (group.memberCount > stackMembers.size) {
+                                        "${formatCompactProfileCount(group.memberCount.toLong())} members"
                                     } else {
-                                        "Visible to group members"
+                                        "See all members"
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Button(
-                                onClick = ::publishPost,
-                                enabled = !working && draftContent.isNotBlank()
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Post")
-                            }
                         }
-                    }
-                }
-            }
 
-            if (showPendingTab) {
-                item(key = "group-feed-tabs") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NexoGroupFeedTab.entries.forEach { tab ->
-                            FilterChip(
-                                selected = selectedTab == tab,
-                                onClick = { selectedTab = tab },
-                                label = { Text(tab.label) }
+                        // Facebook Dual Action Row: Joined ✓ + Chat (Primary Blue)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = neutralPillBg,
+                                contentColor = neutralPillFg,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clickable(
+                                        onClickLabel = "Group about and rules",
+                                        role = Role.Button
+                                    ) { selectedDetailTab = NexoGroupDetailTab.RULES }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Joined",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            NexoPrimaryButton(
+                                text = "Chat",
+                                onClick = onOpenGroupChat,
+                                containerColor = FbGroupBlue,
+                                contentColor = Color.White,
+                                leadingIcon = {
+                                    Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(40.dp)
                             )
                         }
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    // Facebook Pill Tab Row: Feed | Pending (if admin/approval) | Members | About & Rules
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        visibleTabs.forEach { tab ->
+                            val isSelected = activeDetailTab == tab
+                            val pillBg = when {
+                                isSelected && dark -> FbGroupBlueSoftDark
+                                isSelected -> FbGroupBlueSoft
+                                else -> Color.Transparent
+                            }
+                            val pillFg = when {
+                                isSelected && dark -> NexoColors.BrandBlueDark
+                                isSelected -> FbGroupBlue
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Surface(
+                                color = pillBg,
+                                contentColor = pillFg,
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .semantics { selected = isSelected }
+                                    .clickable(
+                                        onClickLabel = "Show ${tab.label}",
+                                        role = Role.Tab
+                                    ) { selectedDetailTab = tab }
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 }
             }
 
@@ -434,14 +641,17 @@ fun NexoCommunityGroupFeedScreen(
                 item(key = "group-status-banner") {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        color = if (dark) FbGroupBlueSoftDark else FbGroupBlueSoft,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
                     ) {
                         Text(
                             text = banner,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            color = if (dark) NexoColors.BrandBlueDark else FbGroupBlue,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
                 }
@@ -449,273 +659,646 @@ fun NexoCommunityGroupFeedScreen(
 
             errorMessage?.let { err ->
                 item(key = "group-error-banner") {
-                    NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
+                    Box(Modifier.padding(horizontal = 12.dp)) {
+                        NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
 
-            if (!loading && posts.isEmpty() && errorMessage == null) {
-                item(key = "group-feed-empty") {
-                    NexoEmptyState(
-                        title = if (selectedTab == NexoGroupFeedTab.PENDING) {
-                            "No pending posts"
-                        } else {
-                            "No group posts yet"
-                        },
-                        message = if (selectedTab == NexoGroupFeedTab.PENDING) {
-                            "Posts waiting for admin review will appear here."
-                        } else {
-                            "Be the first member to post a discussion, update, or announcement."
-                        },
-                        icon = Icons.Default.DynamicFeed
-                    )
-                }
-            } else {
-                items(posts, key = { it.postId }) { post ->
-                    val capabilities = resolveNexoGroupPostModerationCapabilities(
-                        myRole = effectiveRole,
-                        isOwnPost = currentUserId != null && post.authorId == currentUserId,
-                        approvalStatus = post.approvalStatus,
-                        isPinned = post.isPinned
-                    )
-                    val activeReaction = NexoReactionKind.fromKey(post.viewerReaction)
-                    val reactionInFlight = post.postId in inFlightReactionPostIds
-                    val formattedTime = remember(post.createdAt) {
-                        formatNexoLocalTimestamp(post.createdAt)
-                    }
-
-                    NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (post.isPinned || post.isAnnouncement || post.approvalStatus == "pending") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (post.isPinned) {
-                                        NexoGroupFeedBadge(
-                                            text = "Pinned",
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                    if (post.isAnnouncement) {
-                                        NexoGroupFeedBadge(
-                                            text = "Announcement",
-                                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                        )
-                                    }
-                                    if (post.approvalStatus == "pending") {
-                                        NexoGroupFeedBadge(
-                                            text = "Pending approval",
-                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // Tab Contents
+            when (activeDetailTab) {
+                NexoGroupDetailTab.FEED, NexoGroupDetailTab.PENDING -> {
+                    if (activeDetailTab == NexoGroupDetailTab.FEED && settings.groupRules.isNotBlank()) {
+                        item(key = "group-rules-banner") {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = surfaceBg,
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .clickable { selectedDetailTab = NexoGroupDetailTab.RULES }
                             ) {
-                                NexoAvatar(
-                                    imageUrl = null,
-                                    displayName = post.authorName,
-                                    size = 40.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Gavel,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = FbGroupBlue
+                                        )
+                                        Text(
+                                            text = "Group rules",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FbGroupBlue
+                                        )
+                                    }
                                     Text(
-                                        text = post.authorName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
+                                        text = settings.groupRules,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    formattedTime?.let { stamp ->
-                                        Text(
-                                            text = stamp,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                 }
-                                if (capabilities.canPin || capabilities.canUnpin) {
-                                    IconButton(
-                                        enabled = !working,
-                                        onClick = {
-                                            performModeration(
-                                                post,
-                                                if (post.isPinned) {
-                                                    NexoGroupModerationAction.UNPIN
-                                                } else {
-                                                    NexoGroupModerationAction.PIN
-                                                }
+                            }
+                        }
+                    }
+
+                    if (activeDetailTab == NexoGroupDetailTab.FEED) {
+                        item(key = "group-composer") {
+                            Surface(
+                                color = surfaceBg,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        val ownName = myProfile?.let {
+                                            fullDisplayName(it.firstName, it.lastName, it.username)
+                                        } ?: "You"
+                                        NexoMessengerMemberAvatar(
+                                            userId = currentUserId,
+                                            displayName = ownName,
+                                            rawPhotoPath = myProfile?.profilePhotoUrl,
+                                            size = 40.dp
+                                        )
+                                        Surface(
+                                            color = neutralPillBg.copy(alpha = 0.7f),
+                                            shape = RoundedCornerShape(22.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { composerExpanded = true }
+                                        ) {
+                                            Text(
+                                                text = if (composerExpanded) "Start a discussion" else "Write something to $groupTitle…",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
                                             )
                                         }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.PushPin,
-                                            contentDescription = if (post.isPinned) "Unpin post" else "Pin post",
-                                            tint = if (post.isPinned) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
                                     }
-                                }
-                                if (capabilities.canDelete) {
-                                    IconButton(
-                                        enabled = !working,
-                                        onClick = {
-                                            deleteError = null
-                                            deleteTarget = post
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Delete group post",
-                                            tint = MaterialTheme.colorScheme.error
+
+                                    if (composerExpanded || draftContent.isNotEmpty()) {
+                                        NexoOutlinedTextField(
+                                            value = draftContent,
+                                            onValueChange = { if (it.length <= 5000) draftContent = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            minLines = 2,
+                                            maxLines = 6,
+                                            label = { Text("Share an update with $groupTitle…") }
                                         )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            if (isAdmin) {
+                                                FilterChip(
+                                                    selected = draftAnnouncement,
+                                                    onClick = { draftAnnouncement = !draftAnnouncement },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Default.Campaign,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    },
+                                                    label = { Text("Announcement") }
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = if (settings.requirePostApproval) {
+                                                        "Reviewed by group admins"
+                                                    } else {
+                                                        "Visible to group members"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Button(
+                                                onClick = ::publishPost,
+                                                enabled = !working && draftContent.isNotBlank(),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = FbGroupBlue,
+                                                    contentColor = Color.White
+                                                ),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.Send,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Post")
+                                            }
+                                        }
                                     }
                                 }
                             }
+                        }
+                    }
 
-                            Text(
-                                text = post.content,
-                                style = MaterialTheme.typography.bodyMedium
+                    if (!loading && posts.isEmpty() && errorMessage == null) {
+                        item(key = "group-feed-empty") {
+                            Box(Modifier.padding(16.dp)) {
+                                NexoEmptyState(
+                                    title = if (activeDetailTab == NexoGroupDetailTab.PENDING) {
+                                        "No pending posts"
+                                    } else {
+                                        "No group posts yet"
+                                    },
+                                    message = if (activeDetailTab == NexoGroupDetailTab.PENDING) {
+                                        "Posts waiting for admin review will appear here."
+                                    } else {
+                                        "Be the first member to post a discussion, update, or announcement."
+                                    },
+                                    icon = Icons.Default.DynamicFeed,
+                                    expandToFill = false
+                                )
+                            }
+                        }
+                    } else {
+                        items(posts, key = { it.postId }) { post ->
+                            val capabilities = resolveNexoGroupPostModerationCapabilities(
+                                myRole = effectiveRole,
+                                isOwnPost = currentUserId != null && post.authorId == currentUserId,
+                                approvalStatus = post.approvalStatus,
+                                isPinned = post.isPinned
+                            )
+                            val activeReaction = NexoReactionKind.fromKey(post.viewerReaction)
+                            val reactionInFlight = post.postId in inFlightReactionPostIds
+                            val formattedTime = remember(post.createdAt) {
+                                formatNexoLocalTimestamp(post.createdAt)
+                            }
+                            val isOwnAuthor = currentUserId != null && post.authorId == currentUserId
+                            val authorPresence = rememberObservedPresenceStatus(
+                                userId = post.authorId,
+                                enabled = !isOwnAuthor
                             )
 
-                            if (post.approvalStatus == "approved") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                color = surfaceBg,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Text(
-                                        text = if (post.reactionCount == 1L) {
-                                            "1 reaction"
-                                        } else {
-                                            "${post.reactionCount} reactions"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = if (post.commentCount == 1L) {
-                                            "1 comment"
-                                        } else {
-                                            "${post.commentCount} comments"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                    if (post.isPinned || post.isAnnouncement || post.approvalStatus == "pending") {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (post.isPinned) {
+                                                NexoGroupFeedBadge(
+                                                    text = "Pinned",
+                                                    containerColor = if (dark) FbGroupBlueSoftDark else FbGroupBlueSoft,
+                                                    contentColor = if (dark) NexoColors.BrandBlueDark else FbGroupBlue
+                                                )
+                                            }
+                                            if (post.isAnnouncement) {
+                                                NexoGroupFeedBadge(
+                                                    text = "Announcement",
+                                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                                )
+                                            }
+                                            if (post.approvalStatus == "pending") {
+                                                NexoGroupFeedBadge(
+                                                    text = "Pending approval",
+                                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                                )
+                                            }
+                                        }
+                                    }
 
-                                NexoDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
                                         Row(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .combinedClickable(
-                                                    enabled = !reactionInFlight,
-                                                    onClick = {
-                                                        val targetReaction = activeReaction?.key ?: "like"
-                                                        reactToPost(post.postId, targetReaction)
-                                                    },
-                                                    onLongClick = {
-                                                        if (!reactionInFlight) {
-                                                            reactionPickerPostId = post.postId
-                                                        }
-                                                    }
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable(enabled = !isOwnAuthor) {
+                                                    onOpenMemberProfile(post.authorId)
+                                                },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            NexoMessengerMemberAvatar(
+                                                userId = post.authorId,
+                                                displayName = post.authorName,
+                                                rawPhotoPath = memberPhotoMap[post.authorId],
+                                                size = 42.dp,
+                                                presenceStatus = if (!isOwnAuthor && authorPresence == NexoPresenceVisualStatus.ACTIVE) {
+                                                    NexoPresenceVisualStatus.ACTIVE
+                                                } else {
+                                                    null
+                                                },
+                                                ringBackgroundColor = surfaceBg
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = post.authorName,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
-                                                .padding(vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.Center,
+                                                formattedTime?.let { stamp ->
+                                                    Text(
+                                                        text = stamp,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (capabilities.canPin || capabilities.canUnpin) {
+                                            IconButton(
+                                                enabled = !working,
+                                                onClick = {
+                                                    performModeration(
+                                                        post,
+                                                        if (post.isPinned) {
+                                                            NexoGroupModerationAction.UNPIN
+                                                        } else {
+                                                            NexoGroupModerationAction.PIN
+                                                        }
+                                                    )
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.PushPin,
+                                                    contentDescription = if (post.isPinned) "Unpin post" else "Pin post",
+                                                    tint = if (post.isPinned) FbGroupBlue else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (capabilities.canDelete) {
+                                            IconButton(
+                                                enabled = !working,
+                                                onClick = {
+                                                    deleteError = null
+                                                    deleteTarget = post
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = "Delete group post",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Text(
+                                        text = post.content,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+
+                                    if (post.approvalStatus == "approved") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            if (activeReaction != null) {
-                                                Text(text = activeReaction.emoji)
-                                                Spacer(Modifier.width(6.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                if (post.reactionCount > 0L) {
+                                                    Text(
+                                                        text = activeReaction?.emoji ?: "👍",
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
                                                 Text(
-                                                    text = activeReaction.label,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = activeReaction.activeColor,
-                                                    fontWeight = FontWeight.SemiBold
+                                                    text = if (post.reactionCount == 1L) "1 reaction" else "${post.reactionCount} reactions",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                            } else {
+                                            }
+                                            Text(
+                                                text = if (post.commentCount == 1L) "1 comment" else "${post.commentCount} comments",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .combinedClickable(
+                                                            enabled = !reactionInFlight,
+                                                            onClick = {
+                                                                val targetReaction = activeReaction?.key ?: "like"
+                                                                reactToPost(post.postId, targetReaction)
+                                                            },
+                                                            onLongClick = {
+                                                                if (!reactionInFlight) {
+                                                                    reactionPickerPostId = post.postId
+                                                                }
+                                                            }
+                                                        )
+                                                        .padding(vertical = 8.dp),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    if (activeReaction != null) {
+                                                        Text(text = activeReaction.emoji)
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(
+                                                            text = activeReaction.label,
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            color = activeReaction.activeColor,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            Icons.Default.ThumbUpOffAlt,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp),
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text(
+                                                            text = "Like",
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+
+                                                NexoFloatingReactionDock(
+                                                    visible = reactionPickerPostId == post.postId,
+                                                    selectedReaction = post.viewerReaction,
+                                                    onSelect = { reaction ->
+                                                        reactToPost(post.postId, reaction)
+                                                    },
+                                                    onDismiss = { reactionPickerPostId = null }
+                                                )
+                                            }
+
+                                            TextButton(
+                                                onClick = { commentsTarget = post },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
                                                 Icon(
-                                                    Icons.Default.ThumbUpOffAlt,
+                                                    Icons.Default.ChatBubbleOutline,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(18.dp),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(
-                                                    text = "Like",
-                                                    style = MaterialTheme.typography.labelLarge,
+                                                    "Comment",
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
                                         }
-
-                                        NexoFloatingReactionDock(
-                                            visible = reactionPickerPostId == post.postId,
-                                            selectedReaction = post.viewerReaction,
-                                            onSelect = { reaction ->
-                                                reactToPost(post.postId, reaction)
-                                            },
-                                            onDismiss = { reactionPickerPostId = null }
-                                        )
-                                    }
-
-                                    TextButton(
-                                        onClick = { commentsTarget = post },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.ChatBubbleOutline,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Comment")
-                                    }
-                                }
-                            } else if (capabilities.canApprove || capabilities.canReject) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Button(
-                                        onClick = { performModeration(post, NexoGroupModerationAction.APPROVE) },
-                                        enabled = !working,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Approve")
-                                    }
-                                    OutlinedButton(
-                                        onClick = { performModeration(post, NexoGroupModerationAction.REJECT) },
-                                        enabled = !working,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Reject")
+                                    } else if (capabilities.canApprove || capabilities.canReject) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = { performModeration(post, NexoGroupModerationAction.APPROVE) },
+                                                enabled = !working,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = FbGroupBlue,
+                                                    contentColor = Color.White
+                                                ),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Approve")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { performModeration(post, NexoGroupModerationAction.REJECT) },
+                                                enabled = !working,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Reject")
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+
+                NexoGroupDetailTab.MEMBERS -> {
+                    item(key = "group-members-header") {
+                        Surface(color = surfaceBg, modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "People (${group.memberCount})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = formatGroupInvitePolicyLabel(group.conversation.memberInvitePolicy),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (membersLoading && members.isEmpty()) {
+                        item(key = "group-members-loading") {
+                            NexoLoadingState(
+                                message = "Loading group members…",
+                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            )
+                        }
+                    } else if (members.isEmpty()) {
+                        item(key = "group-members-empty") {
+                            Box(Modifier.padding(16.dp)) {
+                                NexoEmptyState(
+                                    title = "Members list unavailable",
+                                    message = "Tap refresh to reload group members.",
+                                    icon = Icons.Default.People,
+                                    expandToFill = false
+                                )
+                            }
+                        }
+                    } else {
+                        items(members, key = { it.membership.userId }) { member ->
+                            val isOwnMember = currentUserId != null && member.membership.userId == currentUserId
+                            val memberName = resolveGroupMemberDisplayName(member, currentUserId, myProfile)
+                            val presence = rememberObservedPresenceStatus(
+                                userId = member.membership.userId,
+                                enabled = !isOwnMember
+                            )
+                            val isMemberAdmin = member.membership.memberRole.equals("admin", ignoreCase = true)
+
+                            Surface(
+                                color = surfaceBg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isOwnMember) {
+                                        onOpenMemberProfile(member.membership.userId)
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    NexoMessengerMemberAvatar(
+                                        userId = member.membership.userId,
+                                        displayName = memberName,
+                                        rawPhotoPath = memberPhotoMap[member.membership.userId],
+                                        size = 48.dp,
+                                        presenceStatus = if (!isOwnMember && presence == NexoPresenceVisualStatus.ACTIVE) {
+                                            NexoPresenceVisualStatus.ACTIVE
+                                        } else {
+                                            null
+                                        },
+                                        ringBackgroundColor = surfaceBg
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isOwnMember) "$memberName (You)" else memberName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (isMemberAdmin) {
+                                                NexoGroupFeedBadge(
+                                                    text = "Admin",
+                                                    containerColor = if (dark) FbGroupBlueSoftDark else FbGroupBlueSoft,
+                                                    contentColor = if (dark) NexoColors.BrandBlueDark else FbGroupBlue
+                                                )
+                                            }
+                                        }
+                                        member.profile?.city?.takeIf { it.isNotBlank() }?.let { city ->
+                                            Text(
+                                                text = city,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (!isOwnMember) {
+                                        Text(
+                                            text = "Profile",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FbGroupBlue
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                NexoGroupDetailTab.RULES -> {
+                    item(key = "group-about-and-rules") {
+                        Surface(
+                            color = surfaceBg,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "About this group",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = group.conversation.description?.takeIf { it.isNotBlank() }
+                                        ?: "Private NEXO community group for discussion, updates, and shared conversations.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                GroupInfoRow(Icons.Default.Lock, "Private · Only members can see posts and chat")
+                                GroupInfoRow(Icons.Default.Groups, formatGroupInvitePolicyLabel(group.conversation.memberInvitePolicy))
+                                GroupInfoRow(
+                                    Icons.Default.Gavel,
+                                    if (settings.requirePostApproval) "Post approval required by admins" else "Instant member posting enabled"
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                Text(
+                                    text = "Group rules",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = settings.groupRules.ifBlank {
+                                        "No custom group rules have been set yet. Be kind, respectful, and keep discussions helpful."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (isAdmin) {
+                                    NexoPrimaryButton(
+                                        text = "Manage rules & approval",
+                                        onClick = {
+                                            rulesSubmitError = null
+                                            showRulesDialog = true
+                                        },
+                                        containerColor = FbGroupBlue,
+                                        contentColor = Color.White,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "group-bottom-spacer") {
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -768,6 +1351,9 @@ fun NexoCommunityGroupFeedScreen(
     commentsTarget?.let { targetPost ->
         NexoGroupPostCommentsDialog(
             post = targetPost,
+            currentUserId = currentUserId,
+            memberPhotoMap = memberPhotoMap,
+            onOpenMemberProfile = onOpenMemberProfile,
             onDismiss = { commentsTarget = null },
             onCommentAdded = {
                 posts = posts.map { existing ->
@@ -813,10 +1399,61 @@ fun NexoCommunityGroupFeedScreen(
 }
 
 @Composable
+private fun GroupHeroFrostedButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = Color.Black.copy(alpha = 0.44f),
+        shape = CircleShape,
+        modifier = Modifier
+            .size(38.dp)
+            .clickable(
+                onClickLabel = contentDescription,
+                role = Role.Button,
+                onClick = onClick
+            )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupInfoRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
 private fun NexoGroupFeedBadge(
     text: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color
+    containerColor: Color,
+    contentColor: Color
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
@@ -848,9 +1485,7 @@ private fun NexoGroupRulesAndModerationDialog(
 
     NexoAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (isAdmin) "Group moderation & rules" else "Group rules")
-        },
+        title = { Text(if (isAdmin) "Group moderation & rules" else "Group rules") },
         text = {
             Column(
                 modifier = Modifier
@@ -918,16 +1553,12 @@ private fun NexoGroupRulesAndModerationDialog(
                     Text(if (working) "Saving…" else "Save")
                 }
             } else {
-                TextButton(onClick = onDismiss) {
-                    Text("Close")
-                }
+                TextButton(onClick = onDismiss) { Text("Close") }
             }
         },
         dismissButton = if (isAdmin) {
             {
-                TextButton(enabled = !working, onClick = onDismiss) {
-                    Text("Cancel")
-                }
+                TextButton(enabled = !working, onClick = onDismiss) { Text("Cancel") }
             }
         } else {
             null
@@ -938,6 +1569,9 @@ private fun NexoGroupRulesAndModerationDialog(
 @Composable
 private fun NexoGroupPostCommentsDialog(
     post: NexoCommunityGroupPost,
+    currentUserId: String?,
+    memberPhotoMap: Map<String, String?>,
+    onOpenMemberProfile: (String) -> Unit,
     onDismiss: () -> Unit,
     onCommentAdded: () -> Unit
 ) {
@@ -989,24 +1623,53 @@ private fun NexoGroupPostCommentsDialog(
                     )
                 } else {
                     comments.forEach { comment ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
+                        val isOwnComment = currentUserId != null && comment.authorId == currentUserId
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clickable(enabled = !isOwnComment) {
+                                        onDismiss()
+                                        onOpenMemberProfile(comment.authorId)
+                                    }
                             ) {
-                                Text(
-                                    text = comment.authorName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                NexoMessengerMemberAvatar(
+                                    userId = comment.authorId,
+                                    displayName = comment.authorName,
+                                    rawPhotoPath = memberPhotoMap[comment.authorId],
+                                    size = 32.dp
                                 )
-                                Text(
-                                    text = comment.body,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = comment.authorName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = comment.body,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    formatNexoLocalTimestamp(comment.createdAt)?.let { ts ->
+                                        Text(
+                                            text = ts,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1024,6 +1687,10 @@ private fun NexoGroupPostCommentsDialog(
         confirmButton = {
             Button(
                 enabled = !submitting && draft.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FbGroupBlue,
+                    contentColor = Color.White
+                ),
                 onClick = {
                     val validation = validateNexoGroupCommentBody(draft)
                     if (validation != null) {
@@ -1055,9 +1722,7 @@ private fun NexoGroupPostCommentsDialog(
             }
         },
         dismissButton = {
-            TextButton(enabled = !submitting, onClick = onDismiss) {
-                Text("Close")
-            }
+            TextButton(enabled = !submitting, onClick = onDismiss) { Text("Close") }
         }
     )
 }

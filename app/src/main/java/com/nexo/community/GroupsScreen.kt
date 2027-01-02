@@ -10,34 +10,60 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.DynamicFeed
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import coil.compose.AsyncImage
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
+private val FbGroupsBlue = Color(0xFF0866FF)
+private val FbGroupsBlueSoft = Color(0xFFE7F3FF)
+private val FbGroupsBlueSoftDark = Color(0xFF263951)
 
 private suspend fun prepareGroupAvatar(context: Context, uri: Uri): ByteArray =
     withContext(Dispatchers.IO) {
@@ -84,7 +110,9 @@ fun GroupsScreen(
         GroupRepository.createGroup(title, description)
         Unit
     },
-    onOpenGroupFeed: ((NexoGroupSummary) -> Unit)? = null
+    onOpenGroupFeed: ((NexoGroupSummary) -> Unit)? = null,
+    onOpenEvents: () -> Unit = {},
+    onOpenMemberProfile: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<NexoGroupSummary>>(emptyList()) }
@@ -98,11 +126,23 @@ fun GroupsScreen(
     var actionError by remember { mutableStateOf<String?>(null) }
     var createError by remember { mutableStateOf<String?>(null) }
     var showInvitations by rememberSaveable { mutableStateOf(false) }
+    var selectedHubTab by rememberSaveable { mutableStateOf(NexoGroupsHubTab.MY_GROUPS) }
     var groupSearchText by rememberSaveable { mutableStateOf("") }
     var createDialog by remember { mutableStateOf(false) }
     var leaveTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var manageTarget by remember { mutableStateOf<NexoGroupSummary?>(null) }
     var activeFeedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // For you aggregated feed state (loaded on demand when "For you" tab is selected)
+    var forYouPosts by remember { mutableStateOf<List<NexoAggregatedGroupPost>>(emptyList()) }
+    var forYouLoading by remember { mutableStateOf(false) }
+    var forYouError by remember { mutableStateOf<String?>(null) }
+
+    // Group Events preview state (loaded on demand when "Events" tab is selected)
+    var upcomingEvents by remember { mutableStateOf<List<NexoEventItem>>(emptyList()) }
+    var eventsLoading by remember { mutableStateOf(false) }
+    var eventsError by remember { mutableStateOf<String?>(null) }
+
     val activeFeedGroup = remember(activeFeedGroupId, groups) {
         activeFeedGroupId?.let { id -> groups.firstOrNull { it.conversation.id == id } }
     }
@@ -135,6 +175,49 @@ fun GroupsScreen(
         }
     }
 
+    suspend fun loadForYouNow() {
+        if (groups.isEmpty()) {
+            forYouPosts = emptyList()
+            forYouError = null
+            return
+        }
+        forYouLoading = true
+        forYouError = null
+        try {
+            val targetGroups = groups.take(10)
+            val perGroup = coroutineScope {
+                targetGroups.map { g ->
+                    async {
+                        g.conversation.id to CommunityGroupFeedRepository
+                            .loadPosts(g.conversation.id, NexoGroupFeedTab.DISCUSSION, limit = 6, offset = 0)
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll()
+            }.toMap()
+            forYouPosts = mergeForYouGroupFeedPosts(targetGroups, perGroup, limit = 30)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            forYouError = e.message ?: "Could not load your group feed."
+        } finally {
+            forYouLoading = false
+        }
+    }
+
+    suspend fun loadEventsNow() {
+        eventsLoading = true
+        eventsError = null
+        try {
+            EventsRepository.loadEvents(NexoEventsFilter.UPCOMING, limit = 15, offset = 0)
+                .onSuccess { upcomingEvents = it }
+                .onFailure { err -> eventsError = err.message ?: "Could not load events." }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } finally {
+            eventsLoading = false
+        }
+    }
+
     suspend fun refresh() {
         // These are independent reads. One failing must not hide the data
         // returned successfully by the other pane.
@@ -142,9 +225,22 @@ fun GroupsScreen(
             launch { loadGroupsNow() }
             launch { loadInvitationsNow() }
         }
+        when (selectedHubTab) {
+            NexoGroupsHubTab.FOR_YOU -> loadForYouNow()
+            NexoGroupsHubTab.EVENTS -> loadEventsNow()
+            else -> Unit
+        }
     }
 
     LaunchedEffect(Unit) { refresh() }
+
+    LaunchedEffect(selectedHubTab, groups.size) {
+        if (selectedHubTab == NexoGroupsHubTab.FOR_YOU && !groupsLoading) {
+            loadForYouNow()
+        } else if (selectedHubTab == NexoGroupsHubTab.EVENTS) {
+            loadEventsNow()
+        }
+    }
 
     val normalizedGroupSearch = groupSearchText.trim()
     val visibleGroups = remember(groups, normalizedGroupSearch) {
@@ -182,6 +278,7 @@ fun GroupsScreen(
     LaunchedEffect(openInvitationsInitially) {
         if (openInvitationsInitially) {
             showInvitations = true
+            selectedHubTab = NexoGroupsHubTab.INVITATIONS
             onInitialInvitationsShown()
         }
     }
@@ -231,23 +328,68 @@ fun GroupsScreen(
                         feedGroup.conversation.id,
                         feedGroup.conversation.title ?: "NEXO Group"
                     )
-                }
+                },
+                onOpenMemberProfile = onOpenMemberProfile
             )
             return
         }
     }
 
+    val dark = isSystemInDarkTheme()
+    val neutralPillBg = if (dark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB)
+    val neutralPillFg = if (dark) Color(0xFFE4E6EB) else Color(0xFF050505)
+
     Column(
-        Modifier.fillMaxSize().padding(NexoSpacing.md).nexoResponsiveWidth(maxWidth = 1080.dp),
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .nexoResponsiveWidth(maxWidth = 1080.dp)
+            .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
     ) {
-        NexoSectionHeader(
-            title = "Your communities",
-            subtitle = "Connect and chat with your groups.",
-            actionLabel = "Create",
-            onAction = { createError = null; createDialog = true },
-            actionEnabled = !working
-        )
+        // Facebook-style Groups Top Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Groups",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Communities, discussions & events",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(
+                onClick = { if (!working) scope.launch { refresh() } },
+                enabled = !working
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh groups"
+                )
+            }
+            Button(
+                onClick = { createError = null; createDialog = true },
+                enabled = !working,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FbGroupsBlue,
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Create", fontWeight = FontWeight.SemiBold)
+            }
+        }
 
         actionError?.let { message ->
             NexoInlineError(message, modifier = Modifier.fillMaxWidth())
@@ -270,36 +412,88 @@ fun GroupsScreen(
                             verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("My groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (isFilteringGroups) "${visibleGroups.size} of ${groups.size}" else groups.size.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                GroupsHubPill(
+                                    label = "My groups (${groups.size})",
+                                    icon = Icons.Default.Groups,
+                                    selected = selectedHubTab != NexoGroupsHubTab.FOR_YOU && selectedHubTab != NexoGroupsHubTab.EVENTS,
+                                    onClick = {
+                                        showInvitations = false
+                                        selectedHubTab = NexoGroupsHubTab.MY_GROUPS
+                                    }
+                                )
+                                GroupsHubPill(
+                                    label = "For you",
+                                    icon = Icons.Default.DynamicFeed,
+                                    selected = selectedHubTab == NexoGroupsHubTab.FOR_YOU,
+                                    onClick = {
+                                        showInvitations = false
+                                        selectedHubTab = NexoGroupsHubTab.FOR_YOU
+                                    }
+                                )
+                                GroupsHubPill(
+                                    label = "Events",
+                                    icon = Icons.Default.Event,
+                                    selected = selectedHubTab == NexoGroupsHubTab.EVENTS,
+                                    onClick = {
+                                        showInvitations = false
+                                        selectedHubTab = NexoGroupsHubTab.EVENTS
+                                    }
                                 )
                             }
-                            GroupSearchField(
-                                value = groupSearchText,
-                                onValueChange = { groupSearchText = it }
-                            )
-                            GroupListSectionContent(
-                                modifier = Modifier.weight(1f),
-                                groups = visibleGroups,
-                                searchActive = isFilteringGroups,
-                                groupPhotoUrls = groupPhotoUrls,
-                                loading = groupsLoading,
-                                error = groupsError,
-                                onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
-                                onLeave = { leaveTarget = it },
-                                onManage = { manageTarget = it },
-                                onOpenFeed = openFeed,
-                                onOpen = { group ->
-                                    onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
+
+                            when (selectedHubTab) {
+                                NexoGroupsHubTab.FOR_YOU -> {
+                                    GroupForYouFeedContent(
+                                        modifier = Modifier.weight(1f),
+                                        posts = forYouPosts,
+                                        groupPhotoUrls = groupPhotoUrls,
+                                        loading = forYouLoading,
+                                        error = forYouError,
+                                        onRetry = { scope.launch { loadForYouNow() } },
+                                        onOpenGroupFeed = openFeed
+                                    )
                                 }
-                            )
+                                NexoGroupsHubTab.EVENTS -> {
+                                    GroupEventsPreviewContent(
+                                        modifier = Modifier.weight(1f),
+                                        events = upcomingEvents,
+                                        loading = eventsLoading,
+                                        error = eventsError,
+                                        onRetry = { scope.launch { loadEventsNow() } },
+                                        onOpenFullEvents = onOpenEvents
+                                    )
+                                }
+                                else -> {
+                                    GroupSearchField(
+                                        value = groupSearchText,
+                                        onValueChange = { groupSearchText = it }
+                                    )
+                                    GroupListSectionContent(
+                                        modifier = Modifier.weight(1f),
+                                        groups = visibleGroups,
+                                        allGroupsCount = groups.size,
+                                        searchActive = isFilteringGroups,
+                                        groupPhotoUrls = groupPhotoUrls,
+                                        loading = groupsLoading,
+                                        error = groupsError,
+                                        neutralBg = neutralPillBg,
+                                        neutralFg = neutralPillFg,
+                                        onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
+                                        onLeave = { leaveTarget = it },
+                                        onManage = { manageTarget = it },
+                                        onOpenFeed = openFeed,
+                                        onOpen = { group ->
+                                            onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
+                                        }
+                                    )
+                                }
+                            }
                         }
 
                         Column(
@@ -311,7 +505,7 @@ fun GroupsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Invitations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Invitations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     "${invitations.size} pending",
                                     style = MaterialTheme.typography.labelSmall,
@@ -325,6 +519,8 @@ fun GroupsScreen(
                                 error = invitationsError,
                                 onRetry = { if (!invitationsLoading) scope.launch { loadInvitationsNow() } },
                                 working = working,
+                                neutralBg = neutralPillBg,
+                                neutralFg = neutralPillFg,
                                 onAccept = { respondToInvitation(it, true) },
                                 onDecline = { respondToInvitation(it, false) }
                             )
@@ -333,55 +529,116 @@ fun GroupsScreen(
                 }
 
                 else -> {
+                    val activeTab = if (showInvitations) NexoGroupsHubTab.INVITATIONS else selectedHubTab
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                            FilterChip(
-                                selected = !showInvitations,
-                                onClick = { showInvitations = false },
-                                label = { Text("My groups (${groups.size})") },
-                                leadingIcon = { Icon(Icons.Default.Groups, null) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GroupsHubPill(
+                                label = "My groups (${groups.size})",
+                                icon = Icons.Default.Groups,
+                                selected = activeTab == NexoGroupsHubTab.MY_GROUPS,
+                                onClick = {
+                                    showInvitations = false
+                                    selectedHubTab = NexoGroupsHubTab.MY_GROUPS
+                                }
                             )
-                            FilterChip(
-                                selected = showInvitations,
-                                onClick = { showInvitations = true },
-                                label = { Text("Invitations (${invitations.size})") }
+                            GroupsHubPill(
+                                label = "For you",
+                                icon = Icons.Default.DynamicFeed,
+                                selected = activeTab == NexoGroupsHubTab.FOR_YOU,
+                                onClick = {
+                                    showInvitations = false
+                                    selectedHubTab = NexoGroupsHubTab.FOR_YOU
+                                }
+                            )
+                            GroupsHubPill(
+                                label = "Invitations (${invitations.size})",
+                                icon = null,
+                                selected = activeTab == NexoGroupsHubTab.INVITATIONS,
+                                onClick = {
+                                    showInvitations = true
+                                    selectedHubTab = NexoGroupsHubTab.INVITATIONS
+                                }
+                            )
+                            GroupsHubPill(
+                                label = "Events",
+                                icon = Icons.Default.Event,
+                                selected = activeTab == NexoGroupsHubTab.EVENTS,
+                                onClick = {
+                                    showInvitations = false
+                                    selectedHubTab = NexoGroupsHubTab.EVENTS
+                                }
                             )
                         }
 
-                        if (showInvitations) {
-                            GroupInvitationSectionContent(
-                                modifier = Modifier.weight(1f),
-                                invitations = invitations,
-                                loading = invitationsLoading,
-                                error = invitationsError,
-                                onRetry = { if (!invitationsLoading) scope.launch { loadInvitationsNow() } },
-                                working = working,
-                                onAccept = { respondToInvitation(it, true) },
-                                onDecline = { respondToInvitation(it, false) }
-                            )
-                        } else {
-                            GroupSearchField(
-                                value = groupSearchText,
-                                onValueChange = { groupSearchText = it }
-                            )
-                            GroupListSectionContent(
-                                modifier = Modifier.weight(1f),
-                                groups = visibleGroups,
-                                searchActive = isFilteringGroups,
-                                groupPhotoUrls = groupPhotoUrls,
-                                loading = groupsLoading,
-                                error = groupsError,
-                                onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
-                                onLeave = { leaveTarget = it },
-                                onManage = { manageTarget = it },
-                                onOpenFeed = openFeed,
-                                onOpen = { group ->
-                                    onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
-                                }
-                            )
+                        when (activeTab) {
+                            NexoGroupsHubTab.INVITATIONS -> {
+                                GroupInvitationSectionContent(
+                                    modifier = Modifier.weight(1f),
+                                    invitations = invitations,
+                                    loading = invitationsLoading,
+                                    error = invitationsError,
+                                    onRetry = { if (!invitationsLoading) scope.launch { loadInvitationsNow() } },
+                                    working = working,
+                                    neutralBg = neutralPillBg,
+                                    neutralFg = neutralPillFg,
+                                    onAccept = { respondToInvitation(it, true) },
+                                    onDecline = { respondToInvitation(it, false) }
+                                )
+                            }
+                            NexoGroupsHubTab.FOR_YOU -> {
+                                GroupForYouFeedContent(
+                                    modifier = Modifier.weight(1f),
+                                    posts = forYouPosts,
+                                    groupPhotoUrls = groupPhotoUrls,
+                                    loading = forYouLoading,
+                                    error = forYouError,
+                                    onRetry = { scope.launch { loadForYouNow() } },
+                                    onOpenGroupFeed = openFeed
+                                )
+                            }
+                            NexoGroupsHubTab.EVENTS -> {
+                                GroupEventsPreviewContent(
+                                    modifier = Modifier.weight(1f),
+                                    events = upcomingEvents,
+                                    loading = eventsLoading,
+                                    error = eventsError,
+                                    onRetry = { scope.launch { loadEventsNow() } },
+                                    onOpenFullEvents = onOpenEvents
+                                )
+                            }
+                            NexoGroupsHubTab.MY_GROUPS -> {
+                                GroupSearchField(
+                                    value = groupSearchText,
+                                    onValueChange = { groupSearchText = it }
+                                )
+                                GroupListSectionContent(
+                                    modifier = Modifier.weight(1f),
+                                    groups = visibleGroups,
+                                    allGroupsCount = groups.size,
+                                    searchActive = isFilteringGroups,
+                                    groupPhotoUrls = groupPhotoUrls,
+                                    loading = groupsLoading,
+                                    error = groupsError,
+                                    neutralBg = neutralPillBg,
+                                    neutralFg = neutralPillFg,
+                                    onRetry = { if (!groupsLoading) scope.launch { loadGroupsNow() } },
+                                    onLeave = { leaveTarget = it },
+                                    onManage = { manageTarget = it },
+                                    onOpenFeed = openFeed,
+                                    onOpen = { group ->
+                                        onOpenGroup(group.conversation.id, group.conversation.title ?: "NEXO Group")
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -409,6 +666,7 @@ fun GroupsScreen(
                         createDialog = false
                         createError = null
                         showInvitations = false
+                        selectedHubTab = NexoGroupsHubTab.MY_GROUPS
                         refresh()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -461,6 +719,55 @@ fun GroupsScreen(
     }
 }
 
+@Composable
+private fun GroupsHubPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val dark = isSystemInDarkTheme()
+    val bg = when {
+        selected && dark -> FbGroupsBlueSoftDark
+        selected -> FbGroupsBlueSoft
+        dark -> Color(0xFF3A3B3C)
+        else -> Color(0xFFE4E6EB)
+    }
+    val fg = when {
+        selected && dark -> NexoColors.BrandBlueDark
+        selected -> FbGroupsBlue
+        dark -> Color(0xFFE4E6EB)
+        else -> Color(0xFF050505)
+    }
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .semantics { this.selected = selected }
+            .clickable(
+                onClickLabel = label,
+                role = Role.Tab,
+                onClick = onClick
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
 
 @Composable
 private fun GroupSearchField(
@@ -485,10 +792,13 @@ private fun GroupSearchField(
 private fun GroupListSectionContent(
     modifier: Modifier = Modifier,
     groups: List<NexoGroupSummary>,
+    allGroupsCount: Int,
     searchActive: Boolean = false,
     groupPhotoUrls: Map<String, String>,
     loading: Boolean,
     error: String?,
+    neutralBg: Color,
+    neutralFg: Color,
     onRetry: () -> Unit,
     onLeave: (NexoGroupSummary) -> Unit,
     onManage: (NexoGroupSummary) -> Unit,
@@ -522,8 +832,11 @@ private fun GroupListSectionContent(
                 GroupListContent(
                     modifier = Modifier.weight(1f),
                     groups = groups,
+                    showQuickShelf = !searchActive && allGroupsCount > 1,
                     searchActive = searchActive,
                     groupPhotoUrls = groupPhotoUrls,
+                    neutralBg = neutralBg,
+                    neutralFg = neutralFg,
                     onLeave = onLeave,
                     onManage = onManage,
                     onOpenFeed = onOpenFeed,
@@ -542,6 +855,8 @@ private fun GroupInvitationSectionContent(
     error: String?,
     onRetry: () -> Unit,
     working: Boolean,
+    neutralBg: Color,
+    neutralFg: Color,
     onAccept: (NexoGroupInvitation) -> Unit,
     onDecline: (NexoGroupInvitation) -> Unit
 ) {
@@ -573,6 +888,8 @@ private fun GroupInvitationSectionContent(
                     modifier = Modifier.weight(1f),
                     invitations = invitations,
                     working = working,
+                    neutralBg = neutralBg,
+                    neutralFg = neutralFg,
                     onAccept = onAccept,
                     onDecline = onDecline
                 )
@@ -582,16 +899,250 @@ private fun GroupInvitationSectionContent(
 }
 
 @Composable
+private fun GroupForYouFeedContent(
+    modifier: Modifier = Modifier,
+    posts: List<NexoAggregatedGroupPost>,
+    groupPhotoUrls: Map<String, String>,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onOpenGroupFeed: (NexoGroupSummary) -> Unit
+) {
+    when {
+        loading && posts.isEmpty() -> {
+            NexoLoadingState(
+                message = "Loading your groups feed…",
+                modifier = modifier.fillMaxWidth()
+            )
+        }
+        error != null && posts.isEmpty() -> {
+            NexoErrorState(message = error, onRetry = onRetry, modifier = modifier.fillMaxWidth())
+        }
+        posts.isEmpty() -> {
+            NexoEmptyState(
+                title = "Your Groups For You feed is empty",
+                message = "Recent posts across groups you belong to will appear here.",
+                icon = Icons.Default.DynamicFeed,
+                modifier = modifier.fillMaxWidth()
+            )
+        }
+        else -> {
+            LazyColumn(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(posts, key = { it.post.postId }) { item ->
+                    val groupTitle = item.group.conversation.title?.takeIf { it.isNotBlank() } ?: "NEXO Group"
+                    NexoSurfaceCard(
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenGroupFeed(item.group) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                NexoAvatar(
+                                    imageUrl = groupPhotoUrls[item.group.conversation.id],
+                                    displayName = groupTitle,
+                                    size = 38.dp,
+                                    fallbackIcon = Icons.Default.Groups
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = groupTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${item.post.authorName} · ${formatNexoLocalTimestamp(item.post.createdAt) ?: "Recent"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    text = "Visit",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FbGroupsBlue
+                                )
+                            }
+                            Text(
+                                text = item.post.content,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${item.post.reactionCount} reactions",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${item.post.commentCount} comments",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupEventsPreviewContent(
+    modifier: Modifier = Modifier,
+    events: List<NexoEventItem>,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onOpenFullEvents: () -> Unit
+) {
+    val dark = isSystemInDarkTheme()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        NexoPrimaryButton(
+            text = "Open full Events hub",
+            onClick = onOpenFullEvents,
+            containerColor = FbGroupsBlue,
+            contentColor = Color.White,
+            leadingIcon = { Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        when {
+            loading && events.isEmpty() -> {
+                NexoLoadingState(
+                    message = "Loading upcoming events…",
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+            error != null && events.isEmpty() -> {
+                NexoErrorState(message = error, onRetry = onRetry, modifier = Modifier.fillMaxWidth())
+            }
+            events.isEmpty() -> {
+                NexoEmptyState(
+                    title = "No upcoming events",
+                    message = "Create or RSVP to events in the full Events hub.",
+                    icon = Icons.Default.Event,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(events, key = { it.eventId }) { event ->
+                        val (month, day) = remember(event.startsAt) { extractNexoEventMonthDay(event.startsAt) }
+                        NexoSurfaceCard(
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenFullEvents)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (dark) FbGroupsBlueSoftDark else FbGroupsBlueSoft,
+                                    modifier = Modifier.size(width = 52.dp, height = 56.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = month,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (dark) NexoColors.BrandBlueDark else FbGroupsBlue
+                                        )
+                                        Text(
+                                            text = day,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = event.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = formatNexoEventDateTime(event.startsAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FbGroupsBlue,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (event.isOnline) Icons.Default.Videocam else Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (event.isOnline) "Online event" else event.locationText.ifBlank { "Location TBD" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun GroupListContent(
     modifier: Modifier = Modifier,
     groups: List<NexoGroupSummary>,
+    showQuickShelf: Boolean = false,
     searchActive: Boolean = false,
     groupPhotoUrls: Map<String, String>,
+    neutralBg: Color,
+    neutralFg: Color,
     onLeave: (NexoGroupSummary) -> Unit,
     onManage: (NexoGroupSummary) -> Unit,
     onOpenFeed: (NexoGroupSummary) -> Unit,
     onOpen: (NexoGroupSummary) -> Unit
 ) {
+    val dark = isSystemInDarkTheme()
     if (groups.isEmpty()) {
         NexoEmptyState(
             title = if (searchActive) "No matching groups" else "No groups yet",
@@ -605,68 +1156,224 @@ private fun GroupListContent(
     } else {
         LazyColumn(
             modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(groups, key = { it.conversation.id }) { group ->
-                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(NexoSpacing.md)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            NexoAvatar(
-                                imageUrl = groupPhotoUrls[group.conversation.id],
-                                displayName = group.conversation.title ?: "Group",
-                                size = 54.dp,
-                                fallbackIcon = Icons.Default.Groups
-                            )
-                            Spacer(Modifier.width(NexoSpacing.sm))
-                            Column(Modifier.weight(1f)) {
+            if (showQuickShelf) {
+                item(key = "your-groups-quick-shelf") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(groups, key = { "shelf-" + it.conversation.id }) { group ->
+                            val photo = groupPhotoUrls[group.conversation.id]
+                            val title = group.conversation.title ?: "Group"
+                            Column(
+                                modifier = Modifier
+                                    .width(84.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onOpenFeed(group) },
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(84.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF0866FF), Color(0xFF1E40AF))
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!photo.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = photo,
+                                            contentDescription = title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Groups,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
+                                }
                                 Text(
-                                    group.conversation.title ?: "Untitled group",
+                                    text = title,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    "${group.memberCount} members · ${group.myRole.replaceFirstChar { it.uppercase() }}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            NexoIconActionButton(
-                                image = Icons.Default.ExitToApp,
-                                contentDescription = "Leave group",
-                                onClick = { onLeave(group) }
-                            )
                         }
-                        group.conversation.description?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it,
-                                Modifier.padding(top = NexoSpacing.xs),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = NexoSpacing.xs),
-                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
+                    }
+                }
+            }
+
+            items(groups, key = { it.conversation.id }) { group ->
+                val groupTitle = group.conversation.title ?: "Untitled group"
+                val coverUrl = groupPhotoUrls[group.conversation.id]
+                val roleLabel = group.myRole.replaceFirstChar { it.uppercase() }
+
+                NexoSurfaceCard(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        // Visual Facebook Cover Strip
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF0866FF), Color(0xFF2563EB), Color(0xFF0F172A))
+                                    )
+                                )
+                                .clickable { onOpenFeed(group) }
                         ) {
-                            OutlinedButton(
-                                onClick = { onOpenFeed(group) },
-                                modifier = Modifier.weight(0.9f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                            ) {
-                                Text("Feed", maxLines = 1, softWrap = false)
+                            if (!coverUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = coverUrl,
+                                    contentDescription = "$groupTitle cover",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
-                            OutlinedButton(
-                                onClick = { onManage(group) },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.55f))
+                                        )
+                                    )
+                            )
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp)
                             ) {
-                                Text("Manage", maxLines = 1, softWrap = false)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Text(
+                                        text = "Private · $roleLabel",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
-                            Button(
-                                onClick = { onOpen(group) },
-                                modifier = Modifier.weight(1.25f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                            IconButton(
+                                onClick = { onLeave(group) },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
                             ) {
-                                Text("Open chat", maxLines = 1, softWrap = false)
+                                Icon(
+                                    imageVector = Icons.Default.ExitToApp,
+                                    contentDescription = "Leave group",
+                                    tint = Color.White
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable { onOpenFeed(group) }
+                            ) {
+                                NexoAvatar(
+                                    imageUrl = coverUrl,
+                                    displayName = groupTitle,
+                                    size = 46.dp,
+                                    fallbackIcon = Icons.Default.Groups
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = groupTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${group.memberCount} members · ${formatGroupInvitePolicyLabel(group.conversation.memberInvitePolicy)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            group.conversation.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onOpenFeed(group) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = FbGroupsBlue,
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+                                ) {
+                                    Text("Feed", maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+                                }
+                                Button(
+                                    onClick = { onManage(group) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = neutralBg,
+                                        contentColor = neutralFg
+                                    ),
+                                    elevation = null,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+                                ) {
+                                    Text("Manage", maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+                                }
+                                Button(
+                                    onClick = { onOpen(group) },
+                                    modifier = Modifier.weight(1.2f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (dark) FbGroupsBlueSoftDark else FbGroupsBlueSoft,
+                                        contentColor = if (dark) NexoColors.BrandBlueDark else FbGroupsBlue
+                                    ),
+                                    elevation = null,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
+                                ) {
+                                    Text("Open chat", maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -681,9 +1388,12 @@ private fun GroupInvitationListContent(
     modifier: Modifier = Modifier,
     invitations: List<NexoGroupInvitation>,
     working: Boolean,
+    neutralBg: Color,
+    neutralFg: Color,
     onAccept: (NexoGroupInvitation) -> Unit,
     onDecline: (NexoGroupInvitation) -> Unit
 ) {
+    val dark = isSystemInDarkTheme()
     if (invitations.isEmpty()) {
         NexoEmptyState(
             "No pending invitations",
@@ -696,30 +1406,66 @@ private fun GroupInvitationListContent(
             verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
         ) {
             items(invitations, key = { it.invitationId }) { invitation ->
-                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                NexoSurfaceCard(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(
                         Modifier.padding(NexoSpacing.md),
                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                     ) {
-                        Text(invitation.groupTitle, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "You've been invited to join this group.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                            NexoPrimaryButton(
-                                text = "Accept",
-                                modifier = Modifier.weight(1f),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (dark) FbGroupsBlueSoftDark else FbGroupsBlueSoft,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Groups,
+                                        contentDescription = null,
+                                        tint = if (dark) NexoColors.BrandBlueDark else FbGroupsBlue
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(invitation.groupTitle, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "You've been invited to join this group.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onAccept(invitation) },
                                 enabled = !working,
-                                onClick = { onAccept(invitation) }
-                            )
-                            NexoOutlinedActionButton(
-                                text = "Decline",
-                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FbGroupsBlue,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Accept", fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = { onDecline(invitation) },
                                 enabled = !working,
-                                onClick = { onDecline(invitation) }
-                            )
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = neutralBg,
+                                    contentColor = neutralFg
+                                ),
+                                elevation = null,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Decline", fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }

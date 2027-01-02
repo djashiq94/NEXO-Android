@@ -1708,6 +1708,10 @@ private fun NexoApp(
                                     selectedConversationId = feedGroup.conversation.id
                                     selectedConversationUserName = feedGroup.conversation.title ?: "NEXO Group"
                                     selectedConversationOtherUserId = null
+                                },
+                                onOpenMemberProfile = { memberId ->
+                                    activeCommunityFeedGroup = null
+                                    selectedMemberUserId = memberId
                                 }
                             )
                         } else if (
@@ -1864,6 +1868,13 @@ private fun NexoApp(
                                         onOpenGroupFeed = { group ->
                                             clearAllModalOverlays()
                                             activeCommunityFeedGroup = group
+                                        },
+                                        onOpenEvents = {
+                                            clearAllModalOverlays()
+                                            showEventsHub = true
+                                        },
+                                        onOpenMemberProfile = { memberId ->
+                                            selectedMemberUserId = memberId
                                         }
                                     )
                                 }
