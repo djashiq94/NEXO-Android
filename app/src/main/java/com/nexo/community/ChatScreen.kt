@@ -646,7 +646,7 @@ private fun MessageVideoAttachment(
 }
 
 @Composable
-private fun MessageGalleryItem(
+internal fun MessageGalleryItem(
     attachment: NexoMessageAttachmentRow,
     imageLoader: ImageLoader,
     onOpen: () -> Unit
@@ -1042,6 +1042,10 @@ fun ChatScreen(
     var pinnedMessages by remember(conversationId) { mutableStateOf<List<NexoPinnedMessageRow>>(emptyList()) }
     var isLoadingPinnedMessages by remember(conversationId) { mutableStateOf(false) }
     var pinnedMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
+    var showStarredMessagesDialog by remember(conversationId) { mutableStateOf(false) }
+    var starredMessages by remember(conversationId) { mutableStateOf<List<NexoStarredMessageRow>>(emptyList()) }
+    var isLoadingStarredMessages by remember(conversationId) { mutableStateOf(false) }
+    var starredMessagesLoadError by remember(conversationId) { mutableStateOf<String?>(null) }
 
     var showMediaGallery by remember(conversationId) { mutableStateOf(false) }
     var galleryAttachments by remember(conversationId) { mutableStateOf<List<NexoMessageAttachmentRow>>(emptyList()) }
@@ -1266,6 +1270,7 @@ fun ChatScreen(
     var callDiagnosticActionId by remember(conversationId) { mutableStateOf<String?>(null) }
     var incomingCall by remember(conversationId) { mutableStateOf<NexoCallSessionRow?>(null) }
     var pendingCallAction by remember(conversationId) { mutableStateOf<PendingCallAction?>(null) }
+    var activeCallSession by remember(conversationId) { mutableStateOf<NexoActiveCallSession?>(null) }
 
     fun openCallUi(result: NexoCallResult) {
         if (!result.success) {
@@ -1286,19 +1291,17 @@ fun ChatScreen(
             return
         }
         try {
-            CallDiagnostics.record("call_ui_launch_begin", "Launching provider UI for call_type=$type.")
+            CallDiagnostics.record("call_ui_launch_begin", "Launching native Messenger call UI for call_type=$type.")
+            incomingCall = null
             isCallUiActive = true
-            launchNexoRealtimeKitMeeting(
-                context = context,
+            activeCallSession = NexoActiveCallSession(
+                callId = callId,
                 authToken = token,
                 callType = type,
-                onCallEnded = {
-                    isCallUiActive = false
-                    CallRepository.endCallInBackground(callId)
-                },
-                onCallError = { message ->
-                    errorMessage = message
-                }
+                peerUserId = if (isGroupConversation) null else otherUserId,
+                peerName = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName,
+                peerPhotoPath = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+                isGroup = isGroupConversation
             )
         } catch (error: Exception) {
             val safeDetail = buildNexoCallLaunchFailureDetail(type, error)
@@ -1609,7 +1612,9 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val showJumpToLatest by remember {
         derivedStateOf {
-            messages.isNotEmpty() && listState.firstVisibleItemIndex < messages.lastIndex - 2
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
+            val totalItems = listState.layoutInfo.totalItemsCount
+            messages.isNotEmpty() && shouldShowJumpToNewestButton(lastVisible, totalItems)
         }
     }
 
@@ -1899,8 +1904,10 @@ fun ChatScreen(
                                     val starredResult =
                                         MessagingRepository.loadStarredMessages(limit = 100)
                                     if (isLatestRequest() && starredResult.success) {
-                                        starredMessageIds = starredResult.data.orEmpty()
+                                        val conversationStarred = starredResult.data.orEmpty()
                                             .filter { it.conversationId == conversationId }
+                                        starredMessages = conversationStarred
+                                        starredMessageIds = conversationStarred
                                             .map { it.messageId }
                                             .toSet()
                                     }
@@ -3298,11 +3305,7 @@ fun ChatScreen(
     val ownBubbleBrush = messengerTheme.outgoingBrush()
     val ownBubbleColor = messengerTheme.accentColor
     val otherBubbleColor = if (isDarkTheme) messengerTheme.incomingDark else messengerTheme.incomingLight
-    val chatCanvasColor = when {
-        chatTheme == "default" -> MaterialTheme.colorScheme.background
-        isDarkTheme -> messengerTheme.canvasDark
-        else -> messengerTheme.canvasLight
-    }
+    val chatCanvasColor = if (isDarkTheme) messengerTheme.canvasDark else messengerTheme.canvasLight
     val headerDisplayName = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName
     val headerSubtitle = when {
         isBroadcastChannel -> if (canPublishChannel) "Broadcast channel · Publisher" else "Broadcast channel · Following"
@@ -3320,336 +3323,36 @@ fun ChatScreen(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    NexoChatComposeSection {
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(chatCanvasColor)
-            .imePadding()
     ) {
 
-        Box(modifier = Modifier.fillMaxWidth()) {
-            NexoMessengerChatHeader(
-                displayName = headerDisplayName,
-                subtitle = headerSubtitle,
-                subtitleColor = headerSubtitleColor,
-                avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
-                isOnline = otherUserOnline == true,
-                isGroupConversation = isGroupConversation,
-                isBroadcastChannel = isBroadcastChannel,
-                isE2eeActive = e2eeSession?.state?.enabled == true,
-                accentColor = messengerTheme.accentColor,
-                isBusy = isLoading || isUpdatingMute,
-                isStartingCall = isStartingCall,
-                onBack = onBack,
-                onHeaderClick = { showChatInfoDialog = true },
-                onAudioCall = { startCall("audio") },
-                onVideoCall = { startCall("video") },
-                onOpenChatInfo = { showChatInfoDialog = true },
-                onToggleSearch = { isSearchVisible = !isSearchVisible }
-            )
-
-            Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-                DropdownMenu(
-                    expanded = showConversationMenu,
-                    onDismissRequest = { showConversationMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Pinned messages") },
-                        onClick = {
-                            showConversationMenu = false
-                            showPinnedMessagesDialog = true
-                            isLoadingPinnedMessages = true
-                            pinnedMessagesLoadError = null
-                            scope.launch {
-                                val result = MessagingRepository.loadPinnedMessages(conversationId)
-                                if (result.success) pinnedMessages = result.data.orEmpty()
-                                else pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
-                                isLoadingPinnedMessages = false
-                            }
-                        }
-                    )
-
-                    DropdownMenuItem(
-                        text = { Text("View media, files & links") },
-                        onClick = {
-                            showConversationMenu = false
-                            showMediaGallery = true
-                            mediaGalleryFilter = "All"
-                            scope.launch { loadConversationMedia() }
-                        }
-                    )
-
-                    if (!isBroadcastChannel) {
-                        DropdownMenuItem(
-                            text = { Text("Shared albums") },
-                            onClick = {
-                                showConversationMenu = false
-                                showAlbumsDialog = true
-                                loadConversationAlbums()
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Notifications & sounds") },
-                        onClick = {
-                            showConversationMenu = false
-                            showNotificationSettingsDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Read receipts") },
-                        onClick = {
-                            showConversationMenu = false
-                            showReadReceiptDialog = true
-                            isLoadingReadReceipts = true
-                            readReceiptSettingsError = null
-                            scope.launch {
-                                val result = MessagingRepository.loadReadReceiptPreference()
-                                if (result.success) {
-                                    showReadReceipts = result.data ?: true
-                                    selectedReadReceipts = showReadReceipts
-                                } else {
-                                    readReceiptSettingsError = safeError(
-                                        result.error,
-                                        "Read receipt settings could not be loaded."
-                                    )
-                                }
-                                isLoadingReadReceipts = false
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Message permissions") },
-                        onClick = {
-                            showConversationMenu = false
-                            showMessagingPermissionsDialog = true
-                            isLoadingMessagingPrivacy = true
-                            messagingPrivacyError = null
-                            scope.launch {
-                                val result = MessagingRepository.loadMessagingPrivacy()
-                                if (result.success) {
-                                    messagingPrivacy = result.data ?: "friends_only"
-                                    selectedMessagingPrivacy = messagingPrivacy
-                                } else {
-                                    messagingPrivacyError = safeError(
-                                        result.error,
-                                        "Message permissions could not be loaded."
-                                    )
-                                }
-                                isLoadingMessagingPrivacy = false
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("End-to-end encryption") },
-                        onClick = {
-                            showConversationMenu = false
-                            showEncryptionInfoDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Nicknames & privacy") },
-                        onClick = {
-                            showConversationMenu = false
-                            showMemberPreferencesDialog = true
-                            isLoadingMemberPreferences = true
-                            memberPreferencesError = null
-                            scope.launch {
-                                val result = MessagingRepository.loadConversationMemberPreferences(conversationId)
-                                if (result.success) {
-                                    val preferences = result.data
-                                    memberNickname = preferences?.nickname.orEmpty()
-                                    typingIndicatorEnabled = preferences?.typingIndicatorEnabled ?: true
-                                    autoSavePhotosEnabled = preferences?.autoSavePhotos ?: false
-                                } else {
-                                    memberPreferencesError = safeError(
-                                        result.error,
-                                        "Conversation preferences could not be loaded."
-                                    )
-                                }
-                                isLoadingMemberPreferences = false
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Customize") },
-                        onClick = {
-                            selectedChatTheme = chatTheme
-                            showChatThemeDialog = true
-                            showConversationMenu = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Open chat head") },
-                        onClick = {
-                            showConversationMenu = false
-                            statusMessage = "Floating chat heads are not enabled in this Android build. This conversation remains available in NEXO Messenger."
-                        }
-                    )
-                    if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
-                        DropdownMenuItem(
-                            text = { Text("Share contact") },
-                            onClick = {
-                                showConversationMenu = false
-                                val contactText = buildString {
-                                    append("NEXO contact: ")
-                                    append(otherUserName)
-                                    otherMemberProfile?.username?.takeIf { it.isNotBlank() }?.let {
-                                        append("\n@")
-                                        append(it)
-                                    }
-                                }
-                                try {
-                                    context.startActivity(
-                                        Intent.createChooser(
-                                            Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, contactText)
-                                            },
-                                            "Share NEXO contact"
-                                        )
-                                    )
-                                } catch (_: Exception) {
-                                    errorMessage = "No app is available to share this contact."
-                                }
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Create group chat with $otherUserName") },
-                            onClick = {
-                                showConversationMenu = false
-                                createGroupTitle = "Group with $otherUserName"
-                                createGroupError = null
-                                showCreateGroupDialog = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Report person") },
-                            onClick = {
-                                showConversationMenu = false
-                                reportReason = "other"
-                                reportDetails = ""
-                                showConversationReportDialog = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Block person") },
-                            onClick = {
-                                showConversationMenu = false
-                                scope.launch {
-                                    val blocked = ProfileRepository.blockUser(otherUserId)
-                                    if (blocked) {
-                                        statusMessage = "Person blocked."
-                                        onBack()
-                                    } else errorMessage = "This person could not be blocked. Please try again."
-                                }
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Restrict person") },
-                            onClick = {
-                                showConversationMenu = false
-                                scope.launch {
-                                    val restricted = ProfileRepository.restrictUser(otherUserId)
-                                    if (restricted) statusMessage = "Person restricted."
-                                    else errorMessage = "This person could not be restricted. Please try again."
-                                }
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Delete conversation") },
-                        onClick = {
-                            showConversationMenu = false
-                            showDeleteConversationDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Mark as unread") },
-                        onClick = {
-                            showConversationMenu = false
-                            scope.launch {
-                                val result = MessagingRepository.markConversationUnread(conversationId)
-                                if (result.success && result.data == true) {
-                                    statusMessage = "Conversation marked as unread."
-                                    onBack()
-                                } else {
-                                    errorMessage = safeError(
-                                        result.error,
-                                        "Conversation could not be marked as unread."
-                                    )
-                                }
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Archive conversation") },
-                        onClick = {
-                            showConversationMenu = false
-                            scope.launch {
-                                val result = MessagingRepository.setConversationArchived(
-                                    conversationId = conversationId,
-                                    archived = true
-                                )
-                                if (result.success && result.data == true) {
-                                    statusMessage = "Conversation archived."
-                                    onBack()
-                                } else {
-                                    errorMessage = safeError(
-                                        result.error,
-                                        "Conversation could not be archived."
-                                    )
-                                }
-                            }
-                        }
-                    )
-                    if (!isBroadcastChannel && (!isGroupConversation || canPinGroupMessages)) {
-                        DropdownMenuItem(
-                            text = { Text("Disappearing messages") },
-                            onClick = {
-                                selectedDisappearingTimerSeconds = disappearingTimerSeconds
-                                showDisappearingTimerDialog = true
-                                showConversationMenu = false
-                            },
-                            enabled = !isUpdatingDisappearingTimer
-                        )
-                    }
-                    if (isConversationMuted) {
-                        DropdownMenuItem(
-                            text = { Text("Unmute notifications") },
-                            onClick = { updateConversationMute(null) },
-                            enabled = !isUpdatingMute
-                        )
-                    } else {
-                        DropdownMenuItem(
-                            text = { Text("Mute for 15 minutes") },
-                            onClick = { updateConversationMute(15L * 60L) },
-                            enabled = !isUpdatingMute
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mute for 1 hour") },
-                            onClick = { updateConversationMute(60L * 60L) },
-                            enabled = !isUpdatingMute
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mute for 8 hours") },
-                            onClick = { updateConversationMute(8L * 60L * 60L) },
-                            enabled = !isUpdatingMute
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mute for 24 hours") },
-                            onClick = { updateConversationMute(24L * 60L * 60L) },
-                            enabled = !isUpdatingMute
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mute until unmuted") },
-                            onClick = { updateConversationMute(-1L) },
-                            enabled = !isUpdatingMute
-                        )
-                    }
-                }
-            }
-        }
+        NexoMessengerChatHeader(
+            peerUserId = otherUserId,
+            displayName = headerDisplayName,
+            subtitle = headerSubtitle,
+            subtitleColor = headerSubtitleColor,
+            rawPhotoPath = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+            presenceStatus = if (!isGroupConversation && !isBroadcastChannel) {
+                resolvePresenceVisualStatus(isOnline = otherUserOnline)
+            } else null,
+            isGroupConversation = isGroupConversation,
+            isBroadcastChannel = isBroadcastChannel,
+            isE2eeActive = e2eeSession?.state?.enabled == true,
+            accentColor = messengerTheme.accentColor,
+            isBusy = isLoading || isUpdatingMute,
+            isStartingCall = isStartingCall,
+            onBack = onBack,
+            onHeaderClick = { showChatInfoDialog = true },
+            onAudioCall = { startCall("audio") },
+            onVideoCall = { startCall("video") },
+            onOpenChatInfo = { showChatInfoDialog = true },
+            onToggleSearch = { isSearchVisible = !isSearchVisible }
+        )
 
         if (!isBroadcastChannel && disappearingTimerSeconds > 0) {
             NexoMessengerVanishBanner(
@@ -3906,27 +3609,15 @@ fun ChatScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
                                     ) {
-                                        if (!profile?.profilePhotoUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = profile.profilePhotoUrl,
-                                                contentDescription = "$profileName profile photo",
-                                                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(44.dp)),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.size(88.dp)
-                                                    .clip(RoundedCornerShape(44.dp))
-                                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    profileName.take(1).uppercase(),
-                                                    style = MaterialTheme.typography.headlineMedium,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                )
-                                            }
-                                        }
+                                        NexoMessengerMemberAvatar(
+                                            userId = otherUserId,
+                                            displayName = profileName,
+                                            rawPhotoPath = profile?.profilePhotoUrl,
+                                            size = 88.dp,
+                                            isGroup = false,
+                                            presenceStatus = resolvePresenceVisualStatus(isOnline = otherUserOnline),
+                                            ringBackgroundColor = MaterialTheme.colorScheme.surface
+                                        )
                                         Text(profileName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         profile?.username?.takeIf { it.isNotBlank() }?.let {
                                             Text("@$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -4036,10 +3727,12 @@ fun ChatScreen(
                             ) {
                                 if (!isMine && isGroupConversation) {
                                     if (showGroupSenderAvatar) {
-                                        AsyncImage(
-                                            model = senderProfile?.profilePhotoUrl,
-                                            contentDescription = senderDisplayName,
-                                            modifier = Modifier.size(26.dp).clip(CircleShape)
+                                        NexoMessengerMemberAvatar(
+                                            userId = message.senderId,
+                                            displayName = senderDisplayName,
+                                            rawPhotoPath = senderProfile?.profilePhotoUrl,
+                                            size = 26.dp,
+                                            isGroup = false
                                         )
                                     } else {
                                         Spacer(Modifier.size(26.dp))
@@ -4244,200 +3937,6 @@ fun ChatScreen(
                                         }
                                     }
 
-                                    if (message.deletedAt == null && selectedActionMessage?.id == message.id) {
-                                        val isEncryptedEnvelope = NexoE2eeCrypto.isEncryptedEnvelope(message.body)
-                                        val canDecryptBody = !isEncryptedEnvelope || (e2eeSession?.canDecrypt(message.body) == true)
-                                        DropdownMenu(
-                                            expanded = true,
-                                            onDismissRequest = { selectedActionMessage = null },
-                                            modifier = Modifier.widthIn(max = 320.dp),
-                                            containerColor = MaterialTheme.colorScheme.surface,
-                                            tonalElevation = 8.dp,
-                                            shadowElevation = 10.dp
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState())
-                                                    .padding(horizontal = NexoSpacing.xxs, vertical = 2.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                            if (!isBroadcastChannel || canPublishChannel) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        replyingToMessage = message
-                                                        editingMessage = null
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Reply", style = MaterialTheme.typography.labelSmall) }
-                                            }
-
-                                            if (message.messageType == "text" && !message.body.isNullOrBlank() && canDecryptBody) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                                                        clipboard?.setPrimaryClip(
-                                                            android.content.ClipData.newPlainText("NEXO message", resolveDisplayBody(message.body))
-                                                        )
-                                                        statusMessage = "Message copied."
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Copy", style = MaterialTheme.typography.labelSmall) }
-                                            }
-
-                                            NexoTextButton(
-                                                onClick = {
-                                                    selectedActionMessage = null
-                                                    messageDetailsTarget = message
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) { Text("Details", style = MaterialTheme.typography.labelSmall) }
-
-                                            if (message.messageType == "text" && !message.body.isNullOrBlank() && !isEncryptedEnvelope) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        translationTargetLanguage = "bn"
-                                                        translationResult = null
-                                                        translationError = null
-                                                        isTranslating = false
-                                                        translateMessageTarget = message
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Translate", style = MaterialTheme.typography.labelSmall) }
-                                            }
-
-                                            NexoTextButton(
-                                                onClick = {
-                                                    selectedActionMessage = null
-                                                    selectedReactionMessage = message
-                                                    selectedReactionAnchor = messageReactionAnchors[message.id]
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) { Text("React", style = MaterialTheme.typography.labelSmall) }
-
-                                            if (!isMine && message.senderId != null) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        reportingMessage = message
-                                                        reportReason = ""
-                                                        reportDetails = ""
-                                                        errorMessage = null
-                                                        statusMessage = null
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Report", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
-                                            }
-
-                                            if (!isEncryptedEnvelope && (message.messageType == "text" || messageAttachments[message.id].orEmpty().isNotEmpty())) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        forwardingMessage = message
-                                                        forwardDestinations = emptyList()
-                                                        forwardDestinationsLoadError = null
-                                                        isForwarding = false
-                                                        statusMessage = null
-                                                        loadForwardDestinations()
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Forward", style = MaterialTheme.typography.labelSmall) }
-                                            }
-
-                                            if (isMine && message.messageType == "text" && canDecryptBody) {
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        editingMessage = message
-                                                        replyingToMessage = null
-                                                        messageDraft = resolveDisplayBody(message.body)
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
-                                            }
-
-                                            NexoTextButton(
-                                                onClick = {
-                                                    selectedActionMessage = null
-                                                    deletingMessage = message
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) { Text("Delete", style = MaterialTheme.typography.labelSmall) }
-
-                                            if (!isGroupConversation || canPinGroupMessages) {
-                                                val isPinned = pinnedMessageIds.contains(message.id)
-                                                NexoTextButton(
-                                                    onClick = {
-                                                        selectedActionMessage = null
-                                                        scope.launch {
-                                                            val result = if (isPinned) {
-                                                                MessagingRepository.unpinMessage(message.id)
-                                                            } else {
-                                                                MessagingRepository.pinMessage(message.id)
-                                                            }
-                                                            if (result.success) {
-                                                                pinnedMessageIds = if (isPinned) {
-                                                                    pinnedMessageIds - message.id
-                                                                } else {
-                                                                    pinnedMessageIds + message.id
-                                                                }
-                                                                val refreshedPins = MessagingRepository.loadPinnedMessages(
-                                                                    conversationId = conversationId,
-                                                                    limit = 100
-                                                                )
-                                                                if (refreshedPins.success) {
-                                                                    pinnedMessages = refreshedPins.data.orEmpty()
-                                                                }
-                                                            } else {
-                                                                errorMessage = "Message pin could not be updated. Please try again."
-                                                            }
-                                                        }
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                                ) {
-                                                    Text(
-                                                        if (isPinned) "Unpin" else "Pin",
-                                                        style = MaterialTheme.typography.labelSmall
-                                                    )
-                                                }
-                                            }
-
-                                            val isStarred = starredMessageIds.contains(message.id)
-                                            NexoTextButton(
-                                                onClick = {
-                                                    selectedActionMessage = null
-                                                    scope.launch {
-                                                        val result = if (isStarred) {
-                                                            MessagingRepository.unstarMessage(message.id)
-                                                        } else {
-                                                            MessagingRepository.starMessage(message.id)
-                                                        }
-                                                        if (result.success) {
-                                                            starredMessageIds = if (isStarred) {
-                                                                starredMessageIds - message.id
-                                                            } else {
-                                                                starredMessageIds + message.id
-                                                            }
-                                                        } else {
-                                                            errorMessage = "Starred message could not be updated. Please try again."
-                                                        }
-                                                    }
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
-                                            ) {
-                                                Text(
-                                                    if (isStarred) "★ Unstar" else "☆ Star",
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            }
-                                        }
-                                        }
-                                    }
-
                                     Spacer(Modifier.height(NexoSpacing.xxs))
 
                                     if (message.deletedAt == null) {
@@ -4497,10 +3996,9 @@ fun ChatScreen(
                                     if (message.deletedAt == null && reactionsForMessage.isNotEmpty()) {
                                         Row(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .offset(y = (-6).dp)
-                                                .padding(horizontal = 4.dp),
-                                            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                                                .align(if (isMine) Alignment.End else Alignment.Start)
+                                                .padding(top = 2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             reactionsForMessage
@@ -4532,7 +4030,7 @@ fun ChatScreen(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.End,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.align(Alignment.End)
                                     ) {
                                         Text(
                                             formatMessageTime(message.createdAt),
@@ -4564,8 +4062,11 @@ fun ChatScreen(
                                 } else {
                                     memberNickname.takeIf { it.isNotBlank() } ?: otherUserName
                                 }
+                                val seenSignedAvatar = if (isGroupConversation) null else {
+                                    rememberResolvedProfilePhotoUrl(otherUserId, otherMemberProfile?.profilePhotoUrl)
+                                }
                                 NexoSeenAvatarIndicator(
-                                    avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+                                    avatarUrl = seenSignedAvatar,
                                     displayName = seenDisplayName
                                 )
                             }
@@ -4578,23 +4079,34 @@ fun ChatScreen(
         }
 
         if (showJumpToLatest) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xxs),
-                horizontalArrangement = Arrangement.End
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
             ) {
-                NexoTextButton(
-                    onClick = {
-                        scope.launch {
-                            if (messages.isNotEmpty()) {
-                                listState.animateScrollToItem(messages.lastIndex + if (hasProfileIntro) 1 else 0)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 4.dp,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable {
+                            scope.launch {
+                                if (messages.isNotEmpty()) {
+                                    listState.animateScrollToItem(messages.lastIndex + if (hasProfileIntro) 1 else 0)
+                                }
                             }
                         }
-                    }
                 ) {
-                    Text("↓ Newest messages")
+                    Text(
+                        text = "↓ Newest messages",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = messengerTheme.accentColor,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
@@ -5068,6 +4580,23 @@ fun ChatScreen(
         }
     }
 
+        activeCallSession?.let { session ->
+            NexoMessengerCallOverlay(
+                session = session,
+                onCallEnded = {
+                    activeCallSession = null
+                    isCallUiActive = false
+                    CallRepository.endCallInBackground(session.callId)
+                },
+                onCallError = { message ->
+                    errorMessage = message
+                }
+            )
+        }
+    }
+    }
+
+    NexoChatComposeSection {
         if (showLocationTtlDialog) {
         NexoAlertDialog(
             onDismissRequest = { if (!isSharingLocation) showLocationTtlDialog = false },
@@ -5738,197 +5267,96 @@ fun ChatScreen(
     }
 
     if (showReadReceiptDialog) {
-        NexoAlertDialog(
-            onDismissRequest = {
-                if (!isUpdatingReadReceipts) showReadReceiptDialog = false
-            },
-            title = { Text("Read receipts") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                    Text(
-                        "When enabled, people you message can see when you've read their messages. This setting applies to your account across conversations.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    when {
-                        isLoadingReadReceipts -> NexoLoadingState(
-                            message = "Loading privacy setting…",
-                            modifier = Modifier.height(76.dp)
+        NexoChatReadReceiptsDialog(
+            isLoading = isLoadingReadReceipts,
+            isUpdating = isUpdatingReadReceipts,
+            errorMessage = readReceiptSettingsError,
+            selectedReadReceipts = selectedReadReceipts,
+            onSelect = { selectedReadReceipts = it },
+            onRetry = {
+                scope.launch {
+                    isLoadingReadReceipts = true
+                    readReceiptSettingsError = null
+                    val result = MessagingRepository.loadReadReceiptPreference()
+                    if (result.success) {
+                        showReadReceipts = result.data ?: true
+                        selectedReadReceipts = showReadReceipts
+                    } else {
+                        readReceiptSettingsError = safeError(
+                            result.error,
+                            "Read receipt settings could not be loaded."
                         )
-                        readReceiptSettingsError != null -> NexoErrorState(
-                            message = readReceiptSettingsError ?: "Read receipt settings could not be loaded.",
-                            onRetry = {
-                                scope.launch {
-                                    isLoadingReadReceipts = true
-                                    readReceiptSettingsError = null
-                                    val result = MessagingRepository.loadReadReceiptPreference()
-                                    if (result.success) {
-                                        showReadReceipts = result.data ?: true
-                                        selectedReadReceipts = showReadReceipts
-                                    } else {
-                                        readReceiptSettingsError = safeError(
-                                            result.error,
-                                            "Read receipt settings could not be loaded."
-                                        )
-                                    }
-                                    isLoadingReadReceipts = false
-                                }
-                            }
-                        )
-                        else -> Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FilterChip(
-                                selected = selectedReadReceipts,
-                                onClick = { selectedReadReceipts = true },
-                                label = { Text("On") },
-                                enabled = !isUpdatingReadReceipts
-                            )
-                            FilterChip(
-                                selected = !selectedReadReceipts,
-                                onClick = { selectedReadReceipts = false },
-                                label = { Text("Off") },
-                                enabled = !isUpdatingReadReceipts
-                            )
-                        }
                     }
+                    isLoadingReadReceipts = false
                 }
             },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !isLoadingReadReceipts &&
-                        readReceiptSettingsError == null &&
-                        !isUpdatingReadReceipts,
-                    onClick = {
-                        scope.launch {
-                            isUpdatingReadReceipts = true
-                            val result = MessagingRepository.updateReadReceiptPreference(selectedReadReceipts)
-                            if (result.success && result.data == true) {
-                                showReadReceipts = selectedReadReceipts
-                                statusMessage = if (showReadReceipts) {
-                                    "Read receipts turned on."
-                                } else {
-                                    "Read receipts turned off."
-                                }
-                                showReadReceiptDialog = false
-                            } else {
-                                readReceiptSettingsError = safeError(
-                                    result.error,
-                                    "Read receipt settings could not be updated."
-                                )
-                            }
-                            isUpdatingReadReceipts = false
+            onSave = {
+                scope.launch {
+                    isUpdatingReadReceipts = true
+                    val result = MessagingRepository.updateReadReceiptPreference(selectedReadReceipts)
+                    if (result.success && result.data == true) {
+                        showReadReceipts = selectedReadReceipts
+                        statusMessage = if (showReadReceipts) {
+                            "Read receipts turned on."
+                        } else {
+                            "Read receipts turned off."
                         }
+                        showReadReceiptDialog = false
+                    } else {
+                        readReceiptSettingsError = safeError(
+                            result.error,
+                            "Read receipt settings could not be updated."
+                        )
                     }
-                ) {
-                    Text(if (isUpdatingReadReceipts) "Saving…" else "Save")
+                    isUpdatingReadReceipts = false
                 }
             },
-            dismissButton = {
-                NexoTextButton(
-                    enabled = !isUpdatingReadReceipts,
-                    onClick = { showReadReceiptDialog = false }
-                ) { Text("Cancel") }
-            }
+            onDismiss = { showReadReceiptDialog = false }
         )
     }
 
     if (showMessagingPermissionsDialog) {
-        NexoAlertDialog(
-            onDismissRequest = {
-                if (!isUpdatingMessagingPrivacy) showMessagingPermissionsDialog = false
-            },
-            title = { Text("Message permissions") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)) {
-                    Text(
-                        "Choose who can start a new conversation with you. This is an account-wide privacy setting.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    when {
-                        isLoadingMessagingPrivacy -> NexoLoadingState(
-                            message = "Loading message permissions…",
-                            modifier = Modifier.height(72.dp)
+        NexoChatMessagingPermissionsDialog(
+            isLoading = isLoadingMessagingPrivacy,
+            isUpdating = isUpdatingMessagingPrivacy,
+            errorMessage = messagingPrivacyError,
+            selectedPrivacy = selectedMessagingPrivacy,
+            onSelect = { selectedMessagingPrivacy = it },
+            onRetry = {
+                scope.launch {
+                    isLoadingMessagingPrivacy = true
+                    messagingPrivacyError = null
+                    val result = MessagingRepository.loadMessagingPrivacy()
+                    if (result.success) {
+                        messagingPrivacy = result.data ?: "friends_only"
+                        selectedMessagingPrivacy = messagingPrivacy
+                    } else {
+                        messagingPrivacyError = safeError(
+                            result.error,
+                            "Message permissions could not be loaded."
                         )
-                        messagingPrivacyError != null -> NexoErrorState(
-                            message = messagingPrivacyError ?: "Message permissions could not be loaded.",
-                            onRetry = {
-                                scope.launch {
-                                    isLoadingMessagingPrivacy = true
-                                    messagingPrivacyError = null
-                                    val result = MessagingRepository.loadMessagingPrivacy()
-                                    if (result.success) {
-                                        messagingPrivacy = result.data ?: "friends_only"
-                                        selectedMessagingPrivacy = messagingPrivacy
-                                    } else {
-                                        messagingPrivacyError = safeError(
-                                            result.error,
-                                            "Message permissions could not be loaded."
-                                        )
-                                    }
-                                    isLoadingMessagingPrivacy = false
-                                }
-                            }
-                        )
-                        else -> {
-                            listOf(
-                                "everyone" to "Everyone",
-                                "friends_only" to "Friends only",
-                                "nobody" to "Nobody"
-                            ).forEach { (value, label) ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = !isUpdatingMessagingPrivacy) {
-                                            selectedMessagingPrivacy = value
-                                        },
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = selectedMessagingPrivacy == value,
-                                        onClick = { selectedMessagingPrivacy = value },
-                                        enabled = !isUpdatingMessagingPrivacy
-                                    )
-                                    Text(label)
-                                }
-                            }
-                        }
                     }
+                    isLoadingMessagingPrivacy = false
                 }
             },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !isLoadingMessagingPrivacy &&
-                        messagingPrivacyError == null &&
-                        !isUpdatingMessagingPrivacy,
-                    onClick = {
-                        scope.launch {
-                            isUpdatingMessagingPrivacy = true
-                            val result = MessagingRepository.updateMessagingPrivacy(selectedMessagingPrivacy)
-                            if (result.success && result.data == true) {
-                                messagingPrivacy = selectedMessagingPrivacy
-                                statusMessage = "Message permissions updated."
-                                showMessagingPermissionsDialog = false
-                            } else {
-                                messagingPrivacyError = safeError(
-                                    result.error,
-                                    "Message permissions could not be updated."
-                                )
-                            }
-                            isUpdatingMessagingPrivacy = false
-                        }
+            onSave = {
+                scope.launch {
+                    isUpdatingMessagingPrivacy = true
+                    val result = MessagingRepository.updateMessagingPrivacy(selectedMessagingPrivacy)
+                    if (result.success && result.data == true) {
+                        messagingPrivacy = selectedMessagingPrivacy
+                        statusMessage = "Message permissions updated."
+                        showMessagingPermissionsDialog = false
+                    } else {
+                        messagingPrivacyError = safeError(
+                            result.error,
+                            "Message permissions could not be updated."
+                        )
                     }
-                ) { Text(if (isUpdatingMessagingPrivacy) "Saving…" else "Save") }
+                    isUpdatingMessagingPrivacy = false
+                }
             },
-            dismissButton = {
-                NexoTextButton(
-                    enabled = !isUpdatingMessagingPrivacy,
-                    onClick = { showMessagingPermissionsDialog = false }
-                ) { Text("Cancel") }
-            }
+            onDismiss = { showMessagingPermissionsDialog = false }
         )
     }
 
@@ -6036,82 +5464,71 @@ fun ChatScreen(
     }
 
     if (showPinnedMessagesDialog) {
-        NexoAlertDialog(
-            onDismissRequest = { showPinnedMessagesDialog = false },
-            title = { Text("Pinned messages") },
-            text = {
-                when {
-                    isLoadingPinnedMessages -> NexoLoadingState(
-                        message = "Loading pinned messages…",
-                        modifier = Modifier.height(100.dp)
-                    )
-                    pinnedMessagesLoadError != null -> NexoErrorState(
-                        message = pinnedMessagesLoadError ?: "Pinned messages could not be loaded.",
-                        onRetry = {
-                            scope.launch {
-                                isLoadingPinnedMessages = true
-                                val result = MessagingRepository.loadPinnedMessages(conversationId)
-                                if (result.success) {
-                                    pinnedMessages = result.data.orEmpty()
-                                    pinnedMessagesLoadError = null
-                                } else {
-                                    pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
-                                }
-                                isLoadingPinnedMessages = false
-                            }
-                        }
-                    )
-                    pinnedMessages.isEmpty() -> Text(
-                        "No pinned messages in this conversation.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    else -> LazyColumn(
-                        modifier = Modifier.heightIn(max = 360.dp),
-                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                    ) {
-                        items(pinnedMessages, key = { it.messageId }) { pinned ->
-                            ListItem(
-                                headlineContent = {
-                                    Text(
-                                        pinned.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) } ?: "Attachment or system message",
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                supportingContent = {
-                                    Text(pinned.messageCreatedAt)
-                                },
-                                modifier = Modifier.clickable {
-                                    val index = messages.indexOfFirst { it.id == pinned.messageId }
-                                    if (index >= 0) {
-                                        scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
-                                    }
-                                    showPinnedMessagesDialog = false
-                                }
-                            )
+        val visiblePinned = if (pinnedMessages.isNotEmpty()) {
+            pinnedMessages.map { pinned ->
+                NexoSavedMessageEntry(
+                    messageId = pinned.messageId,
+                    displayText = pinned.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                        ?: "Attachment or system message",
+                    formattedTime = formatMessageTime(pinned.messageCreatedAt)
+                )
+            }
+        } else {
+            messages.filter { it.id in pinnedMessageIds && it.deletedAt == null }.map { msg ->
+                NexoSavedMessageEntry(
+                    messageId = msg.id,
+                    displayText = msg.body?.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                        ?: "Attachment or system message",
+                    formattedTime = formatMessageTime(msg.createdAt)
+                )
+            }
+        }
+        NexoSavedMessagesListDialog(
+            title = "Pinned messages",
+            emptyMessage = "No pinned messages in this conversation yet. Long-press any message to pin it.",
+            loadingMessage = "Loading pinned messages…",
+            removeActionLabel = if (!isGroupConversation || canPinGroupMessages) "Unpin" else null,
+            isLoading = isLoadingPinnedMessages,
+            errorMessage = pinnedMessagesLoadError,
+            entries = visiblePinned,
+            onRetry = {
+                scope.launch {
+                    isLoadingPinnedMessages = true
+                    val result = MessagingRepository.loadPinnedMessages(conversationId, limit = 100)
+                    if (result.success) {
+                        pinnedMessages = result.data.orEmpty()
+                        pinnedMessageIds = pinnedMessages.map { it.messageId }.toSet()
+                        pinnedMessagesLoadError = null
+                    } else {
+                        pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                    }
+                    isLoadingPinnedMessages = false
+                }
+            },
+            onJumpToMessage = { messageId ->
+                val index = messages.indexOfFirst { it.id == messageId }
+                if (index >= 0) {
+                    scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
+                }
+            },
+            onRemove = if (!isGroupConversation || canPinGroupMessages) {
+                { messageId ->
+                    scope.launch {
+                        val res = MessagingRepository.unpinMessage(messageId)
+                        if (res.success) {
+                            pinnedMessageIds = pinnedMessageIds - messageId
+                            pinnedMessages = pinnedMessages.filterNot { it.messageId == messageId }
+                        } else {
+                            errorMessage = "Could not unpin message."
                         }
                     }
                 }
-            },
-            confirmButton = {
-                NexoTextButton(onClick = { showPinnedMessagesDialog = false }) {
-                    Text("Close")
-                }
-            }
+            } else null,
+            onDismiss = { showPinnedMessagesDialog = false }
         )
     }
 
     if (showMediaGallery) {
-        val visibleMedia = galleryAttachments.filter { attachment ->
-            when (mediaGalleryFilter) {
-                "Photos" -> attachment.mimeType.orEmpty().startsWith("image/")
-                "Videos" -> attachment.mimeType.orEmpty().startsWith("video/")
-                "Files" -> !attachment.mimeType.orEmpty().startsWith("image/") &&
-                    !attachment.mimeType.orEmpty().startsWith("video/")
-                "Links" -> false
-                else -> true
-            }
-        }
         val visibleLinks = if (mediaGalleryFilter == "Links") {
             messages.asSequence()
                 .filter { it.deletedAt == null && !it.body.isNullOrBlank() }
@@ -6124,406 +5541,158 @@ fun ChatScreen(
                 .distinctBy { it.third }
                 .toList()
         } else emptyList()
-        NexoAlertDialog(
-            onDismissRequest = { showMediaGallery = false },
-            title = { Text("Shared media") },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs)
-                    ) {
-                        listOf("All", "Photos", "Videos", "Files", "Links").forEach { filter ->
-                            FilterChip(
-                                selected = mediaGalleryFilter == filter,
-                                onClick = { mediaGalleryFilter = filter },
-                                label = { Text(filter) }
-                            )
+        NexoChatMediaGalleryDialog(
+            galleryAttachments = galleryAttachments,
+            mediaGalleryFilter = mediaGalleryFilter,
+            isLoading = isLoadingMediaGallery,
+            loadError = mediaGalleryLoadError,
+            visibleLinks = visibleLinks,
+            gifImageLoader = gifImageLoader,
+            onSelectFilter = { mediaGalleryFilter = it },
+            onRetry = { scope.launch { loadConversationMedia() } },
+            onOpenAttachment = { attachment ->
+                scope.launch {
+                    val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
+                    if (signed.success && !signed.data.isNullOrBlank()) {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(signed.data), attachment.mimeType ?: "*/*")
+                            })
+                        } catch (_: Exception) {
+                            errorMessage = "No app is available to open this attachment."
                         }
-                    }
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                    when {
-                        isLoadingMediaGallery -> NexoLoadingState(
-                            message = "Loading shared media…",
-                            modifier = Modifier.height(160.dp)
-                        )
-                        mediaGalleryLoadError != null && galleryAttachments.isEmpty() -> NexoErrorState(
-                            message = mediaGalleryLoadError ?: "Shared media could not be loaded.",
-                            onRetry = { scope.launch { loadConversationMedia() } },
-                            modifier = Modifier.heightIn(min = 160.dp)
-                        )
-                        mediaGalleryFilter == "Links" && visibleLinks.isNotEmpty() -> LazyColumn(
-                            modifier = Modifier.heightIn(max = 420.dp)
-                        ) {
-                            items(visibleLinks, key = { it.third }) { (_, decodedBody, url) ->
-                                ListItem(
-                                    headlineContent = {
-                                        Text(url, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    },
-                                    supportingContent = {
-                                        Text(decodedBody, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    },
-                                    leadingContent = {
-                                        Icon(Icons.Default.Link, contentDescription = null)
-                                    },
-                                    modifier = Modifier.clickable {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                        }.onFailure {
-                                            errorMessage = "This link could not be opened."
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        visibleMedia.isEmpty() && (mediaGalleryFilter != "Links" || visibleLinks.isEmpty()) -> Column(modifier = Modifier.fillMaxWidth()) {
-                            if (mediaGalleryLoadError != null) {
-                                NexoErrorState(
-                                    message = mediaGalleryLoadError ?: "Some shared media could not be loaded.",
-                                    onRetry = { scope.launch { loadConversationMedia() } }
-                                )
-                            } else {
-                                Text(
-                                    if (galleryAttachments.isEmpty()) "No shared media or files in this conversation yet."
-                                    else "No items in this category.",
-                                    modifier = Modifier.padding(vertical = NexoSpacing.xl),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        else -> Column(modifier = Modifier.fillMaxWidth()) {
-                            if (mediaGalleryLoadError != null) {
-                                NexoErrorState(
-                                    message = mediaGalleryLoadError ?: "Some shared media could not be loaded.",
-                                    onRetry = { scope.launch { loadConversationMedia() } }
-                                )
-                            }
-                            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                                items(visibleMedia, key = { it.id }) { attachment ->
-                                    MessageGalleryItem(
-                                        attachment = attachment,
-                                        imageLoader = gifImageLoader,
-                                        onOpen = {
-                                            scope.launch {
-                                                val signed = MessagingRepository.getAttachmentSignedUrl(attachment)
-                                                if (signed.success && !signed.data.isNullOrBlank()) {
-                                                    try {
-                                                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                                            setDataAndType(Uri.parse(signed.data), attachment.mimeType ?: "*/*")
-                                                        })
-                                                    } catch (_: Exception) {
-                                                        errorMessage = "No app is available to open this attachment."
-                                                    }
-                                                } else {
-                                                    errorMessage = "Attachment could not be opened. Please try again."
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                    } else {
+                        errorMessage = "Attachment could not be opened. Please try again."
                     }
                 }
             },
-            confirmButton = {
-                NexoTextButton(onClick = { showMediaGallery = false }) { Text("Close") }
-            }
+            onLinkError = { errorMessage = it },
+            onDismiss = { showMediaGallery = false }
         )
     }
 
     reportingMessage?.let { sourceMessage ->
-        val reasons = listOf(
-            "harassment_bullying" to "Harassment or bullying",
-            "hate_discrimination" to "Hate or discrimination",
-            "threats_intimidation" to "Threats or intimidation",
-            "spam_scam" to "Spam or scam",
-            "impersonation" to "Impersonation",
-            "privacy_violation" to "Privacy violation",
-            "inappropriate_content" to "Inappropriate content",
-            "other" to "Other"
-        )
-        NexoAlertDialog(
-            onDismissRequest = { if (!isSubmittingReport) reportingMessage = null },
-            title = { Text("Report message") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 520.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text("Choose the reason that best describes the issue.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                    reasons.forEach { (value, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = reportReason == value,
-                                    enabled = !isSubmittingReport,
-                                    role = Role.RadioButton,
-                                    onClick = { reportReason = value }
-                                )
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = reportReason == value,
-                                onClick = null,
-                                enabled = !isSubmittingReport
+        NexoChatReportMessageDialog(
+            reportReason = reportReason,
+            reportDetails = reportDetails,
+            isSubmitting = isSubmittingReport,
+            onSelectReason = { reportReason = it },
+            onDetailsChange = { reportDetails = it },
+            onSubmit = {
+                if (reportReason.isNotBlank() && !isSubmittingReport) {
+                    scope.launch {
+                        isSubmittingReport = true
+                        errorMessage = null
+                        statusMessage = null
+                        try {
+                            val result = MessagingRepository.submitMessageReport(
+                                reason = reportReason,
+                                details = reportDetails.trim().takeIf { it.isNotEmpty() },
+                                messageId = sourceMessage.id,
+                                reportedUserId = sourceMessage.senderId
                             )
-                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            if (result.success) {
+                                reportingMessage = null
+                                statusMessage = "Report submitted. Thank you for helping keep NEXO safe."
+                            } else {
+                                errorMessage = safeError(result.error, "Report could not be submitted. Please try again.")
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            errorMessage = "Report could not be submitted. Please try again."
+                        } finally {
+                            isSubmittingReport = false
                         }
                     }
-                    Spacer(Modifier.height(NexoSpacing.xs))
-                    NexoOutlinedTextField(
-                        value = reportDetails,
-                        onValueChange = { if (it.length <= 2000) reportDetails = it },
-                        label = { Text("Additional details (optional)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                        maxLines = 4,
-                        enabled = !isSubmittingReport,
-                        supportingText = { Text("${reportDetails.length}/2000") }
-                    )
                 }
             },
-            confirmButton = {
-                NexoTextButton(
-                    onClick = {
-                        if (reportReason.isNotBlank() && !isSubmittingReport) {
-                            scope.launch {
-                                isSubmittingReport = true
-                                errorMessage = null
-                                statusMessage = null
-                                try {
-                                    val result = MessagingRepository.submitMessageReport(
-                                        reason = reportReason,
-                                        details = reportDetails.trim().takeIf { it.isNotEmpty() },
-                                        messageId = sourceMessage.id,
-                                        reportedUserId = sourceMessage.senderId
-                                    )
-                                    if (result.success) {
-                                        reportingMessage = null
-                                        statusMessage = "Report submitted. Thank you for helping keep NEXO safe."
-                                    } else {
-                                        errorMessage = safeError(result.error, "Report could not be submitted. Please try again.")
-                                    }
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    errorMessage = "Report could not be submitted. Please try again."
-                                } finally {
-                                    isSubmittingReport = false
-                                }
-                            }
-                        }
-                    },
-                    enabled = reportReason.isNotBlank() && !isSubmittingReport
-                ) {
-                    if (isSubmittingReport) NexoInlineProgressIndicator(
-                        description = "Submitting message report",
-                        size = 18.dp
-                    )
-                    else Text("Submit report")
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = { reportingMessage = null },
-                    enabled = !isSubmittingReport
-                ) { Text("Cancel") }
-            }
+            onDismiss = { reportingMessage = null }
         )
     }
 
     forwardingMessage?.let { sourceMessage ->
-        NexoAlertDialog(
-            onDismissRequest = {
-                if (!isForwarding) forwardingMessage = null
-            },
-            title = { Text("Forward message") },
-            text = {
-                Column {
-                    Text(
-                        if (!sourceMessage.body.isNullOrBlank()) {
-                            resolveDisplayBody(sourceMessage.body)
+        val previewText = if (!sourceMessage.body.isNullOrBlank()) {
+            resolveDisplayBody(sourceMessage.body)
+        } else {
+            val count = messageAttachments[sourceMessage.id].orEmpty().size
+            if (count == 1) "Attachment" else "$count attachments"
+        }
+        NexoChatForwardMessageDialog(
+            previewText = previewText,
+            isLoadingDestinations = isLoadingForwardDestinations,
+            loadError = forwardDestinationsLoadError,
+            destinations = forwardDestinations,
+            isForwarding = isForwarding,
+            onRetry = { loadForwardDestinations() },
+            onForwardTo = { destination ->
+                scope.launch {
+                    isForwarding = true
+                    errorMessage = null
+                    statusMessage = null
+                    try {
+                        val result = MessagingRepository.forwardMessageContent(
+                            sourceMessage = sourceMessage,
+                            destinationConversationId = destination.conversationId
+                        )
+                        if (result.success) {
+                            forwardingMessage = null
+                            statusMessage = if ((result.data ?: 0) > 1) {
+                                "Message and ${(result.data ?: 1) - 1} attachment(s) forwarded to ${destination.otherUserName}."
+                            } else {
+                                "Message forwarded to ${destination.otherUserName}."
+                            }
                         } else {
-                            val count = messageAttachments[sourceMessage.id].orEmpty().size
-                            if (count == 1) "Attachment" else count.toString() + " attachments"
-                        },
-                        maxLines = 3,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(NexoSpacing.sm))
-                    when {
-                        isLoadingForwardDestinations -> NexoLoadingState(
-                            message = "Loading conversations…",
-                            modifier = Modifier.height(90.dp)
-                        )
-                        forwardDestinationsLoadError != null -> NexoErrorState(
-                            message = forwardDestinationsLoadError ?: "Available conversations could not be loaded.",
-                            onRetry = { loadForwardDestinations() }
-                        )
-                        forwardDestinations.isEmpty() -> {
-                            Text(
-                                "No other direct conversations are available to forward this message to.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            errorMessage = safeError(
+                                result.error,
+                                "Message could not be forwarded. Please try again."
                             )
                         }
-                        else -> {
-                            Column(
-                                modifier = Modifier
-                                    .heightIn(max = 340.dp)
-                                    .verticalScroll(rememberScrollState())
-                            ) {
-                                forwardDestinations.forEach { destination ->
-                                    NexoTextButton(
-                                        onClick = {
-                                            if (!isForwarding) {
-                                                scope.launch {
-                                                    isForwarding = true
-                                                    errorMessage = null
-                                                    statusMessage = null
-                                                    try {
-                                                        val result = MessagingRepository.forwardMessageContent(
-                                                            sourceMessage = sourceMessage,
-                                                            destinationConversationId = destination.conversationId
-                                                        )
-                                                        if (result.success) {
-                                                            forwardingMessage = null
-                                                            statusMessage = if ((result.data ?: 0) > 1) {
-                                                                "Message and ${(result.data ?: 1) - 1} attachment(s) forwarded to ${destination.otherUserName}."
-                                                            } else {
-                                                                "Message forwarded to ${destination.otherUserName}."
-                                                            }
-                                                        } else {
-                                                            errorMessage = safeError(
-                                                                result.error,
-                                                                "Message could not be forwarded. Please try again."
-                                                            )
-                                                        }
-                                                    } catch (cancelled: CancellationException) {
-                                                        throw cancelled
-                                                    } catch (_: Exception) {
-                                                        errorMessage = "Message could not be forwarded. Please try again."
-                                                    } finally {
-                                                        isForwarding = false
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        enabled = !isForwarding,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            destination.otherUserName.ifBlank { "Direct conversation" },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Start
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        errorMessage = "Message could not be forwarded. Please try again."
+                    } finally {
+                        isForwarding = false
                     }
                 }
             },
-            confirmButton = {
-                NexoTextButton(
-                    onClick = { forwardingMessage = null },
-                    enabled = !isForwarding
-                ) { Text("Close") }
-            }
+            onDismiss = { forwardingMessage = null }
         )
     }
 
 
     if (showDisappearingTimerDialog) {
-        NexoAlertDialog(
-            onDismissRequest = {
-                if (!isUpdatingDisappearingTimer) showDisappearingTimerDialog = false
-            },
-            title = { Text("Disappearing messages") },
-            text = {
-                Column {
-                    Text(
-                        "The countdown starts when the first recipient reads a message. " +
-                            "Changing this setting applies to messages that have not yet been read."
+        NexoVanishModeTimerDialog(
+            selectedSeconds = selectedDisappearingTimerSeconds,
+            isUpdating = isUpdatingDisappearingTimer,
+            onSelectSeconds = { selectedDisappearingTimerSeconds = it },
+            onSave = {
+                scope.launch {
+                    isUpdatingDisappearingTimer = true
+                    val result = MessagingRepository.setConversationDisappearingTimer(
+                        conversationId,
+                        selectedDisappearingTimerSeconds
                     )
-                    Spacer(Modifier.height(10.dp))
-                    listOf(
-                        0 to "Off",
-                        86400 to "24 hours",
-                        604800 to "7 days",
-                        7776000 to "90 days"
-                    ).forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = selectedDisappearingTimerSeconds == option.first,
-                                    enabled = !isUpdatingDisappearingTimer,
-                                    role = Role.RadioButton,
-                                    onClick = { selectedDisappearingTimerSeconds = option.first }
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedDisappearingTimerSeconds == option.first,
-                                onClick = null,
-                                enabled = !isUpdatingDisappearingTimer
-                            )
-                            Text(option.second)
+                    if (result.success && result.data == true) {
+                        disappearingTimerSeconds = selectedDisappearingTimerSeconds
+                        statusMessage = when (disappearingTimerSeconds) {
+                            0 -> "Vanish Mode turned off."
+                            86400 -> "Vanish Mode on · messages disappear after 24 hours."
+                            604800 -> "Vanish Mode on · messages disappear after 7 days."
+                            else -> "Vanish Mode on · messages disappear after 90 days."
                         }
-                    }
-                }
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = !isUpdatingDisappearingTimer,
-                    onClick = {
-                        scope.launch {
-                            isUpdatingDisappearingTimer = true
-                            val result = MessagingRepository.setConversationDisappearingTimer(
-                                conversationId,
-                                selectedDisappearingTimerSeconds
-                            )
-                            if (result.success && result.data == true) {
-                                disappearingTimerSeconds = selectedDisappearingTimerSeconds
-                                statusMessage = when (disappearingTimerSeconds) {
-                                    0 -> "Disappearing messages turned off for new messages."
-                                    86400 -> "New messages will disappear after 24 hours."
-                                    604800 -> "New messages will disappear after 7 days."
-                                    else -> "New messages will disappear after 90 days."
-                                }
-                                showDisappearingTimerDialog = false
-                            } else {
-                                errorMessage = safeError(
-                                    result.error,
-                                    "Disappearing-message setting could not be updated."
-                                )
-                            }
-                            isUpdatingDisappearingTimer = false
-                        }
-                    }
-                ) {
-                    if (isUpdatingDisappearingTimer) {
-                        NexoInlineProgressIndicator(
-                            description = "Saving disappearing-message timer",
-                            size = 16.dp
-                        )
+                        showDisappearingTimerDialog = false
                     } else {
-                        Text("Save")
+                        errorMessage = safeError(
+                            result.error,
+                            "Vanish Mode setting could not be updated."
+                        )
                     }
+                    isUpdatingDisappearingTimer = false
                 }
             },
-            dismissButton = {
-                NexoTextButton(
-                    enabled = !isUpdatingDisappearingTimer,
-                    onClick = { showDisappearingTimerDialog = false }
-                ) { Text("Cancel") }
-            }
+            onDismiss = { showDisappearingTimerDialog = false }
         )
     }
 
@@ -6559,90 +5728,48 @@ fun ChatScreen(
     }
 
     if (showChatThemeDialog) {
-        NexoAlertDialog(
-            onDismissRequest = { if (!isUpdatingChatTheme) showChatThemeDialog = false },
-            title = { Text("Chat theme") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                    Text(
-                        "Pick a Messenger gradient theme for this chat.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    NEXO_MESSENGER_THEMES.forEach { spec ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(NexoRadii.medium),
-                            color = if (selectedChatTheme == spec.key) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .selectable(
-                                        selected = selectedChatTheme == spec.key,
-                                        enabled = !isUpdatingChatTheme,
-                                        role = Role.RadioButton,
-                                        onClick = { selectedChatTheme = spec.key }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(spec.outgoingBrush())
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(spec.label, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                                RadioButton(
-                                    selected = selectedChatTheme == spec.key,
-                                    onClick = null,
-                                    enabled = !isUpdatingChatTheme
-                                )
-                            }
-                        }
-                    }
+        NexoChatThemePickerDialog(
+            selectedThemeKey = selectedChatTheme,
+            isUpdating = isUpdatingChatTheme,
+            onSelectThemeKey = { selectedChatTheme = it },
+            onApply = {
+                scope.launch {
+                    isUpdatingChatTheme = true
+                    val result = MessagingRepository.setConversationChatTheme(conversationId, selectedChatTheme)
+                    if (result.success && result.data == true) {
+                        chatTheme = selectedChatTheme
+                        statusMessage = "Chat theme updated on your account."
+                        showChatThemeDialog = false
+                    } else errorMessage = safeError(result.error, "Chat theme could not be updated.")
+                    isUpdatingChatTheme = false
                 }
             },
-            confirmButton = {
-                NexoTextButton(enabled = !isUpdatingChatTheme, onClick = {
-                    scope.launch {
-                        isUpdatingChatTheme = true
-                        val result = MessagingRepository.setConversationChatTheme(conversationId, selectedChatTheme)
-                        if (result.success && result.data == true) {
-                            chatTheme = selectedChatTheme
-                            statusMessage = "Chat theme updated on your account."
-                            showChatThemeDialog = false
-                        } else errorMessage = safeError(result.error, "Chat theme could not be updated.")
-                        isUpdatingChatTheme = false
-                    }
-                }) {
-                    if (isUpdatingChatTheme) NexoInlineProgressIndicator(
-                        description = "Updating chat theme",
-                        size = 16.dp
-                    ) else Text("Apply")
-                }
-            },
-            dismissButton = { NexoTextButton(enabled = !isUpdatingChatTheme, onClick = { showChatThemeDialog = false }) { Text("Cancel") } }
+            onDismiss = { showChatThemeDialog = false }
         )
     }
 
     if (showChatInfoDialog) {
+        val canManageDirectPeer = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
         NexoMessengerChatInfoDialog(
+            peerUserId = otherUserId,
             displayName = headerDisplayName,
             subtitle = headerSubtitle,
-            avatarUrl = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+            rawPhotoPath = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+            presenceStatus = if (!isGroupConversation && !isBroadcastChannel) {
+                resolvePresenceVisualStatus(isOnline = otherUserOnline)
+            } else null,
             isGroupConversation = isGroupConversation,
             isBroadcastChannel = isBroadcastChannel,
             isMuted = isConversationMuted,
             isE2eeActive = e2eeSession?.state?.enabled == true,
-            isVanishModeOn = disappearingTimerSeconds > 0,
+            vanishModeLabel = formatVanishModeStatusLabel(disappearingTimerSeconds),
+            pinnedCount = maxOf(pinnedMessages.size, pinnedMessageIds.size),
+            starredCount = starredMessageIds.size,
             currentTheme = messengerTheme,
             quickEmoji = quickReactionEmoji,
             onDismiss = { showChatInfoDialog = false },
-            onOpenProfile = if (!isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()) {
-                { onOpenProfile(otherUserId) }
+            onOpenProfile = if (canManageDirectPeer) {
+                { onOpenProfile(otherUserId!!) }
             } else null,
             onToggleMute = { updateConversationMute(if (isConversationMuted) null else -1L) },
             onOpenSearch = { isSearchVisible = true },
@@ -6673,6 +5800,10 @@ fun ChatScreen(
                     isLoadingMemberPreferences = false
                 }
             },
+            onOpenVanishMode = {
+                selectedDisappearingTimerSeconds = disappearingTimerSeconds
+                showDisappearingTimerDialog = true
+            },
             onOpenE2ee = if (!isGroupConversation && !isBroadcastChannel) {
                 {
                     e2eeError = null
@@ -6686,58 +5817,333 @@ fun ChatScreen(
                     }
                 }
             } else null,
-            onToggleVanishMode = {
-                if (!isUpdatingDisappearingTimer) {
-                    val targetSeconds = if (disappearingTimerSeconds > 0) 0 else 86400
-                    scope.launch {
-                        isUpdatingDisappearingTimer = true
-                        val result = MessagingRepository.setConversationDisappearingTimer(conversationId, targetSeconds)
-                        if (result.success && result.data == true) {
-                            disappearingTimerSeconds = targetSeconds
-                            selectedDisappearingTimerSeconds = targetSeconds
-                            statusMessage = if (targetSeconds > 0) {
-                                "Vanish Mode turned on (new messages disappear after 24h)."
-                            } else {
-                                "Vanish Mode turned off."
-                            }
-                        } else {
-                            errorMessage = safeError(result.error, "Vanish Mode could not be updated.")
-                        }
-                        isUpdatingDisappearingTimer = false
-                    }
-                }
-            },
-            onOpenDisappearingTimer = {
-                selectedDisappearingTimerSeconds = disappearingTimerSeconds
-                showDisappearingTimerDialog = true
-            },
             onOpenPinnedMessages = {
                 showPinnedMessagesDialog = true
                 isLoadingPinnedMessages = true
                 pinnedMessagesLoadError = null
                 scope.launch {
-                    val result = MessagingRepository.loadPinnedMessages(conversationId)
-                    if (result.success) pinnedMessages = result.data.orEmpty()
-                    else pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                    val result = MessagingRepository.loadPinnedMessages(conversationId, limit = 100)
+                    if (result.success) {
+                        pinnedMessages = result.data.orEmpty()
+                        pinnedMessageIds = pinnedMessages.map { it.messageId }.toSet()
+                    } else {
+                        pinnedMessagesLoadError = safeError(result.error, "Pinned messages could not be loaded.")
+                    }
                     isLoadingPinnedMessages = false
                 }
             },
             onOpenStarredMessages = {
-                val count = starredMessageIds.size
-                statusMessage = if (count > 0) {
-                    "$count starred message${if (count == 1) "" else "s"} in this chat (marked with ★)."
-                } else {
-                    "No starred messages yet. Long-press any message to star it."
+                showStarredMessagesDialog = true
+                isLoadingStarredMessages = true
+                starredMessagesLoadError = null
+                scope.launch {
+                    val result = MessagingRepository.loadStarredMessages(limit = 100)
+                    if (result.success) {
+                        val remoteForConversation = result.data.orEmpty()
+                            .filter { it.conversationId == conversationId }
+                        starredMessages = remoteForConversation
+                        if (remoteForConversation.isNotEmpty()) {
+                            starredMessageIds = starredMessageIds + remoteForConversation.map { it.messageId }
+                        }
+                    } else {
+                        starredMessagesLoadError = safeError(result.error, "Starred messages could not be loaded.")
+                    }
+                    isLoadingStarredMessages = false
                 }
             },
             onOpenSharedAlbum = {
                 showAlbumsDialog = true
                 loadConversationAlbums()
             },
-            onOpenGroupManagement = if (isGroupConversation && !isBroadcastChannel) {
-                { showConversationMenu = true }
+            onOpenReadReceipts = {
+                showReadReceiptDialog = true
+                isLoadingReadReceipts = true
+                readReceiptSettingsError = null
+                scope.launch {
+                    val result = MessagingRepository.loadReadReceiptPreference()
+                    if (result.success) {
+                        showReadReceipts = result.data ?: true
+                        selectedReadReceipts = showReadReceipts
+                    } else {
+                        readReceiptSettingsError = safeError(
+                            result.error,
+                            "Read receipt settings could not be loaded."
+                        )
+                    }
+                    isLoadingReadReceipts = false
+                }
+            },
+            onOpenMessagePermissions = {
+                showMessagingPermissionsDialog = true
+                isLoadingMessagingPrivacy = true
+                messagingPrivacyError = null
+                scope.launch {
+                    val result = MessagingRepository.loadMessagingPrivacy()
+                    if (result.success) {
+                        messagingPrivacy = result.data ?: "friends_only"
+                        selectedMessagingPrivacy = messagingPrivacy
+                    } else {
+                        messagingPrivacyError = safeError(
+                            result.error,
+                            "Message permissions could not be loaded."
+                        )
+                    }
+                    isLoadingMessagingPrivacy = false
+                }
+            },
+            onOpenNotificationsSettings = { showNotificationSettingsDialog = true },
+            onCreateGroupWithPeer = if (canManageDirectPeer) {
+                {
+                    createGroupTitle = "Group with $otherUserName"
+                    createGroupError = null
+                    showCreateGroupDialog = true
+                }
             } else null,
-            onOpenMoreOptions = { showConversationMenu = true }
+            onShareContact = if (canManageDirectPeer) {
+                {
+                    val contactText = buildString {
+                        append("NEXO contact: ")
+                        append(otherUserName)
+                        otherMemberProfile?.username?.takeIf { it.isNotBlank() }?.let {
+                            append("\n@")
+                            append(it)
+                        }
+                    }
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, contactText)
+                                },
+                                "Share NEXO contact"
+                            )
+                        )
+                    } catch (_: Exception) {
+                        errorMessage = "No app is available to share this contact."
+                    }
+                }
+            } else null,
+            onMarkUnread = {
+                scope.launch {
+                    val result = MessagingRepository.markConversationUnread(conversationId)
+                    if (result.success && result.data == true) {
+                        statusMessage = "Conversation marked as unread."
+                        onBack()
+                    } else {
+                        errorMessage = safeError(result.error, "Conversation could not be marked as unread.")
+                    }
+                }
+            },
+            onArchiveConversation = {
+                scope.launch {
+                    val result = MessagingRepository.setConversationArchived(
+                        conversationId = conversationId,
+                        archived = true
+                    )
+                    if (result.success && result.data == true) {
+                        statusMessage = "Conversation archived."
+                        onBack()
+                    } else {
+                        errorMessage = safeError(result.error, "Conversation could not be archived.")
+                    }
+                }
+            },
+            onRestrictPeer = if (canManageDirectPeer) {
+                {
+                    scope.launch {
+                        val restricted = ProfileRepository.restrictUser(otherUserId!!)
+                        if (restricted) statusMessage = "Person restricted."
+                        else errorMessage = "This person could not be restricted. Please try again."
+                    }
+                }
+            } else null,
+            onBlockPeer = if (canManageDirectPeer) {
+                {
+                    scope.launch {
+                        val blocked = ProfileRepository.blockUser(otherUserId!!)
+                        if (blocked) {
+                            statusMessage = "Person blocked."
+                            onBack()
+                        } else errorMessage = "This person could not be blocked. Please try again."
+                    }
+                }
+            } else null,
+            onReportPeer = if (canManageDirectPeer) {
+                {
+                    reportReason = "other"
+                    reportDetails = ""
+                    showConversationReportDialog = true
+                }
+            } else null,
+            onDeleteConversation = { showDeleteConversationDialog = true }
+        )
+    }
+
+    if (showStarredMessagesDialog) {
+        val visibleStarred = if (starredMessages.isNotEmpty()) {
+            starredMessages.map { starred ->
+                NexoSavedMessageEntry(
+                    messageId = starred.messageId,
+                    displayText = starred.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                        ?: "Attachment or media message",
+                    formattedTime = formatMessageTime(starred.messageCreatedAt)
+                )
+            }
+        } else {
+            messages.filter { it.id in starredMessageIds && it.deletedAt == null }.map { msg ->
+                NexoSavedMessageEntry(
+                    messageId = msg.id,
+                    displayText = msg.body?.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                        ?: "Attachment or media message",
+                    formattedTime = formatMessageTime(msg.createdAt)
+                )
+            }
+        }
+        NexoSavedMessagesListDialog(
+            title = "Starred messages",
+            emptyMessage = "No starred messages in this conversation yet. Long-press any message to star it.",
+            loadingMessage = "Loading starred messages…",
+            removeActionLabel = "Unstar",
+            isLoading = isLoadingStarredMessages,
+            errorMessage = starredMessagesLoadError,
+            entries = visibleStarred,
+            onRetry = {
+                scope.launch {
+                    isLoadingStarredMessages = true
+                    val result = MessagingRepository.loadStarredMessages(limit = 100)
+                    if (result.success) {
+                        starredMessages = result.data.orEmpty().filter { it.conversationId == conversationId }
+                        starredMessagesLoadError = null
+                    } else {
+                        starredMessagesLoadError = safeError(result.error, "Starred messages could not be loaded.")
+                    }
+                    isLoadingStarredMessages = false
+                }
+            },
+            onJumpToMessage = { messageId ->
+                val index = messages.indexOfFirst { it.id == messageId }
+                if (index >= 0) {
+                    scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
+                }
+            },
+            onRemove = { messageId ->
+                scope.launch {
+                    val res = MessagingRepository.unstarMessage(messageId)
+                    if (res.success) {
+                        starredMessageIds = starredMessageIds - messageId
+                        starredMessages = starredMessages.filterNot { it.messageId == messageId }
+                    } else {
+                        errorMessage = "Could not unstar message."
+                    }
+                }
+            },
+            onDismiss = { showStarredMessagesDialog = false }
+        )
+    }
+
+    selectedActionMessage?.takeIf { it.deletedAt == null }?.let { target ->
+        val isMineTarget = target.senderId == currentUserId
+        val isEncryptedEnvelope = NexoE2eeCrypto.isEncryptedEnvelope(target.body)
+        val canDecryptBody = !isEncryptedEnvelope || (e2eeSession?.canDecrypt(target.body) == true)
+        val isPinnedTarget = pinnedMessageIds.contains(target.id)
+        val isStarredTarget = starredMessageIds.contains(target.id)
+        val snippet = when {
+            target.messageType == "text" && !target.body.isNullOrBlank() && canDecryptBody -> resolveDisplayBody(target.body)
+            isEncryptedEnvelope -> "Encrypted message"
+            else -> target.messageType.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+        NexoMessengerMessageActionDialog(
+            messageSnippet = snippet,
+            canReply = !isBroadcastChannel || canPublishChannel,
+            canCopy = target.messageType == "text" && !target.body.isNullOrBlank() && canDecryptBody,
+            canForward = !isEncryptedEnvelope && (target.messageType == "text" || messageAttachments[target.id].orEmpty().isNotEmpty()),
+            canPin = !isGroupConversation || canPinGroupMessages,
+            isPinned = isPinnedTarget,
+            isStarred = isStarredTarget,
+            canEdit = isMineTarget && target.messageType == "text" && canDecryptBody,
+            canTranslate = target.messageType == "text" && !target.body.isNullOrBlank() && !isEncryptedEnvelope,
+            canDelete = true,
+            isMine = isMineTarget,
+            onDismiss = { selectedActionMessage = null },
+            onQuickReact = { emoji ->
+                scope.launch {
+                    val result = MessagingRepository.addReaction(target.id, emoji)
+                    if (result.success) refreshMessageReactions(target.id)
+                    else errorMessage = "Reaction could not be added. Please try again."
+                }
+            },
+            onReply = {
+                replyingToMessage = target
+                editingMessage = null
+            },
+            onCopy = {
+                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("NEXO message", resolveDisplayBody(target.body))
+                )
+                statusMessage = "Message copied."
+            },
+            onForward = {
+                forwardingMessage = target
+                forwardDestinations = emptyList()
+                forwardDestinationsLoadError = null
+                isForwarding = false
+                statusMessage = null
+                loadForwardDestinations()
+            },
+            onTogglePin = {
+                scope.launch {
+                    val result = if (isPinnedTarget) {
+                        MessagingRepository.unpinMessage(target.id)
+                    } else {
+                        MessagingRepository.pinMessage(target.id)
+                    }
+                    if (result.success) {
+                        pinnedMessageIds = if (isPinnedTarget) pinnedMessageIds - target.id else pinnedMessageIds + target.id
+                        val refreshedPins = MessagingRepository.loadPinnedMessages(conversationId = conversationId, limit = 100)
+                        if (refreshedPins.success) {
+                            pinnedMessages = refreshedPins.data.orEmpty()
+                        }
+                        statusMessage = if (isPinnedTarget) "Message unpinned." else "Message pinned."
+                    } else {
+                        errorMessage = "Message pin could not be updated. Please try again."
+                    }
+                }
+            },
+            onToggleStar = {
+                scope.launch {
+                    val result = if (isStarredTarget) {
+                        MessagingRepository.unstarMessage(target.id)
+                    } else {
+                        MessagingRepository.starMessage(target.id)
+                    }
+                    if (result.success) {
+                        starredMessageIds = if (isStarredTarget) starredMessageIds - target.id else starredMessageIds + target.id
+                        if (isStarredTarget) {
+                            starredMessages = starredMessages.filterNot { it.messageId == target.id }
+                        }
+                        statusMessage = if (isStarredTarget) "Star removed." else "Message starred."
+                    } else {
+                        errorMessage = "Starred message could not be updated. Please try again."
+                    }
+                }
+            },
+            onEdit = {
+                editingMessage = target
+                replyingToMessage = null
+                messageDraft = resolveDisplayBody(target.body)
+            },
+            onTranslate = {
+                translationTargetLanguage = "bn"
+                translationResult = null
+                translationError = null
+                isTranslating = false
+                translateMessageTarget = target
+            },
+            onDelete = {
+                deletingMessage = target
+            }
         )
     }
 
@@ -6817,5 +6223,6 @@ fun ChatScreen(
                 ) { Text("Decline") }
             }
         )
+    }
     }
 }
