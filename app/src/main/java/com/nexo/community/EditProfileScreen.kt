@@ -434,7 +434,9 @@ private fun PhotoCropDialog(
 @Composable
 fun EditProfileScreen(
     onBack: () -> Unit = {},
-    onSaved: () -> Unit = {}
+    onSaved: () -> Unit = {},
+    initialPhotoTarget: String? = null,
+    onInitialPhotoTargetConsumed: () -> Unit = {}
 ) {
 
     val context =
@@ -512,6 +514,19 @@ fun EditProfileScreen(
 
     var sourceDialogTarget by remember {
         mutableStateOf<PhotoTarget?>(null)
+    }
+
+    LaunchedEffect(initialPhotoTarget) {
+        when (initialPhotoTarget?.lowercase()) {
+            "profile" -> {
+                sourceDialogTarget = PhotoTarget.PROFILE
+                onInitialPhotoTargetConsumed()
+            }
+            "cover" -> {
+                sourceDialogTarget = PhotoTarget.COVER
+                onInitialPhotoTargetConsumed()
+            }
+        }
     }
 
     // Keep the selected Gallery target until the picker returns.

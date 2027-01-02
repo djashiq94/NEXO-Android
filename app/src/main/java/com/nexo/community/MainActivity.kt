@@ -515,6 +515,7 @@ private fun NexoApp(
     }
 
     var editingProfile by remember { mutableStateOf(false) }
+    var editingProfilePhotoTarget by remember { mutableStateOf<String?>(null) }
 
     var editingPrivacySettings by remember {
         mutableStateOf(false)
@@ -566,6 +567,8 @@ private fun NexoApp(
     val activeAccountSlotId = NexoSupabase.activeAccountSlotId()
     LaunchedEffect(activeAccountSlotId) {
         clearAllModalOverlays()
+        editingProfile = false
+        editingProfilePhotoTarget = null
         conversationToOpenFromNotification = null
         selectedMemberUserId = null
         selectedConversationId = null
@@ -1453,7 +1456,8 @@ private fun NexoApp(
                             selectedMemberUserId == null &&
                             legalDocument == null &&
                             !editingPrivacySettings &&
-                            !hasFullScreenHubOverlay
+                            !hasFullScreenHubOverlay &&
+                            !(!useNavigationRail && selected == NexoTab.Profile && !editingProfile)
                         ) {
                             NexoTopBar(
                                 notificationUnreadCount = notificationUnreadCount,
@@ -1571,13 +1575,17 @@ private fun NexoApp(
                                 .weight(1f)
                                 .fillMaxSize()
                                 .padding(
-                                    if (
+                                    when {
                                         (selectedConversationId != null && !showAdaptiveMessages) ||
-                                        hasFullScreenHubOverlay
-                                    ) {
-                                        PaddingValues(0.dp)
-                                    } else {
-                                        padding
+                                        hasFullScreenHubOverlay -> PaddingValues(0.dp)
+                                        !useNavigationRail &&
+                                            selected == NexoTab.Profile &&
+                                            !editingProfile &&
+                                            selectedMemberUserId == null &&
+                                            legalDocument == null &&
+                                            !editingPrivacySettings ->
+                                            PaddingValues(bottom = padding.calculateBottomPadding())
+                                        else -> padding
                                     }
                                 )
                         ) {
@@ -1977,14 +1985,21 @@ private fun NexoApp(
                                         EditProfileScreen(
                                             onBack = {
                                                 editingProfile = false
+                                                editingProfilePhotoTarget = null
                                             },
                                             onSaved = {
                                                 editingProfile = false
+                                                editingProfilePhotoTarget = null
+                                            },
+                                            initialPhotoTarget = editingProfilePhotoTarget,
+                                            onInitialPhotoTargetConsumed = {
+                                                editingProfilePhotoTarget = null
                                             }
                                         )
                                     } else {
                                         ProfileScreen(
                                             onEditProfile = {
+                                                editingProfilePhotoTarget = null
                                                 editingProfile = true
                                             },
                                             onOpenFriends = {
@@ -1995,7 +2010,55 @@ private fun NexoApp(
                                                 selected = NexoTab.Home
                                                 selectedMemberUserId = null
                                                 openPostComposerFromMain = true
-                                            }
+                                            },
+                                            onOpenDrawer = {
+                                                coroutineScope.launch { drawerState.open() }
+                                            },
+                                            onOpenFeed = {
+                                                navigateToTab(NexoTab.Home)
+                                            },
+                                            onOpenDiscover = {
+                                                clearAllModalOverlays()
+                                                showGlobalSearch = true
+                                                focusDiscoverSearch = true
+                                            },
+                                            onEditPhotoTarget = { target ->
+                                                editingProfilePhotoTarget = target
+                                                editingProfile = true
+                                            },
+                                            onCreateStory = {
+                                                navigateToTab(NexoTab.Home)
+                                                openStoryCreatorFromMain = true
+                                            },
+                                            onCreateReel = {
+                                                navigateToTab(NexoTab.Videos)
+                                            },
+                                            onGoLive = {
+                                                clearAllModalOverlays()
+                                                showLiveVideoHub = true
+                                                openGoLiveInitially = true
+                                            },
+                                            onOpenEventsHub = { createInitially ->
+                                                clearAllModalOverlays()
+                                                showEventsHub = true
+                                                openEventsCreateInitially = createInitially
+                                            },
+                                            onOpenMemoriesHub = {
+                                                clearAllModalOverlays()
+                                                showMemoriesHub = true
+                                            },
+                                            onOpenPrivacySettings = {
+                                                editingPrivacySettings = true
+                                            },
+                                            onOpenMemberProfile = { memberId ->
+                                                selectedMemberUserId = memberId
+                                            },
+                                            onOpenPost = { postId ->
+                                                postNotificationTargetId = postId
+                                                selected = NexoTab.Home
+                                            },
+                                            onSwitchAccount = onSwitchAccount,
+                                            onAddAccount = onAddAccount
                                         )
                                     }
                                 }

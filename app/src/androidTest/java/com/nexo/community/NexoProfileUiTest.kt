@@ -1141,4 +1141,124 @@ class NexoProfileUiTest {
         composeRule.onNodeWithText("Temporary featured candidate error").assertDoesNotExist()
         assertEquals(2, attempts)
     }
+
+    @Test
+    fun facebookProfileTabsRow_switchesAllFiveTabsCleanly() {
+        var currentTab = NexoProfileSectionTab.ALL
+
+        composeRule.setContent {
+            var selected by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(NexoProfileSectionTab.ALL)
+            }
+            NexoTheme(darkMode = false) {
+                NexoFacebookProfileTabsRow(
+                    selectedTab = selected,
+                    onSelectTab = {
+                        selected = it
+                        currentTab = it
+                    }
+                )
+            }
+        }
+
+        listOf(
+            "Reels" to NexoProfileSectionTab.REELS,
+            "Photos" to NexoProfileSectionTab.PHOTOS,
+            "Memories" to NexoProfileSectionTab.MEMORIES,
+            "Events" to NexoProfileSectionTab.EVENTS,
+            "All" to NexoProfileSectionTab.ALL
+        ).forEach { (label, expected) ->
+            composeRule.onNodeWithText(label).assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+            assertEquals(expected, currentTab)
+        }
+    }
+
+    @Test
+    fun facebookProfileSettingsScreen_displaysDiscoverProToggleAndCopyLink() {
+        var proModeEnabled = true
+
+        composeRule.setContent {
+            var prefs by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(
+                    NexoProfilePreferences(proModeEnabled = true, verifiedBadgeVisible = true)
+                )
+            }
+            NexoTheme(darkMode = false) {
+                NexoFacebookProfileSettingsScreen(
+                    userId = "owner-id",
+                    profile = NexoProfile(
+                        id = "owner-id",
+                        memberId = 1001L,
+                        firstName = "Ashiqul",
+                        lastName = "Islam",
+                        username = "ashiq"
+                    ),
+                    displayName = "Ashiqul Islam",
+                    preferences = prefs,
+                    onBack = {},
+                    onToggleVerifiedBadge = {},
+                    onToggleProMode = {
+                        proModeEnabled = it
+                        prefs = prefs.copy(proModeEnabled = it)
+                    },
+                    onOpenEditHighlights = {},
+                    onOpenProfileStatus = {},
+                    onOpenActionButtonDialog = {},
+                    onOpenArchive = {},
+                    onOpenViewAs = {},
+                    onOpenActivityLog = {},
+                    onOpenReviewPostsAndTags = {},
+                    onOpenPrivacyCenter = {},
+                    onOpenDiscover = {},
+                    onOpenFanEngagement = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Profile Settings").assertIsDisplayed()
+        composeRule.onNodeWithText("Discover").assertIsDisplayed()
+        composeRule.onNodeWithText("Search").assertDoesNotExist()
+        composeRule.onNodeWithText("Turn off pro mode").assertIsDisplayed()
+        composeRule.onNodeWithText("https://nexo.community/@ashiq").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy link").performClick()
+        composeRule.onNodeWithText("Link copied").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Turn off pro mode").performClick()
+        composeRule.onNodeWithText("Turn off").performClick()
+        composeRule.waitForIdle()
+        assertEquals(false, proModeEnabled)
+        composeRule.onNodeWithText("Turn on pro mode").assertIsDisplayed()
+    }
+
+    @Test
+    fun facebookProfileActionButtons_switchesBetweenProAndStandardMode() {
+        composeRule.setContent {
+            var proMode by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(true)
+            }
+            NexoTheme(darkMode = false) {
+                androidx.compose.foundation.layout.Column {
+                    NexoFacebookProfileActionButtons(
+                        preferences = NexoProfilePreferences(proModeEnabled = proMode),
+                        onOpenDashboard = { proMode = false },
+                        onClickCustomAction = {},
+                        onAddToStory = {},
+                        onEditProfile = {},
+                        onOpenProfileSettings = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Dashboard").assertIsDisplayed()
+        composeRule.onNodeWithText("Add to story").assertIsDisplayed()
+        composeRule.onNodeWithText("Edit").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Dashboard").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Edit profile").assertIsDisplayed()
+        composeRule.onNodeWithText("Dashboard").assertDoesNotExist()
+    }
 }
+

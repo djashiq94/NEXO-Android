@@ -289,3 +289,110 @@ data class NexoProfileCounts(
     @SerialName("following_count")
     val followingCount: Long = 0
 )
+
+@Serializable
+data class NexoProfileNote(
+    @SerialName("user_id")
+    val userId: String? = null,
+    @SerialName("note_text")
+    val noteText: String = "",
+    val visibility: String = "friends",
+    @SerialName("created_at")
+    val createdAt: String? = null,
+    @SerialName("expires_at")
+    val expiresAt: String? = null
+)
+
+@Serializable
+data class NexoProfileLink(
+    val id: String = "",
+    @SerialName("user_id")
+    val userId: String? = null,
+    val platform: String = "Website",
+    val label: String = "",
+    val url: String = "",
+    val visibility: String = "friends",
+    @SerialName("sort_order")
+    val sortOrder: Int = 0,
+    @SerialName("created_at")
+    val createdAt: String? = null
+)
+
+@Serializable
+data class NexoProfileExperienceItem(
+    val id: String = "",
+    @SerialName("user_id")
+    val userId: String? = null,
+    @SerialName("entry_type")
+    val entryType: String = "work",
+    val organization: String = "",
+    @SerialName("role_or_degree")
+    val roleOrDegree: String? = null,
+    val subtitle: String? = null,
+    @SerialName("is_current")
+    val isCurrent: Boolean = false,
+    val visibility: String = "friends",
+    @SerialName("sort_order")
+    val sortOrder: Int = 0,
+    @SerialName("created_at")
+    val createdAt: String? = null
+)
+
+@Serializable
+data class NexoProfilePreferences(
+    @SerialName("user_id")
+    val userId: String? = null,
+    @SerialName("pro_mode_enabled")
+    val proModeEnabled: Boolean = false,
+    @SerialName("verified_badge_visible")
+    val verifiedBadgeVisible: Boolean = true,
+    @SerialName("action_button_label")
+    val actionButtonLabel: String = "",
+    @SerialName("action_button_url")
+    val actionButtonUrl: String? = null,
+    @SerialName("camera_roll_suggestions_enabled")
+    val cameraRollSuggestionsEnabled: Boolean = true,
+    @SerialName("updated_at")
+    val updatedAt: String? = null
+)
+
+@Serializable
+data class NexoProfileExtendedDetails(
+    val note: NexoProfileNote? = null,
+    val links: List<NexoProfileLink> = emptyList(),
+    @SerialName("experience_items")
+    val experienceItems: List<NexoProfileExperienceItem> = emptyList(),
+    val preferences: NexoProfilePreferences = NexoProfilePreferences()
+)
+
+@Serializable
+data class NexoProfileArchivedPost(
+    @SerialName("post_id")
+    val postId: String,
+    val content: String = "",
+    val visibility: String = "friends",
+    @SerialName("created_at")
+    val createdAt: String = "",
+    @SerialName("updated_at")
+    val updatedAt: String = ""
+)
+
+@Serializable
+data class NexoStoryArchiveItem(
+    @SerialName("story_id")
+    val storyId: String,
+    @SerialName("story_type")
+    val storyType: String = "text",
+    val caption: String = "",
+    @SerialName("media_path")
+    val mediaPath: String? = null,
+    @SerialName("mime_type")
+    val mimeType: String? = null,
+    val visibility: String = "friends",
+    @SerialName("created_at")
+    val createdAt: String = "",
+    @SerialName("expires_at")
+    val expiresAt: String = "",
+    @kotlinx.serialization.Transient
+    val signedUrl: String? = null
+)
