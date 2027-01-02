@@ -556,6 +556,8 @@ private fun NexoApp(
 
     var openGroupInvitationsFromNotification by remember { mutableStateOf(false) }
     var postNotificationTargetId by remember { mutableStateOf<String?>(null) }
+    var openPostComposerFromMain by remember { mutableStateOf(false) }
+    var openStoryCreatorFromMain by remember { mutableStateOf(false) }
 
     // All transient navigation/selection state below belongs to the active
     // account. Clear it when the saved-account slot changes so a destination
@@ -573,6 +575,8 @@ private fun NexoApp(
         selectedConversationInitialDraft = null
         openGroupInvitationsFromNotification = false
         postNotificationTargetId = null
+        openPostComposerFromMain = false
+        openStoryCreatorFromMain = false
         focusDiscoverSearch = false
     }
 
@@ -1753,6 +1757,10 @@ private fun NexoApp(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
                                         highlightPostId = postNotificationTargetId,
                                         onNotificationPostHandled = { postNotificationTargetId = null },
+                                        openPostComposerRequested = openPostComposerFromMain,
+                                        onPostComposerRequestHandled = { openPostComposerFromMain = false },
+                                        openStoryCreatorRequested = openStoryCreatorFromMain,
+                                        onStoryCreatorRequestHandled = { openStoryCreatorFromMain = false },
                                         onOpenPost = { postId ->
                                             postNotificationTargetId = postId
                                             selected = NexoTab.Home
@@ -1901,7 +1909,9 @@ private fun NexoApp(
                                                 selected = NexoTab.Messages
                                             } else when (notification.targetType) {
                                                 "profile" -> {
-                                                    notification.targetId?.let { selectedMemberUserId = it }
+                                                    (notification.targetId ?: notification.actorId)?.let {
+                                                        selectedMemberUserId = it
+                                                    }
                                                 }
                                                 "conversation", "group" -> {
                                                     if (notification.notificationType == "group_invitation") {
@@ -1918,7 +1928,15 @@ private fun NexoApp(
                                                     postNotificationTargetId = notification.targetId
                                                     selected = NexoTab.Home
                                                 }
-                                                else -> Unit
+                                                else -> {
+                                                    if (notification.notificationType == "friend_request" ||
+                                                        notification.notificationType == "friend_request_accepted"
+                                                    ) {
+                                                        (notification.targetId ?: notification.actorId)?.let {
+                                                            selectedMemberUserId = it
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     )
@@ -1946,6 +1964,7 @@ private fun NexoApp(
                                             onCreatePost = {
                                                 selected = NexoTab.Home
                                                 selectedMemberUserId = null
+                                                openPostComposerFromMain = true
                                             }
                                         )
                                     }
@@ -2033,8 +2052,14 @@ private fun NexoApp(
                         onDismiss = { showQuickCreateSheet = false },
                         onSelectAction = { action ->
                             when (action) {
-                                NexoQuickCreateAction.POST -> navigateToTab(NexoTab.Home)
-                                NexoQuickCreateAction.STORY -> navigateToTab(NexoTab.Home)
+                                NexoQuickCreateAction.POST -> {
+                                    navigateToTab(NexoTab.Home)
+                                    openPostComposerFromMain = true
+                                }
+                                NexoQuickCreateAction.STORY -> {
+                                    navigateToTab(NexoTab.Home)
+                                    openStoryCreatorFromMain = true
+                                }
                                 NexoQuickCreateAction.REEL -> navigateToTab(NexoTab.Videos)
                                 NexoQuickCreateAction.LIVE_VIDEO -> {
                                     clearAllModalOverlays()

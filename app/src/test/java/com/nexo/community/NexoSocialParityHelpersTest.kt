@@ -125,4 +125,14 @@ class NexoSocialParityHelpersTest {
         assertEquals(3, annotated.spanStyles.size)
         assertEquals("https://nexo.community/post/abc-123", buildNexoPostShareUrl(" abc-123 "))
     }
+
+    @Test
+    fun `paginated notifications deduplicate shifted offset overlaps cleanly`() {
+        val page1 = listOf(notification("n1", 1), notification("n2", 2))
+        val shiftedPage2 = listOf(notification("n2", 2), notification("n3", 4))
+        val merged = (page1 + shiftedPage2).distinctBy(NexoNotificationItem::id)
+        assertEquals(listOf("n1", "n2", "n3"), merged.map { it.id })
+        val buckets = groupNotificationsByTimeBucket(merged, nowEpochMs = now)
+        assertEquals(3, buckets.sumOf { it.second.size })
+    }
 }

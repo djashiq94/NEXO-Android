@@ -105,4 +105,46 @@ class NexoFacebookFeedReelsFriendsTest {
         assertEquals("ashiq94", fullDisplayName("", " ", "ashiq94"))
         assertEquals("NEXO Member", fullDisplayName(null, null, " "))
     }
+
+    @Test
+    fun computeNexoFeedPrecedingItemCount_matchesActualHeaderItems() {
+        assertEquals(3, computeNexoFeedPrecedingItemCount(networkAvailable = true, hasStoriesError = false))
+        assertEquals(4, computeNexoFeedPrecedingItemCount(networkAvailable = false, hasStoriesError = false))
+        assertEquals(4, computeNexoFeedPrecedingItemCount(networkAvailable = true, hasStoriesError = true))
+        assertEquals(5, computeNexoFeedPrecedingItemCount(networkAvailable = false, hasStoriesError = true))
+    }
+
+    @Test
+    fun isSupportedNexoPostMediaMime_acceptsImagesAndMp4AndRejectsGif() {
+        assertTrue(isSupportedNexoPostMediaMime("image/jpeg"))
+        assertTrue(isSupportedNexoPostMediaMime("IMAGE/PNG"))
+        assertTrue(isSupportedNexoPostMediaMime("image/webp"))
+        assertTrue(isSupportedNexoPostMediaMime("video/mp4"))
+        assertFalse(isSupportedNexoPostMediaMime("image/gif"))
+        assertFalse(isSupportedNexoPostMediaMime("image/heic"))
+        assertFalse(isSupportedNexoPostMediaMime("video/webm"))
+        assertFalse(isSupportedNexoPostMediaMime(null))
+        assertFalse(isSupportedNexoPostMediaMime("  "))
+    }
+
+    @Test
+    fun mergeSelectedPostMedia_appendsUniqueItemsAndReportsCapDrops() {
+        val (firstMerge, dropped1) = mergeSelectedPostMedia(
+            existing = listOf("a", "b", "c"),
+            newlySelected = listOf("b", "d", "e"),
+            maxItems = 10
+        )
+        assertEquals(listOf("a", "b", "c", "d", "e"), firstMerge)
+        assertEquals(0, dropped1)
+
+        val existingNine = (1..9).map { "item-$it" }
+        val (cappedMerge, dropped2) = mergeSelectedPostMedia(
+            existing = existingNine,
+            newlySelected = listOf("item-10", "item-11", "item-12"),
+            maxItems = 10
+        )
+        assertEquals(10, cappedMerge.size)
+        assertEquals("item-10", cappedMerge.last())
+        assertEquals(2, dropped2)
+    }
 }

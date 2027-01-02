@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.GifBox
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -50,6 +49,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -139,6 +139,49 @@ object NexoPostDraftStore {
             .clear()
             .apply()
     }
+}
+
+val NEXO_SUPPORTED_POST_MEDIA_MIMES: Set<String> = setOf(
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "video/mp4"
+)
+
+fun isSupportedNexoPostMediaMime(mimeType: String?): Boolean {
+    return mimeType?.trim()?.lowercase() in NEXO_SUPPORTED_POST_MEDIA_MIMES
+}
+
+fun <T> mergeSelectedPostMedia(
+    existing: List<T>,
+    newlySelected: List<T>,
+    maxItems: Int = 10
+): Pair<List<T>, Int> {
+    if (maxItems <= 0) return emptyList<T>() to newlySelected.size
+    val merged = existing.toMutableList()
+    var droppedCount = 0
+    newlySelected.forEach { item ->
+        if (item !in merged) {
+            if (merged.size < maxItems) {
+                merged += item
+            } else {
+                droppedCount += 1
+            }
+        }
+    }
+    return merged.toList() to droppedCount
+}
+
+fun computeNexoFeedPrecedingItemCount(
+    networkAvailable: Boolean,
+    hasStoriesError: Boolean
+): Int {
+    val offlineBannerCount = if (!networkAvailable) 1 else 0
+    val composerBarCount = 1
+    val storiesTrayCount = 1
+    val storiesErrorCount = if (hasStoriesError) 1 else 0
+    val scopePillsCount = 1
+    return offlineBannerCount + composerBarCount + storiesTrayCount + storiesErrorCount + scopePillsCount
 }
 
 val NexoPostMusicVibes: List<String> = listOf(
@@ -378,7 +421,8 @@ fun NexoFacebookNewPostOverlay(
     onPublish: () -> Unit,
     onSaveDraftAndClose: () -> Unit,
     onDiscardAndClose: () -> Unit,
-    onCloseDirectly: () -> Unit
+    onCloseDirectly: () -> Unit,
+    onPickVideo: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showDraftSheet by remember { mutableStateOf(false) }
@@ -390,6 +434,17 @@ fun NexoFacebookNewPostOverlay(
     var showVisibilityMenu by remember { mutableStateOf(false) }
     var showCustomAudienceDialog by remember { mutableStateOf(false) }
     var locationInput by remember(location) { mutableStateOf(location.orEmpty()) }
+    var backgroundHint by remember(selectedMediaUris.size, draft.length > 280) { mutableStateOf<String?>(null) }
+    val musicTrack = remember(feeling) {
+        feeling?.takeIf { it.startsWith("listening to ", ignoreCase = true) }
+    }
+    val taggedFriendsActive = remember(draft, friends) {
+        friends.any { friend ->
+            val name = listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").trim()
+            val tagToken = friend.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: name
+            tagToken.isNotBlank() && draft.contains(tagToken, ignoreCase = true)
+        }
+    }
 
     val hasUnsaved = hasUnsavedPostComposerContent(
         text = draft,
@@ -521,14 +576,14 @@ fun NexoFacebookNewPostOverlay(
                 ) {
                     ComposerTopFeaturePill(
                         icon = Icons.Default.MusicNote,
-                        label = "Music",
-                        active = false,
+                        label = musicTrack?.removePrefix("listening to ")?.take(18) ?: "Music",
+                        active = musicTrack != null,
                         onClick = { showMusicDialog = true }
                     )
                     ComposerTopFeaturePill(
                         icon = Icons.Default.PersonAddAlt1,
                         label = "Tag/collaborate",
-                        active = false,
+                        active = taggedFriendsActive,
                         onClick = { showTagFriendsDialog = true }
                     )
                     ComposerTopFeaturePill(
@@ -545,6 +600,15 @@ fun NexoFacebookNewPostOverlay(
                         label = feeling?.take(18) ?: "Feeling/activity",
                         active = !feeling.isNullOrBlank(),
                         onClick = { showFeelingDialog = true }
+                    )
+                }
+
+                backgroundHint?.let { hint ->
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -778,13 +842,19 @@ fun NexoFacebookNewPostOverlay(
                     icon = Icons.Default.AddPhotoAlternate,
                     iconTint = Color(0xFF45BD62),
                     label = "Gallery",
-                    onClick = onPickMedia
+                    onClick = {
+                        backgroundHint = null
+                        onPickMedia()
+                    }
                 )
                 ComposerBottomTileCard(
-                    icon = Icons.Default.GifBox,
+                    icon = Icons.Default.Videocam,
                     iconTint = Color(0xFF0EA5E9),
-                    label = "GIF",
-                    onClick = onPickMedia
+                    label = "Video",
+                    onClick = {
+                        backgroundHint = null
+                        onPickVideo?.invoke() ?: onPickMedia()
+                    }
                 )
                 ComposerBottomTileCard(
                     icon = Icons.Default.AutoAwesome,
@@ -792,10 +862,19 @@ fun NexoFacebookNewPostOverlay(
                     label = "Background",
                     rainbowBadge = true,
                     onClick = {
-                        if (selectedMediaUris.isEmpty() && draft.length <= 280) {
-                            showBackgroundPalette = !showBackgroundPalette
-                            if (showBackgroundPalette && backgroundStyle == null) {
-                                onBackgroundStyleChange(NexoPostBackgroundStyles.presets.firstOrNull()?.id)
+                        when {
+                            selectedMediaUris.isNotEmpty() -> {
+                                backgroundHint = "Remove attached photos or videos to use a colored background."
+                            }
+                            draft.length > 280 -> {
+                                backgroundHint = "Background colors are available for posts up to 280 characters."
+                            }
+                            else -> {
+                                backgroundHint = null
+                                showBackgroundPalette = !showBackgroundPalette
+                                if (showBackgroundPalette && backgroundStyle == null) {
+                                    onBackgroundStyleChange(NexoPostBackgroundStyles.presets.firstOrNull()?.id)
+                                }
                             }
                         }
                     }
@@ -1023,7 +1102,17 @@ fun NexoFacebookNewPostOverlay(
             },
             confirmButton = {
                 NexoTextButton(onClick = { showMusicDialog = false }) { Text("Close") }
-            }
+            },
+            dismissButton = if (musicTrack != null) {
+                {
+                    NexoTextButton(
+                        onClick = {
+                            onFeelingChange(null)
+                            showMusicDialog = false
+                        }
+                    ) { Text("Clear") }
+                }
+            } else null
         )
     }
 
@@ -1043,13 +1132,16 @@ fun NexoFacebookNewPostOverlay(
                             val name = listOfNotNull(friend.firstName, friend.lastName).joinToString(" ")
                                 .ifBlank { friend.username ?: "Friend" }
                             val tagToken = friend.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: name
+                            val alreadyTagged = draft.contains(tagToken, ignoreCase = true)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable {
-                                        val appended = if (draft.isBlank()) "$tagToken " else "$draft $tagToken "
-                                        onDraftChange(appended.take(5000))
+                                        if (!alreadyTagged) {
+                                            val appended = if (draft.isBlank()) "$tagToken " else "$draft $tagToken "
+                                            onDraftChange(appended.take(5000))
+                                        }
                                         showTagFriendsDialog = false
                                     }
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1062,11 +1154,19 @@ fun NexoFacebookNewPostOverlay(
                                     rawPhotoPath = friend.profilePhotoUrl,
                                     size = 36.dp
                                 )
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(name, fontWeight = FontWeight.SemiBold)
                                     friend.username?.let {
                                         Text("@$it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                }
+                                if (alreadyTagged) {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = "Tagged",
+                                        tint = NexoFacebookBlue,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }

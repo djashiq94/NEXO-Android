@@ -277,11 +277,12 @@ data class NexoMessageLocationRow(
     @SerialName("created_at") val createdAt: String? = null
 )
 
+@Serializable
 data class NexoPinnedMessageRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String? = null,
-    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_body") val messageBody: String? = null,
     @SerialName("message_created_at") val messageCreatedAt: String,
     @SerialName("pinned_by") val pinnedBy: String,
     @SerialName("pinned_at") val pinnedAt: String
@@ -292,7 +293,7 @@ data class NexoStarredMessageRow(
     @SerialName("message_id") val messageId: String,
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String? = null,
-    @SerialName("message_body") val messageBody: String,
+    @SerialName("message_body") val messageBody: String? = null,
     @SerialName("message_created_at") val messageCreatedAt: String,
     @SerialName("starred_at") val starredAt: String
 )

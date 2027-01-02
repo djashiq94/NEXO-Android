@@ -267,7 +267,30 @@ fun MessagesScreen(
             try {
                 val result = MessagingRepository.startDirectConversation(userId)
                 if (result.success && !result.data.isNullOrBlank()) {
-                    onOpenConversationById(result.data!!)
+                    val conversationId = result.data!!
+                    val friend = friendMembers.firstOrNull { it.userId == userId }
+                    val discover = peopleSearchResults.firstOrNull { it.userId == userId }
+                    val resolvedName = when {
+                        friend != null -> listOfNotNull(friend.firstName, friend.lastName)
+                            .joinToString(" ").ifBlank { friend.username ?: "NEXO member" }
+                        discover != null -> listOfNotNull(discover.firstName, discover.lastName)
+                            .joinToString(" ").ifBlank { discover.username ?: "NEXO member" }
+                        else -> null
+                    }
+                    val resolvedPhoto = friend?.profilePhotoUrl ?: discover?.profilePhotoUrl
+                    if (resolvedName != null) {
+                        onOpenConversation(
+                            NexoConversationSummary(
+                                conversationId = conversationId,
+                                conversationType = "direct",
+                                otherUserId = userId,
+                                otherUserName = resolvedName,
+                                otherUserPhoto = resolvedPhoto
+                            )
+                        )
+                    } else {
+                        onOpenConversationById(conversationId)
+                    }
                 } else {
                     errorMessage = result.error ?: "Conversation could not be opened."
                 }
@@ -1019,33 +1042,48 @@ fun MessagesScreen(
                                         Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                                             NexoPrimaryButton(
                                                 text = "Accept",
+                                                enabled = workingRequestId == null && !isSubmittingRequestReport,
+                                                loading = workingRequestId == request.requestId,
                                                 onClick = {
+                                                    if (workingRequestId != null) return@NexoPrimaryButton
+                                                    workingRequestId = request.requestId
                                                     scope.launch {
-                                                        val response = respondToMessageRequestAction(request.requestId, true)
-                                                        if (response.success) {
-                                                            refreshInbox()
-                                                            onOpenConversation(
-                                                                NexoConversationSummary(
-                                                                    conversationId = request.conversationId,
-                                                                    conversationType = "direct",
-                                                                    otherUserId = request.requesterId,
-                                                                    otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
-                                                                    otherUserPhoto = request.requesterPhotoUrl
+                                                        try {
+                                                            val response = respondToMessageRequestAction(request.requestId, true)
+                                                            if (response.success) {
+                                                                refreshInbox()
+                                                                onOpenConversation(
+                                                                    NexoConversationSummary(
+                                                                        conversationId = request.conversationId,
+                                                                        conversationType = "direct",
+                                                                        otherUserId = request.requesterId,
+                                                                        otherUserName = request.requesterName?.takeIf { it.isNotBlank() } ?: "NEXO member",
+                                                                        otherUserPhoto = request.requesterPhotoUrl
+                                                                    )
                                                                 )
-                                                            )
-                                                        } else {
-                                                            errorMessage = response.error ?: "Unable to accept request."
+                                                            } else {
+                                                                errorMessage = response.error ?: "Unable to accept request."
+                                                            }
+                                                        } finally {
+                                                            workingRequestId = null
                                                         }
                                                     }
                                                 }
                                             )
                                             NexoOutlinedActionButton(
                                                 text = "Decline",
+                                                enabled = workingRequestId == null && !isSubmittingRequestReport,
                                                 onClick = {
+                                                    if (workingRequestId != null) return@NexoOutlinedActionButton
+                                                    workingRequestId = request.requestId
                                                     scope.launch {
-                                                        val response = respondToMessageRequestAction(request.requestId, false)
-                                                        if (response.success) refreshInbox()
-                                                        else errorMessage = response.error ?: "Unable to decline request."
+                                                        try {
+                                                            val response = respondToMessageRequestAction(request.requestId, false)
+                                                            if (response.success) refreshInbox()
+                                                            else errorMessage = response.error ?: "Unable to decline request."
+                                                        } finally {
+                                                            workingRequestId = null
+                                                        }
                                                     }
                                                 }
                                             )
@@ -1626,14 +1664,25 @@ fun MessagesScreen(
                                 onClick = {
                                     creatingConversationFor = friend.userId
                                     scope.launch {
-                                        val result = MessagingRepository.startDirectConversation(friend.userId)
-                                        if (result.success && !result.data.isNullOrBlank()) {
-                                            showNewChatDialog = false
-                                            onOpenConversationById(result.data!!)
-                                        } else {
-                                            errorMessage = result.error ?: "Conversation could not be started."
+                                        try {
+                                            val result = MessagingRepository.startDirectConversation(friend.userId)
+                                            if (result.success && !result.data.isNullOrBlank()) {
+                                                showNewChatDialog = false
+                                                onOpenConversation(
+                                                    NexoConversationSummary(
+                                                        conversationId = result.data!!,
+                                                        conversationType = "direct",
+                                                        otherUserId = friend.userId,
+                                                        otherUserName = name,
+                                                        otherUserPhoto = friend.profilePhotoUrl
+                                                    )
+                                                )
+                                            } else {
+                                                errorMessage = result.error ?: "Conversation could not be started."
+                                            }
+                                        } finally {
+                                            creatingConversationFor = null
                                         }
-                                        creatingConversationFor = null
                                     }
                                 }
                             ) {
@@ -1691,7 +1740,7 @@ fun MessagesScreen(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            callHistoryItems.size.toString() + " recent",
+                            "${visibleCallHistory.size} ${if (showMissedCallsOnly) "missed" else "recent"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

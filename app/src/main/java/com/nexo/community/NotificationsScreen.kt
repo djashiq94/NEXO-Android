@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,7 +116,7 @@ fun NotificationsScreen(
         NotificationsRepository.delete(it)
     },
     loadActorPhotoPage: suspend (String, String) -> String? = { actorId, path ->
-        ProfileRepository.getOtherMemberPhotoSignedUrl(actorId, path)
+        NexoProfilePhotoCache.resolve(actorId, path)
     }
 ) {
     val scope = rememberCoroutineScope()
@@ -131,6 +132,9 @@ fun NotificationsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var isReloadingNotifications by remember { mutableStateOf(false) }
+    var pendingRealtimeReload by remember { mutableStateOf(false) }
+    var friendRequestBusyId by remember { mutableStateOf<String?>(null) }
+    var friendRequestOutcomes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loadMoreError by remember { mutableStateOf<String?>(null) }
     var actionErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -220,7 +224,9 @@ fun NotificationsScreen(
             val key = "$actorId|$path"
             if (!signed.containsKey(key)) {
                 try {
-                    signed[key] = loadActorPhotoPage(actorId, path).orEmpty()
+                    loadActorPhotoPage(actorId, path)
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { signed[key] = it }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -289,7 +295,7 @@ fun NotificationsScreen(
             )
             if (result.success) {
                 val page = result.data.orEmpty()
-                notifications = notifications + page
+                notifications = (notifications + page).distinctBy(NexoNotificationItem::id)
                 pageOffset += page.size
                 hasMore = page.size == pageSize
                 return page.isNotEmpty()
@@ -344,35 +350,49 @@ fun NotificationsScreen(
     }
 
     suspend fun reloadNotifications(preservePosition: Boolean) {
-        if (isReloadingNotifications) return
+        if (isReloadingNotifications) {
+            pendingRealtimeReload = true
+            return
+        }
         isReloadingNotifications = true
+        var firstPass = true
         try {
-            val anchorId = if (preservePosition) savedNotificationAnchorId else null
-            val fallbackIndex = if (preservePosition) savedNotificationFirstVisibleIndex else 0
-            val scrollOffset = if (preservePosition) savedNotificationScrollOffset else 0
-            isRestoringNotificationPosition = preservePosition &&
-                (anchorId != null || fallbackIndex > 0)
+            do {
+                pendingRealtimeReload = false
+                val currentFilterKey = "${userId.orEmpty()}|${selectedCategory.orEmpty()}|${unreadOnly}"
+                val effectivePreserve = if (firstPass) {
+                    preservePosition
+                } else {
+                    lastLoadedNotificationFilterKey == currentFilterKey
+                }
+                firstPass = false
+                val anchorId = if (effectivePreserve) savedNotificationAnchorId else null
+                val fallbackIndex = if (effectivePreserve) savedNotificationFirstVisibleIndex else 0
+                val scrollOffset = if (effectivePreserve) savedNotificationScrollOffset else 0
+                isRestoringNotificationPosition = effectivePreserve &&
+                    (anchorId != null || fallbackIndex > 0)
 
-            if (!preservePosition) {
-                savedNotificationAnchorId = null
-                savedNotificationFirstVisibleIndex = 0
-                savedNotificationScrollOffset = 0
-                // A newly-created LazyListState is already positioned at item 0.
-                // Avoid a cancellable suspend call before the first feed request;
-                // cancellation here used to leave the initial loading skeleton
-                // visible indefinitely without ever entering loadFirstPage().
-                notifications = emptyList()
-            }
-            lastLoadedNotificationFilterKey = notificationFilterKey
+                if (!effectivePreserve) {
+                    savedNotificationAnchorId = null
+                    savedNotificationFirstVisibleIndex = 0
+                    savedNotificationScrollOffset = 0
+                    // A newly-created LazyListState is already positioned at item 0.
+                    // Avoid a cancellable suspend call before the first feed request;
+                    // cancellation here used to leave the initial loading skeleton
+                    // visible indefinitely without ever entering loadFirstPage().
+                    notifications = emptyList()
+                }
+                lastLoadedNotificationFilterKey = currentFilterKey
 
-            loadFirstPage()
-            if (
-                preservePosition &&
-                errorMessage == null &&
-                (anchorId != null || fallbackIndex > 0)
-            ) {
-                restoreNotificationPosition(anchorId, fallbackIndex, scrollOffset)
-            }
+                loadFirstPage()
+                if (
+                    effectivePreserve &&
+                    errorMessage == null &&
+                    (anchorId != null || fallbackIndex > 0)
+                ) {
+                    restoreNotificationPosition(anchorId, fallbackIndex, scrollOffset)
+                }
+            } while (pendingRealtimeReload)
         } finally {
             isRestoringNotificationPosition = false
             isReloadingNotifications = false
@@ -385,9 +405,11 @@ fun NotificationsScreen(
         reloadNotifications(preservePosition = preservePosition)
     }
 
+    val currentNotificationFilterKey by rememberUpdatedState(notificationFilterKey)
+
     // Realtime inserts/updates keep the inbox and unread counter current.
     // A 45-second reconciliation also recovers from missed WebSocket events.
-    LaunchedEffect(userId, selectedCategory, enableRealtime) {
+    LaunchedEffect(userId, enableRealtime) {
         if (!enableRealtime || userId.isNullOrBlank()) return@LaunchedEffect
         val realtimeTraceId = NexoDiagnostics.beginAction("Notifications", "Subscribe inbox realtime")
         NexoDiagnostics.expect(realtimeTraceId, "notification_realtime_subscribed", 15000L)
@@ -401,7 +423,7 @@ fun NotificationsScreen(
         val collector = launch {
             changes.collect {
                 NexoDiagnostics.record("notification_realtime_change_received", "table=member_notifications")
-                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == currentNotificationFilterKey)
             }
         }
         try {
@@ -411,7 +433,7 @@ fun NotificationsScreen(
             realtimeMessage = null
             while (true) {
                 delay(45_000)
-                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == notificationFilterKey)
+                reloadNotifications(preservePosition = lastLoadedNotificationFilterKey == currentNotificationFilterKey)
             }
         } catch (e: CancellationException) {
             throw e
@@ -546,8 +568,6 @@ fun NotificationsScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            var friendRequestBusyId by remember { mutableStateOf<String?>(null) }
-            var friendRequestOutcomes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
             val groupedSections = remember(notifications) {
                 groupNotificationsByTimeBucket(notifications)
             }
