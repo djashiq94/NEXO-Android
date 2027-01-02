@@ -24,7 +24,10 @@ data class NexoNotificationPreferences(
     @SerialName("quiet_hours_enabled") val quietHoursEnabled: Boolean = false,
     @SerialName("quiet_hours_start") val quietHoursStart: String? = null,
     @SerialName("quiet_hours_end") val quietHoursEnd: String? = null,
-    val timezone: String = "Asia/Dhaka"
+    val timezone: String = "Asia/Dhaka",
+    @SerialName("notification_sound") val notificationSound: String = "nexo_notif_sparkle",
+    @SerialName("message_sound") val messageSound: String = "nexo_msg_messenger",
+    @SerialName("call_sound") val callSound: String = "nexo_call_wave"
 )
 
 data class NexoNotificationPreferencesResult(
@@ -144,4 +147,39 @@ object NotificationPreferencesRepository {
                 .decodeAs<NexoNotificationPreferences>()
         }
     }
+
+    suspend fun updateSound(
+        preference: String,
+        soundId: String
+    ): NexoNotificationPreferencesResult {
+        val cleanSound = soundId.trim()
+        if (!NexoSoundCatalog.isValidSoundForColumn(preference, cleanSound)) {
+            return NexoNotificationPreferencesResult(
+                success = false,
+                error = "Unsupported sound selection."
+            )
+        }
+        if (MessagingRepository.currentUserId().isNullOrBlank()) {
+            return NexoNotificationPreferencesResult(
+                success = false,
+                error = "Please sign in again."
+            )
+        }
+
+        return executeNotificationPreferencesRequest(
+            "Your sound preference could not be saved."
+        ) {
+            NexoSupabase.client.postgrest
+                .rpc(
+                    function = "nexo_notifications_update_preferences",
+                    parameters = buildJsonObject {
+                        put("p_preferences", buildJsonObject {
+                            put(preference, cleanSound)
+                        })
+                    }
+                )
+                .decodeAs<NexoNotificationPreferences>()
+        }
+    }
 }
+

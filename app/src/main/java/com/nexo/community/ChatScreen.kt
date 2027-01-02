@@ -58,8 +58,10 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -1325,6 +1327,44 @@ fun ChatScreen(
         }
     }
 
+    fun openCallUiImmediately(action: String, type: String, callId: String? = null) {
+        val diagnosticActionId = callDiagnosticActionId
+        val direction = if (action == "join") NexoCallDirection.INCOMING else NexoCallDirection.OUTGOING
+        if (direction == NexoCallDirection.INCOMING && callId.isNullOrBlank()) {
+            errorMessage = "This call is no longer available."
+            isStartingCall = false
+            return
+        }
+        try {
+            CallDiagnostics.record("call_ui_launch_begin", "Launching native Messenger call UI immediately for call_type=$type action=$action.")
+            NexoSoundEngine.stopCallLoops()
+            incomingCall = null
+            isStartingCall = false
+            isCallUiActive = true
+            activeCallSession = NexoActiveCallSession(
+                conversationId = conversationId,
+                callId = if (direction == NexoCallDirection.INCOMING) callId else null,
+                authToken = null,
+                callType = type,
+                peerUserId = if (isGroupConversation) null else otherUserId,
+                peerName = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName,
+                peerPhotoPath = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl,
+                isGroup = isGroupConversation,
+                direction = direction,
+                initialPeerOnline = null
+            )
+            diagnosticActionId?.let { NexoDiagnostics.received(it, "call_backend_action_completed", "instant_ui_launch=true") }
+        } catch (error: Exception) {
+            val safeDetail = buildNexoCallLaunchFailureDetail(type, error)
+            CallDiagnostics.record("call_ui_launch_failed", safeDetail, error)
+            android.util.Log.e("NEXO_CALL", "Unable to launch RealtimeKit screen. $safeDetail")
+            isStartingCall = false
+            isCallUiActive = false
+            errorMessage = error.message?.takeIf { it.isNotBlank() }
+                ?: "Unable to open the calling screen. Check your camera and microphone permissions."
+        }
+    }
+
     val callPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
@@ -1352,44 +1392,15 @@ fun ChatScreen(
             return@rememberLauncherForActivityResult
         }
 
-        scope.launch {
-            isStartingCall = true
-            errorMessage = null
-            android.util.Log.i("NEXO_CALL", "Starting call after permission approval.")
-            CallDiagnostics.record("call_permission_result", "Permissions granted; action=${pending.action}; call_type=${pending.callType}.")
-            callDiagnosticActionId?.let { NexoDiagnostics.record("permission_result", "action_id=$it; microphone_granted=$microphoneGranted; camera_granted=$cameraGranted") }
-            val result = when (pending.action) {
-                "start" -> CallRepository.startCall(conversationId, pending.callType)
-                "join" -> {
-                    val callId = pending.callId
-                    if (callId.isNullOrBlank()) {
-                        NexoCallResult(success = false, error = "This call is no longer available.")
-                    } else {
-                        CallRepository.joinCall(callId)
-                    }
-                }
-                else -> NexoCallResult(success = false, error = "Unable to continue the call.")
-            }
-            if (result.success) {
-                CallDiagnostics.record("call_backend_action_completed", "action=${pending.action}; success=true; call_type=${result.callType.orEmpty()}.")
-                callDiagnosticActionId?.let { NexoDiagnostics.received(it, "call_backend_action_completed", "success=true") }
-                if (pending.action == "join") incomingCall = null
-                openCallUi(result)
-            } else {
-                CallDiagnostics.record("call_backend_action_failed", "action=${pending.action}; error=${result.error.orEmpty()}")
-                callDiagnosticActionId?.let { NexoDiagnostics.actionResult(it, "failed", "backend_action=${pending.action}") }
-                errorMessage = result.error ?: if (pending.action == "join") {
-                    "Unable to join the call."
-                } else {
-                    "Unable to start the call."
-                }
-            }
-            isStartingCall = false
-        }
+        errorMessage = null
+        android.util.Log.i("NEXO_CALL", "Starting call immediately after permission approval.")
+        CallDiagnostics.record("call_permission_result", "Permissions granted; action=${pending.action}; call_type=${pending.callType}.")
+        callDiagnosticActionId?.let { NexoDiagnostics.record("permission_result", "action_id=$it; microphone_granted=$microphoneGranted; camera_granted=$cameraGranted") }
+        openCallUiImmediately(pending.action, pending.callType, pending.callId)
     }
 
     fun requestCallAccess(action: String, type: String, callId: String? = null) {
-        if (isStartingCall || pendingCallAction != null) return
+        if (isStartingCall || pendingCallAction != null || isCallUiActive) return
         val diagnosticActionId = NexoDiagnostics.beginAction("Chat", "$action $type call")
         callDiagnosticActionId = diagnosticActionId
         NexoDiagnostics.expect(diagnosticActionId, "call_backend_action_completed", 25000L)
@@ -1402,32 +1413,10 @@ fun ChatScreen(
             context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         if (missingPermissions.isEmpty()) {
-            pendingCallAction = PendingCallAction(action, type, callId)
-            // Reuse the same permission-result path for already-granted permissions.
-            scope.launch {
-                isStartingCall = true
-                errorMessage = null
-                android.util.Log.i("NEXO_CALL", "Starting " + type + " call.")
-                CallDiagnostics.record("call_permission_already_granted", "action=$action; call_type=$type.")
-                val result = when (action) {
-                    "start" -> CallRepository.startCall(conversationId, type)
-                    "join" -> callId?.let { CallRepository.joinCall(it) }
-                        ?: NexoCallResult(success = false, error = "This call is no longer available.")
-                    else -> NexoCallResult(success = false, error = "Unable to continue the call.")
-                }
-                pendingCallAction = null
-                if (result.success) {
-                    CallDiagnostics.record("call_backend_action_completed", "action=$action; success=true; call_type=${result.callType.orEmpty()}.")
-                    callDiagnosticActionId?.let { NexoDiagnostics.received(it, "call_backend_action_completed", "success=true") }
-                    if (action == "join") incomingCall = null
-                    openCallUi(result)
-                } else {
-                    CallDiagnostics.record("call_backend_action_failed", "action=$action; error=${result.error.orEmpty()}")
-                    callDiagnosticActionId?.let { NexoDiagnostics.actionResult(it, "failed", "backend_action=$action") }
-                    errorMessage = result.error ?: "Unable to continue the call."
-                }
-                isStartingCall = false
-            }
+            errorMessage = null
+            android.util.Log.i("NEXO_CALL", "Starting $type call immediately.")
+            CallDiagnostics.record("call_permission_already_granted", "action=$action; call_type=$type.")
+            openCallUiImmediately(action, type, callId)
             return
         }
 
@@ -1439,6 +1428,44 @@ fun ChatScreen(
 
     fun startCall(type: String) {
         requestCallAccess(action = "start", type = type)
+    }
+
+    LaunchedEffect(conversationId, isConversationMuted) {
+        NexoCallRuntimeState.setActiveChatConversation(conversationId, isConversationMuted)
+    }
+
+    DisposableEffect(conversationId) {
+        onDispose {
+            NexoCallRuntimeState.clearActiveChatConversation(conversationId)
+        }
+    }
+
+    LaunchedEffect(incomingCall?.id, isCallUiActive) {
+        val pendingIncoming = incomingCall
+        if (pendingIncoming != null) {
+            if (isCallUiActive || (NexoCallRuntimeState.isBusyInCall() && NexoCallRuntimeState.activeCallId() != pendingIncoming.id)) {
+                CallRepository.declineCallInBackground(pendingIncoming.id, reason = "in_another_call")
+                incomingCall = null
+            } else {
+                CallRepository.acknowledgeRingingInBackground(pendingIncoming.id)
+                NexoSoundEngine.startIncomingCallRingtone(context)
+                while (incomingCall?.id == pendingIncoming.id && !isCallUiActive) {
+                    delay(2000L)
+                    val refreshed = CallRepository.loadCallSession(pendingIncoming.id)
+                    if (refreshed == null ||
+                        !refreshed.endedAt.isNullOrBlank() ||
+                        refreshed.status !in listOf("ringing", "active")
+                    ) {
+                        if (incomingCall?.id == pendingIncoming.id) {
+                            incomingCall = null
+                        }
+                        break
+                    }
+                }
+            }
+        } else if (!isCallUiActive) {
+            NexoSoundEngine.stopCallLoops()
+        }
     }
 
     DisposableEffect(lifecycleOwner, conversationId) {
@@ -4612,7 +4639,6 @@ fun ChatScreen(
                 onCallEnded = {
                     activeCallSession = null
                     isCallUiActive = false
-                    CallRepository.endCallInBackground(session.callId)
                 },
                 onCallError = { message ->
                     errorMessage = message
@@ -4967,6 +4993,29 @@ fun ChatScreen(
                             modifier = Modifier.height(56.dp)
                         )
                     }
+                    HorizontalDivider()
+                    var showMessageSoundPickerInChat by rememberSaveable { mutableStateOf(false) }
+                    val currentMsgSoundLabel = NexoSoundCatalog.labelFor(
+                        NexoSoundCategory.MESSAGE,
+                        NexoSoundPreferencesStore.getSelectedSound(context, NexoSoundCategory.MESSAGE)
+                    )
+                    NexoTextButton(
+                        enabled = !isUpdatingMute,
+                        onClick = { showMessageSoundPickerInChat = true }
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Message & call sounds ($currentMsgSoundLabel)")
+                    }
+                    NexoStandaloneSoundPickerDialog(
+                        visible = showMessageSoundPickerInChat,
+                        initialCategory = NexoSoundCategory.MESSAGE,
+                        onDismiss = { showMessageSoundPickerInChat = false }
+                    )
                 }
             },
             confirmButton = {
@@ -6225,34 +6274,28 @@ fun ChatScreen(
     }
     if (incomingCall != null) {
         val call = incomingCall!!
-        NexoAlertDialog(
-            onDismissRequest = { },
-            title = { Text(if (call.callType == "video") "Incoming video call" else "Incoming audio call") },
-            text = {
-                Text(
-                    if (isGroupConversation) "Your group is inviting you to join a call."
-                    else "$otherUserName is calling you."
+        val callerDisplayName = memberNickname.takeIf { it.isNotBlank() } ?: otherUserName
+        val callerPhoto = if (isGroupConversation) null else otherMemberProfile?.profilePhotoUrl
+        NexoMessengerIncomingCallOverlay(
+            callerUserId = if (isGroupConversation) null else otherUserId,
+            callerName = callerDisplayName,
+            callerPhotoPath = callerPhoto,
+            callType = call.callType,
+            isGroup = isGroupConversation,
+            busy = isStartingCall,
+            onAccept = {
+                NexoSoundEngine.stopCallLoops()
+                incomingCall = null
+                requestCallAccess(
+                    action = "join",
+                    type = call.callType,
+                    callId = call.id
                 )
             },
-            confirmButton = {
-                NexoPrimaryButton(
-                    text = "Accept",
-                    onClick = {
-                        requestCallAccess(
-                            action = "join",
-                            type = call.callType,
-                            callId = call.id
-                        )
-                    }
-                )
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = {
-                        incomingCall = null
-                        scope.launch { CallRepository.declineCall(call.id) }
-                    }
-                ) { Text("Decline") }
+            onDecline = {
+                NexoSoundEngine.stopCallLoops()
+                incomingCall = null
+                CallRepository.declineCallInBackground(call.id)
             }
         )
     }

@@ -67,6 +67,20 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             }
         }
 
+        val incomingCallId = if (notificationType == "incoming_call") {
+            message.data["call_id"] ?: message.data["target_id"]
+        } else {
+            null
+        }
+        if (!incomingCallId.isNullOrBlank()) {
+            if (NexoCallRuntimeState.isBusyInCall() && NexoCallRuntimeState.activeCallId() != incomingCallId) {
+                NexoDiagnostics.record("incoming_call_busy_declined", "source=fcm_push")
+                CallRepository.declineCallInBackground(incomingCallId, reason = "in_another_call")
+                return
+            }
+            CallRepository.acknowledgeRingingInBackground(incomingCallId)
+        }
+
         val displayText = resolveNexoPushDisplayText(
             notificationType = notificationType,
             title = message.data["title"] ?: message.notification?.title,
@@ -82,7 +96,9 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             targetId = message.data["target_id"],
             targetType = message.data["target_type"],
             notificationId = message.data["notification_id"],
-            recipientId = recipientId
+            recipientId = recipientId,
+            callId = incomingCallId,
+            callType = message.data["call_type"]
         )
     }
 
@@ -95,7 +111,9 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
         targetId: String?,
         targetType: String?,
         notificationId: String?,
-        recipientId: String?
+        recipientId: String?,
+        callId: String? = null,
+        callType: String? = null
     ) {
         if (
             Build.VERSION.SDK_INT >= 33 &&
@@ -116,10 +134,12 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
-        NexoPushManager.ensureNotificationChannel(this)
+        NexoPushManager.syncNotificationChannels(this)
+        val activeChannelId = NexoPushManager.channelIdForNotificationType(this, eventType)
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            manager.getNotificationChannel(NEXO_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+            (manager.getNotificationChannel(activeChannelId)?.importance == NotificationManager.IMPORTANCE_NONE ||
+                manager.getNotificationChannel(NEXO_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE)
         ) {
             NexoDiagnostics.record("push_display_skipped", "reason=notification_channel_disabled")
             return
@@ -146,6 +166,8 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 targetType?.let { putExtra("target_type", it) }
                 notificationId?.let { putExtra("notification_id", it) }
                 recipientId?.takeIf { it.isNotBlank() }?.let { putExtra("recipient_id", it) }
+                callId?.takeIf { it.isNotBlank() }?.let { putExtra("call_id", it) }
+                callType?.takeIf { it.isNotBlank() }?.let { putExtra("call_type", it) }
             }
 
         val pendingIntent = launchIntent?.let {
@@ -158,17 +180,22 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
             )
         }
 
+        val isIncomingCall = eventType == "incoming_call"
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            android.app.Notification.Builder(this, NEXO_CHANNEL_ID)
+            android.app.Notification.Builder(this, activeChannelId)
                 .setSmallIcon(R.drawable.ic_nexo_notification)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(
                     android.app.Notification.BigTextStyle().bigText(body)
                 )
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(!isIncomingCall)
                 .setAutoCancel(true)
                 .apply {
+                    if (isIncomingCall) {
+                        setCategory(android.app.Notification.CATEGORY_CALL)
+                        setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+                    }
                     if (pendingIntent != null) {
                         setContentIntent(pendingIntent)
                     }
@@ -180,9 +207,18 @@ class NexoFirebaseMessagingService : FirebaseMessagingService() {
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(!isIncomingCall)
                 .setAutoCancel(true)
                 .apply {
+                    val soundCategory = when (eventType) {
+                        "incoming_call" -> NexoSoundCategory.CALL
+                        "message", "group_message", "direct_message" -> NexoSoundCategory.MESSAGE
+                        else -> NexoSoundCategory.NOTIFICATION
+                    }
+                    val soundId = NexoSoundPreferencesStore.getSelectedSound(this@NexoFirebaseMessagingService, soundCategory)
+                    NexoSoundCatalog.resolveSoundUri(this@NexoFirebaseMessagingService, soundCategory, soundId)?.let { uri ->
+                        setSound(uri)
+                    }
                     if (pendingIntent != null) {
                         setContentIntent(pendingIntent)
                     }
@@ -260,6 +296,75 @@ object NexoPushManager {
             )
         }
 
+
+    fun channelIdForNotificationType(context: Context, eventType: String?): String {
+        val cleanType = eventType?.trim()?.lowercase().orEmpty()
+        val category = when (cleanType) {
+            "incoming_call" -> NexoSoundCategory.CALL
+            "message", "group_message", "direct_message" -> NexoSoundCategory.MESSAGE
+            else -> NexoSoundCategory.NOTIFICATION
+        }
+        val soundId = NexoSoundPreferencesStore.getSelectedSound(context, category)
+        return NexoSoundCatalog.channelIdFor(category, soundId)
+    }
+
+    fun syncNotificationChannels(
+        context: Context,
+        preferences: NexoNotificationPreferences? = null
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        ensureNotificationChannel(context)
+        if (preferences != null) {
+            NexoSoundPreferencesStore.syncFromPreferences(context, preferences)
+        }
+        val selections = NexoSoundPreferencesStore.getAllSelections(context)
+        ensureCategorySoundChannel(context, manager, NexoSoundCategory.NOTIFICATION, selections.notificationSound)
+        ensureCategorySoundChannel(context, manager, NexoSoundCategory.MESSAGE, selections.messageSound)
+        ensureCategorySoundChannel(context, manager, NexoSoundCategory.CALL, selections.callSound)
+    }
+
+    private fun ensureCategorySoundChannel(
+        context: Context,
+        manager: NotificationManager,
+        category: NexoSoundCategory,
+        soundId: String
+    ): String {
+        val normalized = NexoSoundCatalog.normalizeSoundId(category, soundId)
+        val channelId = NexoSoundCatalog.channelIdFor(category, normalized)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(channelId) == null) {
+            val soundLabel = NexoSoundCatalog.labelFor(category, normalized)
+            val channel = NotificationChannel(
+                channelId,
+                "${category.title} · $soundLabel",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = category.subtitle
+                val soundUri = NexoSoundCatalog.resolveSoundUri(context, category, normalized)
+                if (soundUri == null) {
+                    setSound(null, null)
+                } else {
+                    val attrs = android.media.AudioAttributes.Builder()
+                        .setUsage(
+                            if (category == NexoSoundCategory.CALL) {
+                                android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+                            } else {
+                                android.media.AudioAttributes.USAGE_NOTIFICATION
+                            }
+                        )
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    setSound(soundUri, attrs)
+                }
+                if (category == NexoSoundCategory.CALL) {
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0L, 450L, 250L, 450L, 250L, 450L)
+                }
+            }
+            manager.createNotificationChannel(channel)
+        }
+        return channelId
+    }
 
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

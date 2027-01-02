@@ -682,7 +682,18 @@ private fun NexoApp(
             filter("recipient_id", FilterOperator.EQ, userId)
         }
         val collector = launch {
-            changes.collect { refreshNotificationBadge() }
+            changes.collect { action ->
+                if (action is PostgresAction.Insert) {
+                    val notifType = action.record["notification_type"]?.toString()?.trim('"')
+                    if (notifType != "incoming_call" && notifType != "message" && notifType != "group_message") {
+                        NexoSoundEngine.playNotificationSound(context)
+                    }
+                }
+                refreshNotificationBadge()
+            }
+        }
+        launch {
+            NexoSoundPreferencesStore.refreshFromBackendIfSignedIn(context)
         }
         try {
             channel.subscribe(blockUntilSubscribed = true)
@@ -741,7 +752,18 @@ private fun NexoApp(
             filter("user_id", FilterOperator.EQ, userId)
         }
         val messageCollector = launch {
-            newMessages.collect { refreshMessageBadge() }
+            newMessages.collect { action ->
+                val senderId = action.record["sender_id"]?.toString()?.trim('"')
+                val msgConversationId = action.record["conversation_id"]?.toString()?.trim('"')
+                if (
+                    !senderId.isNullOrBlank() &&
+                    senderId != userId &&
+                    !NexoCallRuntimeState.shouldSuppressMessageSound(msgConversationId)
+                ) {
+                    NexoSoundEngine.playMessageSound(context)
+                }
+                refreshMessageBadge()
+            }
         }
         val membershipCollector = launch {
             membershipUpdates.collect { refreshMessageBadge() }
@@ -1252,6 +1274,7 @@ private fun NexoApp(
     // Familiar, restrained social-network surfaces: white cards on a soft
     // neutral canvas, with NEXO blue as the primary interaction color.
     NexoTheme(darkMode = dark) {
+        Box(modifier = Modifier.fillMaxSize()) {
 
         when {
 
@@ -2215,7 +2238,12 @@ private fun NexoApp(
                 }
                 }
             }
+            NexoGlobalIncomingCallHost(
+                signedIn = authUiState == AuthUiState.SignedIn,
+                appInForeground = appInForeground
+            )
         }
+    }
 }
 
 @Composable

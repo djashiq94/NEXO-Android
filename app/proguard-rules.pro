@@ -10,3 +10,9 @@
 
 # Optional Reactor BlockHound integration metadata; Reactor is not used by NEXO.
 -dontwarn io.netty.util.internal.Hidden$NettyBlockHoundIntegration
+
+# Keep WebRTC KMP camera switcher and peer connection wrappers intact under R8.
+-keep class com.shepeliev.webrtckmp.** { *; }
+-keep class org.webrtc.** { *; }
+-keep class com.cloudflare.realtimekit.self.** { *; }
+
