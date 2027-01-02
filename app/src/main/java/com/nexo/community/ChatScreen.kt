@@ -760,7 +760,8 @@ fun ChatScreen(
     isBroadcastChannel: Boolean = false,
     onOpenPost: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {},
-    onOpenGroupConversation: (String, String) -> Unit = { _, _ -> }
+    onOpenGroupConversation: (String, String) -> Unit = { _, _ -> },
+    initialDraftText: String? = null
 ) {
     val hasProfileIntro = !isGroupConversation && !isBroadcastChannel && !otherUserId.isNullOrBlank()
     val messages = remember(conversationId) {
@@ -1076,7 +1077,9 @@ fun ChatScreen(
         mutableStateOf(false)
     }
 
-    var messageDraft by remember(conversationId) { mutableStateOf("") }
+    var messageDraft by remember(conversationId, initialDraftText) {
+        mutableStateOf(initialDraftText.orEmpty().take(500))
+    }
     var draftClientMessageId by remember(conversationId) {
         mutableStateOf(UUID.randomUUID().toString())
     }

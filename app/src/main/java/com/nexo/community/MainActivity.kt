@@ -544,6 +544,16 @@ private fun NexoApp(
         mutableStateOf(false)
     }
 
+    var selectedConversationInitialDraft by remember {
+        mutableStateOf<Pair<String, String>?>(null)
+    }
+
+    LaunchedEffect(selectedConversationId) {
+        if (selectedConversationId == null || selectedConversationInitialDraft?.first != selectedConversationId) {
+            selectedConversationInitialDraft = null
+        }
+    }
+
     var openGroupInvitationsFromNotification by remember { mutableStateOf(false) }
     var postNotificationTargetId by remember { mutableStateOf<String?>(null) }
 
@@ -560,6 +570,7 @@ private fun NexoApp(
         selectedConversationOtherUserId = null
         selectedConversationIsGroup = false
         selectedConversationIsChannel = false
+        selectedConversationInitialDraft = null
         openGroupInvitationsFromNotification = false
         postNotificationTargetId = null
         focusDiscoverSearch = false
@@ -840,6 +851,7 @@ private fun NexoApp(
                 otherUserId = selectedConversationOtherUserId,
                 onOpenProfile = { memberUserId ->
                     selectedConversationId = null
+                    selectedConversationInitialDraft = null
                     selectedMemberUserId = memberUserId
                 },
                 onOpenGroupConversation = { groupId, groupTitle ->
@@ -849,16 +861,19 @@ private fun NexoApp(
                     selectedConversationOtherUserId = null
                     selectedConversationIsGroup = true
                     selectedConversationIsChannel = false
+                    selectedConversationInitialDraft = null
                     selected = NexoTab.Messages
                 },
                 isGroupConversation = selectedConversationIsGroup,
                 isBroadcastChannel = selectedConversationIsChannel,
+                initialDraftText = selectedConversationInitialDraft?.takeIf { it.first == conversationId }?.second,
                 onOpenPost = { postId ->
                     selectedConversationId = null
                     selectedConversationUserName = ""
                     selectedConversationOtherUserId = null
                     selectedConversationIsGroup = false
                     selectedConversationIsChannel = false
+                    selectedConversationInitialDraft = null
                     selectedMemberUserId = null
                     postNotificationTargetId = postId
                     selected = NexoTab.Home
@@ -869,6 +884,7 @@ private fun NexoApp(
                     selectedConversationOtherUserId = null
                     selectedConversationIsGroup = false
                     selectedConversationIsChannel = false
+                    selectedConversationInitialDraft = null
                 }
             )
         }
@@ -1818,13 +1834,19 @@ private fun NexoApp(
                                 NexoTab.Marketplace -> {
                                     MarketplaceScreen(
                                         onOpenMemberProfile = { selectedMemberUserId = it },
-                                        onContactSeller = { sellerId, sellerName ->
+                                        onContactSeller = { sellerId, sellerName, initialDraft ->
                                             coroutineScope.launch {
                                                 try {
                                                     val result = MessagingRepository.startDirectConversation(recipientId = sellerId)
                                                     if (result.success && !result.data.isNullOrBlank()) {
                                                         selectedConversationId = result.data
                                                         selectedConversationUserName = sellerName
+                                                        selectedConversationOtherUserId = sellerId
+                                                        selectedConversationIsGroup = false
+                                                        selectedConversationIsChannel = false
+                                                        selectedConversationInitialDraft = initialDraft
+                                                            .takeIf { it.isNotBlank() }
+                                                            ?.let { result.data to it }
                                                     } else {
                                                         selectedMemberUserId = sellerId
                                                     }
