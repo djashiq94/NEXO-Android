@@ -396,3 +396,65 @@ data class NexoStoryArchiveItem(
     @kotlinx.serialization.Transient
     val signedUrl: String? = null
 )
+
+@Serializable
+data class NexoProfileFamilyMember(
+    val name: String = "",
+    val relation: String = "Family"
+)
+
+@Serializable
+data class NexoProfileAboutDetails(
+    @SerialName("user_id")
+    val userId: String? = null,
+    val category: String = "",
+    @SerialName("pinned_detail_keys")
+    val pinnedDetailKeys: List<String> = emptyList(),
+    @SerialName("city_visibility")
+    val cityVisibility: String = "public",
+    @SerialName("hometown_visibility")
+    val hometownVisibility: String = "public",
+    @SerialName("relationship_status")
+    val relationshipStatus: String = "",
+    @SerialName("relationship_partner")
+    val relationshipPartner: String = "",
+    @SerialName("relationship_visibility")
+    val relationshipVisibility: String = "friends",
+    @SerialName("family_members")
+    val familyMembers: List<NexoProfileFamilyMember> = emptyList(),
+    @SerialName("family_visibility")
+    val familyVisibility: String = "friends",
+    @SerialName("gender_visibility")
+    val genderVisibility: String = "only_me",
+    val languages: List<String> = emptyList(),
+    @SerialName("languages_visibility")
+    val languagesVisibility: String = "only_me",
+    val hobbies: List<String> = emptyList(),
+    @SerialName("hobbies_visibility")
+    val hobbiesVisibility: String = "public",
+    @SerialName("interests_music")
+    val interestsMusic: String = "",
+    @SerialName("interests_tv")
+    val interestsTv: String = "",
+    @SerialName("interests_movies")
+    val interestsMovies: String = "",
+    @SerialName("interests_games")
+    val interestsGames: String = "",
+    @SerialName("interests_sports")
+    val interestsSports: String = "",
+    @SerialName("places_lived")
+    val placesLived: String = "",
+    @SerialName("contact_email")
+    val contactEmail: String = "",
+    @SerialName("contact_email_visibility")
+    val contactEmailVisibility: String = "only_me",
+    @SerialName("phone_visibility")
+    val phoneVisibility: String = "only_me",
+    @SerialName("promo_offer_title")
+    val promoOfferTitle: String = "",
+    @SerialName("promo_offer_url")
+    val promoOfferUrl: String? = null,
+    @SerialName("social_handles_visibility")
+    val socialHandlesVisibility: String = "friends"
+)
+

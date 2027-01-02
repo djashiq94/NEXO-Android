@@ -719,12 +719,21 @@ private fun NexoLiveCommentsDialog(
     var loading by remember(stream.streamId) { mutableStateOf(true) }
     var submitting by remember(stream.streamId) { mutableStateOf(false) }
     var errorMessage by remember(stream.streamId) { mutableStateOf<String?>(null) }
+    var actionError by remember(stream.streamId) { mutableStateOf<String?>(null) }
     var draft by rememberSaveable(stream.streamId) { mutableStateOf("") }
+    var sortOrder by remember(stream.streamId) { mutableStateOf(NexoCommentSortOrder.NEWEST) }
+    var viewerDisplayName by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         loading = true
         errorMessage = null
         try {
+            if (viewerDisplayName == null) {
+                viewerDisplayName = runCatching {
+                    val p = ProfileRepository.loadCurrentProfile()
+                    listOf(p.firstName, p.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { p.username }
+                }.getOrNull()
+            }
             LiveVideoRepository.loadComments(stream.streamId)
                 .onSuccess { comments = it }
                 .onFailure { err -> errorMessage = err.message ?: "Live comments could not be loaded." }
@@ -737,109 +746,82 @@ private fun NexoLiveCommentsDialog(
 
     LaunchedEffect(stream.streamId) { reload() }
 
-    NexoAlertDialog(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        title = { Text("Live comments") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (loading) {
-                    NexoLinearProgressIndicator(description = "Loading live comments")
-                }
-                errorMessage?.let { err ->
-                    NexoInlineError(message = err, modifier = Modifier.fillMaxWidth())
-                }
-                if (!loading && comments.isEmpty() && errorMessage == null) {
-                    Text(
-                        text = if (isLive) "No live comments yet. Say hello!" else "No comments were posted during this stream.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    comments.forEach { comment ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = comment.authorName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = comment.body,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-                }
-                if (isLive) {
-                    NexoOutlinedTextField(
-                        value = draft,
-                        onValueChange = { if (it.length <= 500) draft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Add a live comment…") }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            if (isLive) {
-                Button(
-                    enabled = !submitting && draft.isNotBlank(),
-                    onClick = {
-                        if (submitting) return@Button
-                        val validation = validateNexoLiveCommentBody(draft)
-                        if (validation != null) {
-                            errorMessage = validation
-                            return@Button
-                        }
-                        scope.launch {
-                            submitting = true
-                            errorMessage = null
-                            try {
-                                LiveVideoRepository.addComment(stream.streamId, draft)
-                                    .onSuccess {
-                                        draft = ""
-                                        reload()
-                                    }
-                                    .onFailure { err ->
-                                        errorMessage = err.message ?: "Live comment could not be posted."
-                                    }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } finally {
-                                submitting = false
-                            }
-                        }
-                    }
-                ) {
-                    Text(if (submitting) "Sending…" else "Send")
-                }
-            } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-        },
-        dismissButton = if (isLive) {
-            {
-                TextButton(enabled = !submitting, onClick = onDismiss) {
-                    Text("Close")
-                }
-            }
-        } else {
-            null
+    val uiComments = remember(comments, sortOrder, stream.hostUserId) {
+        val mapped = comments.map { c ->
+            NexoCommentUiItem(
+                commentId = c.commentId,
+                authorId = c.authorId,
+                authorName = c.authorName,
+                body = c.body,
+                createdAt = c.createdAt,
+                isPostAuthor = c.authorId == stream.hostUserId,
+                isVerified = false,
+                isFollowingAuthor = true
+            )
         }
+        when (sortOrder) {
+            NexoCommentSortOrder.NEWEST -> mapped.sortedByDescending { it.createdAt.orEmpty() }
+            NexoCommentSortOrder.MOST_RELEVANT,
+            NexoCommentSortOrder.ALL_CHRONOLOGICAL -> mapped.sortedBy { it.createdAt.orEmpty() }
+        }
+    }
+
+    fun sendLiveComment(bodyOverride: String? = null) {
+        if (!isLive || submitting) return
+        val rawBody = bodyOverride ?: draft
+        val validation = validateNexoLiveCommentBody(rawBody)
+        if (validation != null) {
+            actionError = validation
+            return
+        }
+        scope.launch {
+            submitting = true
+            actionError = null
+            try {
+                LiveVideoRepository.addComment(stream.streamId, rawBody)
+                    .onSuccess {
+                        if (bodyOverride == null) draft = ""
+                        reload()
+                    }
+                    .onFailure { err ->
+                        actionError = err.message ?: "Live comment could not be posted."
+                    }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                submitting = false
+            }
+        }
+    }
+
+    NexoFacebookCommentsBottomSheet(
+        postReactionCount = stream.reactionCount,
+        postShareCount = 0L,
+        postTopReactions = listOf("love", "like"),
+        comments = uiComments,
+        sortOrder = sortOrder,
+        onSortOrderChange = { sortOrder = it },
+        isLoading = loading,
+        isLoadingMore = false,
+        hasMoreComments = false,
+        commentsLoadError = errorMessage,
+        olderCommentsLoadError = null,
+        commentActionError = actionError,
+        onRetryLoad = { scope.launch { reload() } },
+        onLoadMore = {},
+        viewerDisplayName = viewerDisplayName,
+        draftText = draft,
+        onDraftChange = { draft = it },
+        replyingTo = null,
+        onStartReply = { item ->
+            if (isLive) draft = prepareReplyDraftPrefix(draft, item.authorName)
+        },
+        onCancelReply = {},
+        onSendComment = { sendLiveComment() },
+        onQuickStickerSend = { emoji -> sendLiveComment(emoji) },
+        isSending = submitting,
+        onToggleReaction = { _, _ -> },
+        canComment = isLive,
+        onDismiss = onDismiss
     )
 }

@@ -127,10 +127,15 @@ data class NexoGroupPostReactionResult(
 data class NexoCommunityGroupComment(
     @SerialName("comment_id") val commentId: String,
     @SerialName("post_id") val postId: String,
+    @SerialName("parent_comment_id") val parentCommentId: String? = null,
     @SerialName("author_id") val authorId: String,
     @SerialName("author_name") val authorName: String = "NEXO member",
     val body: String = "",
-    @SerialName("created_at") val createdAt: String? = null
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("is_own_comment") val isOwnComment: Boolean = false,
+    @SerialName("reaction_count") val reactionCount: Long = 0L,
+    @SerialName("viewer_reaction") val viewerReaction: String? = null,
+    @SerialName("viewer_downvoted") val viewerDownvoted: Boolean = false
 )
 
 object CommunityGroupFeedRepository {
@@ -326,6 +331,104 @@ object CommunityGroupFeedRepository {
         Result.failure(
             IllegalStateException(
                 nexoUserMessage(error.message, "Comments could not be loaded.")
+            )
+        )
+    }
+
+    suspend fun loadCommentsV2(
+        postId: String,
+        limit: Int = 50,
+        offset: Int = 0
+    ): Result<List<NexoCommunityGroupComment>> = try {
+        val rows = NexoSupabase.client.postgrest.rpc(
+            "nexo_group_feed_list_comments_v2",
+            buildJsonObject {
+                put("p_post_id", postId)
+                put("p_limit", limit.coerceIn(1, 100))
+                put("p_offset", offset.coerceAtLeast(0))
+            }
+        ).decodeList<NexoCommunityGroupComment>()
+        Result.success(rows)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Comments could not be loaded.")
+            )
+        )
+    }
+
+    suspend fun addCommentReply(
+        postId: String,
+        parentCommentId: String,
+        body: String
+    ): Result<String> = try {
+        val validationError = validateNexoGroupCommentBody(body)
+        if (validationError != null) {
+            return Result.failure(IllegalArgumentException(validationError))
+        }
+        val id = NexoSupabase.client.postgrest.rpc(
+            "nexo_group_feed_add_comment_reply",
+            buildJsonObject {
+                put("p_post_id", postId)
+                put("p_parent_comment_id", parentCommentId)
+                put("p_body", body.trim())
+            }
+        ).decodeAs<String>()
+        Result.success(id)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Reply could not be posted.")
+            )
+        )
+    }
+
+    suspend fun toggleCommentReaction(
+        commentId: String,
+        reaction: String = "like"
+    ): Result<NexoPostCommentReactionResult> = try {
+        val rows = NexoSupabase.client.postgrest.rpc(
+            "nexo_group_feed_toggle_comment_reaction",
+            buildJsonObject {
+                put("p_comment_id", commentId)
+                put("p_reaction", reaction.trim().lowercase().ifEmpty { "like" })
+            }
+        ).decodeList<NexoPostCommentReactionResult>()
+        val result = rows.firstOrNull()
+            ?: throw IllegalStateException("Could not update comment reaction.")
+        Result.success(result)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Could not update comment reaction.")
+            )
+        )
+    }
+
+    suspend fun toggleCommentDownvote(
+        commentId: String
+    ): Result<NexoCommentDownvoteResult> = try {
+        val rows = NexoSupabase.client.postgrest.rpc(
+            "nexo_group_feed_toggle_comment_downvote",
+            buildJsonObject {
+                put("p_comment_id", commentId)
+            }
+        ).decodeList<NexoCommentDownvoteResult>()
+        val result = rows.firstOrNull()
+            ?: NexoCommentDownvoteResult(commentId = commentId, viewerDownvoted = false)
+        Result.success(result)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(
+            IllegalStateException(
+                nexoUserMessage(error.message, "Could not update comment feedback.")
             )
         )
     }

@@ -62,6 +62,28 @@ data class NexoPostCommentReactionResult(
 )
 
 @Serializable
+data class NexoCommentDownvoteResult(
+    @SerialName("comment_id") val commentId: String,
+    @SerialName("viewer_downvoted") val viewerDownvoted: Boolean = false
+)
+
+@Serializable
+data class NexoCommentSheetExtra(
+    @SerialName("comment_id") val commentId: String,
+    @SerialName("author_verified") val authorVerified: Boolean = false,
+    @SerialName("viewer_following_author") val viewerFollowingAuthor: Boolean = false,
+    @SerialName("viewer_downvoted") val viewerDownvoted: Boolean = false,
+    @SerialName("top_reactions") val topReactions: List<String> = emptyList()
+)
+
+@Serializable
+data class NexoCommentSheetMeta(
+    @SerialName("post_share_count") val postShareCount: Long = 0,
+    @SerialName("post_top_reactions") val postTopReactions: List<String> = emptyList(),
+    @SerialName("comment_extras") val commentExtras: List<NexoCommentSheetExtra> = emptyList()
+)
+
+@Serializable
 data class NexoPostCommentAttachment(
     @SerialName("attachment_id") val attachmentId: String,
     @SerialName("comment_id") val commentId: String,
@@ -1118,6 +1140,43 @@ object PostsRepository {
         } catch (exception: Exception) {
             Result.failure(exception)
         }
+    }
+
+    suspend fun toggleCommentDownvote(
+        commentId: String
+    ): Result<NexoCommentDownvoteResult> = try {
+        requireUserId()
+        val result = NexoSupabase.client.postgrest.rpc(
+            function = "nexo_posts_toggle_comment_downvote",
+            parameters = buildJsonObject {
+                put("p_comment_id", commentId)
+            }
+        ).decodeList<NexoCommentDownvoteResult>().singleOrNull()
+            ?: NexoCommentDownvoteResult(commentId = commentId, viewerDownvoted = false)
+        Result.success(result)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (exception: Exception) {
+        Result.failure(exception)
+    }
+
+    suspend fun loadCommentSheetMeta(
+        postId: String,
+        commentIds: List<String>
+    ): Result<NexoCommentSheetMeta> = try {
+        requireUserId()
+        val meta = NexoSupabase.client.postgrest.rpc(
+            function = "nexo_posts_get_comment_sheet_meta",
+            parameters = buildJsonObject {
+                put("p_post_id", postId)
+                put("p_comment_ids", JsonArray(commentIds.distinct().map { JsonPrimitive(it) }))
+            }
+        ).decodeAs<NexoCommentSheetMeta>()
+        Result.success(meta)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (exception: Exception) {
+        Result.failure(exception)
     }
 
     suspend fun loadComments(postId: String, limit: Int = 50, offset: Int = 0): Result<List<NexoPostComment>> {

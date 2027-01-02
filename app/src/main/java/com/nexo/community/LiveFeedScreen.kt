@@ -1385,9 +1385,12 @@ fun LivePostCard(
     var savingCommentEdit by remember(post.postId) { mutableStateOf(false) }
     var commentToDelete by remember(post.postId) { mutableStateOf<NexoPostComment?>(null) }
     var deletingComment by remember(post.postId) { mutableStateOf(false) }
-    var commentActionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
     var commentReactionMenuId by remember(post.postId) { mutableStateOf<String?>(null) }
     var reactingCommentIds by remember(post.postId) { mutableStateOf(emptySet<String>()) }
+    var downvotingCommentIds by remember(post.postId) { mutableStateOf(emptySet<String>()) }
+    var commentSheetMeta by remember(post.postId) { mutableStateOf<NexoCommentSheetMeta?>(null) }
+    var commentFollowOverrides by remember(post.postId) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var viewerDisplayName by remember { mutableStateOf<String?>(null) }
     var shareDialog by remember(post.postId) { mutableStateOf(false) }
     var shareDestinations by remember(post.postId) { mutableStateOf(emptyList<NexoConversationSummary>()) }
     var shareLoading by remember(post.postId) { mutableStateOf(false) }
@@ -1554,6 +1557,39 @@ fun LivePostCard(
         }
     }
 
+    suspend fun refreshCommentSheetMetadata(currentComments: List<NexoPostComment>) {
+        if (viewerDisplayName == null) {
+            viewerDisplayName = runCatching {
+                val p = ProfileRepository.loadCurrentProfile()
+                listOf(p.firstName, p.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { p.username }
+            }.getOrNull()
+        }
+        val ids = commentIdsNeedingMeta(currentComments)
+        PostsRepository.loadCommentSheetMeta(post.postId, ids).onSuccess { meta ->
+            commentSheetMeta = meta
+        }
+    }
+
+    fun toggleCommentDownvote(commentId: String) {
+        if (commentId in downvotingCommentIds) return
+        downvotingCommentIds = downvotingCommentIds + commentId
+        scope.launch {
+            try {
+                PostsRepository.toggleCommentDownvote(commentId).onSuccess { res ->
+                    val current = commentSheetMeta ?: NexoCommentSheetMeta()
+                    val existingMap = current.commentExtras.associateBy(NexoCommentSheetExtra::commentId).toMutableMap()
+                    val prev = existingMap[commentId] ?: NexoCommentSheetExtra(commentId = commentId)
+                    existingMap[commentId] = prev.copy(viewerDownvoted = res.viewerDownvoted)
+                    commentSheetMeta = current.copy(commentExtras = existingMap.values.toList())
+                }.onFailure { err ->
+                    commentsError = err.message ?: "Could not update comment feedback."
+                }
+            } finally {
+                downvotingCommentIds = downvotingCommentIds - commentId
+            }
+        }
+    }
+
     suspend fun loadInitialComments() {
         if (commentsLoading) return
 
@@ -1570,6 +1606,7 @@ fun LivePostCard(
                 commentHasMore = page.hasMore
                 commentNextCursorCreatedAt = page.nextCursorCreatedAt
                 commentNextCursorId = page.nextCursorCommentId
+                refreshCommentSheetMetadata(page.comments)
             } else {
                 commentsError = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                     ?: "Comments could not be loaded. Please try again."
@@ -1600,10 +1637,12 @@ fun LivePostCard(
                 )
                 if (result.isSuccess) {
                     val page = result.getOrThrow()
-                    comments = (comments + page.comments).distinctBy(NexoPostComment::commentId)
+                    val combined = (comments + page.comments).distinctBy(NexoPostComment::commentId)
+                    comments = combined
                     commentHasMore = page.hasMore
                     commentNextCursorCreatedAt = page.nextCursorCreatedAt
                     commentNextCursorId = page.nextCursorCommentId
+                    refreshCommentSheetMetadata(combined)
                 } else {
                     commentsError = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                         ?: "Older comments could not be loaded. Please try again."
@@ -2655,424 +2694,190 @@ fun LivePostCard(
     }
 
     if (commentDialog) {
-        NexoAlertDialog(
-            onDismissRequest = {
+        var commentSortOrder by remember(post.postId) { mutableStateOf(NexoCommentSortOrder.MOST_RELEVANT) }
+        val sortedComments = remember(comments, commentSortOrder) {
+            sortPostComments(comments, commentSortOrder)
+        }
+        val extrasById = remember(commentSheetMeta) {
+            commentSheetMeta?.commentExtras?.associateBy(NexoCommentSheetExtra::commentId).orEmpty()
+        }
+        val uiComments = remember(sortedComments, extrasById, commentFollowOverrides, post.authorId) {
+            sortedComments.map { comment ->
+                val extra = extrasById[comment.commentId]
+                val isFollowing = commentFollowOverrides[comment.authorId]
+                    ?: extra?.viewerFollowingAuthor
+                    ?: true
+                NexoCommentUiItem(
+                    commentId = comment.commentId,
+                    parentCommentId = comment.parentCommentId,
+                    authorId = comment.authorId,
+                    authorName = comment.authorName,
+                    profilePhotoUrl = comment.profilePhotoUrl,
+                    body = comment.body,
+                    createdAt = comment.createdAt,
+                    isOwnComment = comment.isOwnComment,
+                    isPostAuthor = comment.authorId == post.authorId,
+                    isVerified = extra?.authorVerified == true,
+                    isFollowingAuthor = isFollowing,
+                    reactionCount = comment.reactionCount,
+                    viewerReaction = comment.viewerReaction,
+                    viewerDownvoted = extra?.viewerDownvoted == true,
+                    topReactions = extra?.topReactions.orEmpty(),
+                    attachments = comment.attachments
+                )
+            }
+        }
+        val pendingAttachmentUi = remember(selectedCommentMedia) {
+            selectedCommentMedia.map { media ->
+                NexoCommentPendingAttachmentUi(
+                    fileName = media.fileName,
+                    mimeType = media.mimeType,
+                    model = media.uri
+                )
+            }
+        }
+
+        fun submitFeedComment(bodyOverride: String? = null) {
+            val body = bodyOverride ?: commentDraft
+            if ((body.isBlank() && selectedCommentMedia.isEmpty()) || submittingComment || loadingCommentMedia) {
+                return
+            }
+            scope.launch {
+                submittingComment = true
+                commentsError = null
+                val replyTarget = replyingToComment
+                val uploads = if (bodyOverride != null) emptyList() else selectedCommentMedia.map { media ->
+                    NexoCommentMediaUpload(
+                        fileName = media.fileName,
+                        mimeType = media.mimeType,
+                        bytes = media.bytes
+                    )
+                }
+                val result = onComment(body, replyTarget?.commentId, uploads)
+                if (result.isSuccess) {
+                    if (bodyOverride == null) {
+                        commentDraft = ""
+                        selectedCommentMedia = emptyList()
+                    }
+                    replyingToComment = null
+                    commentNextCursorCreatedAt = null
+                    commentNextCursorId = null
+                    val refreshed = PostsRepository.loadCommentPage(post.postId, limit = 20)
+                    if (refreshed.isSuccess) {
+                        val page = refreshed.getOrThrow()
+                        comments = page.comments
+                        commentHasMore = page.hasMore
+                        commentNextCursorCreatedAt = page.nextCursorCreatedAt
+                        commentNextCursorId = page.nextCursorCommentId
+                        refreshCommentSheetMetadata(page.comments)
+                    } else {
+                        commentsError = refreshed.exceptionOrNull()?.message
+                            ?: "Comment was added, but the list could not refresh."
+                    }
+                } else {
+                    commentsError = result.exceptionOrNull()?.message ?: "Comment could not be added."
+                }
+                submittingComment = false
+            }
+        }
+
+        NexoFacebookCommentsBottomSheet(
+            postReactionCount = post.reactionCount,
+            postShareCount = commentSheetMeta?.postShareCount ?: 0L,
+            postTopReactions = commentSheetMeta?.postTopReactions.orEmpty(),
+            comments = uiComments,
+            sortOrder = commentSortOrder,
+            onSortOrderChange = { commentSortOrder = it },
+            isLoading = commentsLoading,
+            isLoadingMore = commentsLoadingMore,
+            hasMoreComments = commentHasMore,
+            commentsLoadError = if (comments.isEmpty()) commentsError else null,
+            olderCommentsLoadError = null,
+            commentActionError = if (comments.isNotEmpty()) commentsError else null,
+            onRetryLoad = { scope.launch { loadInitialComments() } },
+            onLoadMore = { loadMoreComments() },
+            viewerDisplayName = viewerDisplayName,
+            draftText = commentDraft,
+            onDraftChange = { commentDraft = it },
+            replyingTo = replyingToComment?.let { parent ->
+                uiComments.firstOrNull { it.commentId == parent.commentId }
+            },
+            onStartReply = { item ->
+                val root = item.parentCommentId?.let { rootId ->
+                    comments.firstOrNull { it.commentId == rootId }
+                } ?: comments.firstOrNull { it.commentId == item.commentId }
+                replyingToComment = root
+                commentDraft = prepareReplyDraftPrefix(commentDraft, item.authorName)
+            },
+            onCancelReply = { replyingToComment = null },
+            pendingAttachments = pendingAttachmentUi,
+            loadingMedia = loadingCommentMedia,
+            onAttachMediaClick = {
+                commentMediaPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
+            },
+            onRemovePendingAttachment = { removeIndex ->
+                selectedCommentMedia = selectedCommentMedia.filterIndexed { idx, _ -> idx != removeIndex }
+            },
+            onSendComment = { submitFeedComment() },
+            onQuickStickerSend = { emoji -> submitFeedComment(emoji) },
+            isSending = submittingComment,
+            reactingCommentIds = reactingCommentIds,
+            downvotingCommentIds = downvotingCommentIds,
+            onToggleReaction = { item, reaction -> updateCommentReaction(item.commentId, reaction) },
+            onToggleDownvote = { item -> toggleCommentDownvote(item.commentId) },
+            onFollowAuthor = { authorId ->
+                scope.launch {
+                    commentFollowOverrides = commentFollowOverrides + (authorId to true)
+                    runCatching { ProfileRepository.followUser(authorId) }
+                }
+            },
+            onOpenMemberProfile = { authorId ->
+                if (authorId.isNotBlank()) {
+                    commentDialog = false
+                    onOpenMemberProfile(authorId)
+                }
+            },
+            editingCommentId = editingCommentId,
+            editingDraft = editingCommentDraft,
+            onEditingDraftChange = { editingCommentDraft = it },
+            onStartEdit = { item ->
+                editingCommentId = item.commentId
+                editingCommentDraft = item.body
+            },
+            onCancelEdit = { editingCommentId = null },
+            onSaveEdit = { item ->
+                scope.launch {
+                    savingCommentEdit = true
+                    commentsError = null
+                    val result = onEditComment(item.commentId, editingCommentDraft)
+                    if (result.getOrDefault(false)) {
+                        comments = comments.map { c ->
+                            if (c.commentId == item.commentId) c.copy(body = editingCommentDraft.trim()) else c
+                        }
+                        editingCommentId = null
+                    } else {
+                        commentsError = result.exceptionOrNull()?.message ?: "Comment could not be updated."
+                    }
+                    savingCommentEdit = false
+                }
+            },
+            savingEdit = savingCommentEdit,
+            onDeleteComment = { item ->
+                commentToDelete = comments.firstOrNull { it.commentId == item.commentId }
+            },
+            onReportComment = { item ->
+                commentToReport = comments.firstOrNull { it.commentId == item.commentId }
+                commentDialog = false
+            },
+            canModerateComments = isOwnPost,
+            onDismiss = {
                 if (!submittingComment) {
                     commentDialog = false
                     replyingToComment = null
                     selectedCommentMedia = emptyList()
                 }
-            },
-            title = { Text("Comments (${post.commentCount})") },
-            text = {
-                var commentSortOrder by remember(post.postId) { mutableStateOf(NexoCommentSortOrder.MOST_RELEVANT) }
-                val sortedComments = remember(comments, commentSortOrder) {
-                    sortPostComments(comments, commentSortOrder)
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (comments.size > 1) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            NexoCommentSortOrder.entries.forEach { order ->
-                                FilterChip(
-                                    selected = commentSortOrder == order,
-                                    onClick = { commentSortOrder = order },
-                                    label = { Text(order.label, style = MaterialTheme.typography.labelSmall) }
-                                )
-                            }
-                        }
-                    }
-                    when {
-                        commentsLoading && comments.isEmpty() -> NexoLoadingState(
-                            message = "Loading comments…",
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        commentsError != null && comments.isEmpty() -> NexoErrorState(
-                            message = commentsError.orEmpty(),
-                            onRetry = { scope.launch { loadInitialComments() } },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        comments.isEmpty() -> Text("No comments yet. Start the conversation.")
-                        else -> LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (commentsError != null) {
-                                item(key = "comment-page-error") {
-                                    NexoInlineError(
-                                        commentsError.orEmpty(),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                            items(sortedComments, key = { it.commentId }) { comment ->
-                                Column(
-                                    Modifier.fillMaxWidth().padding(
-                                        start = if (comment.parentCommentId != null) 24.dp else 0.dp
-                                    )
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            comment.authorName.ifBlank { "NEXO member" } +
-                                                (if (comment.isOwnComment) " · You" else ""),
-                                            modifier = Modifier.weight(1f),
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                        Box {
-                                            NexoIconActionButton(
-                                                image = Icons.Default.MoreVert,
-                                                contentDescription = "Comment options",
-                                                onClick = { commentActionMenuId = comment.commentId }
-                                            )
-                                            DropdownMenu(
-                                                expanded = commentActionMenuId == comment.commentId,
-                                                onDismissRequest = { commentActionMenuId = null }
-                                            ) {
-                                                if (comment.isOwnComment) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Edit comment") },
-                                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                                                        onClick = {
-                                                            editingCommentId = comment.commentId
-                                                            editingCommentDraft = comment.body
-                                                            commentActionMenuId = null
-                                                        }
-                                                    )
-                                                }
-                                                if (comment.isOwnComment || isOwnPost) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Delete comment") },
-                                                        leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
-                                                        onClick = {
-                                                            commentToDelete = comment
-                                                            commentActionMenuId = null
-                                                        }
-                                                    )
-                                                }
-                                                if (!comment.isOwnComment) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Report comment") },
-                                                        onClick = {
-                                                            commentToReport = comment
-                                                            commentActionMenuId = null
-                                                            commentDialog = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (editingCommentId == comment.commentId) {
-                                        NexoOutlinedTextField(
-                                            value = editingCommentDraft,
-                                            onValueChange = { editingCommentDraft = it.take(2000) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            minLines = 2,
-                                            maxLines = 4,
-                                            enabled = !savingCommentEdit
-                                        )
-                                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                            NexoTextButton(
-                                                onClick = { editingCommentId = null },
-                                                enabled = !savingCommentEdit
-                                            ) { Text("Cancel") }
-                                            NexoTextButton(
-                                                onClick = {
-                                                    scope.launch {
-                                                        savingCommentEdit = true
-                                                        commentsError = null
-                                                        val result = onEditComment(comment.commentId, editingCommentDraft)
-                                                        if (result.getOrDefault(false)) {
-                                                            comments = comments.map {
-                                                                if (it.commentId == comment.commentId) it.copy(body = editingCommentDraft.trim()) else it
-                                                            }
-                                                            editingCommentId = null
-                                                        } else {
-                                                            commentsError = result.exceptionOrNull()?.message
-                                                                ?: "Comment could not be updated."
-                                                        }
-                                                        savingCommentEdit = false
-                                                    }
-                                                },
-                                                enabled = !savingCommentEdit && editingCommentDraft.isNotBlank() &&
-                                                    editingCommentDraft.trim() != comment.body
-                                            ) {
-                                                if (savingCommentEdit) NexoInlineProgressIndicator(description = "Saving comment edit", size = 15.dp)
-                                                else Text("Save")
-                                            }
-                                        }
-                                    } else {
-                                        val commentAccent = MaterialTheme.colorScheme.primary
-                                        val richCommentBody = remember(comment.body, commentAccent) {
-                                            buildRichSocialAnnotatedString(comment.body, commentAccent)
-                                        }
-                                        Text(richCommentBody, style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                    comment.attachments.forEach { attachment ->
-                                        val mediaUrl = attachment.signedUrl
-                                        if (attachment.mediaType == "image" && !mediaUrl.isNullOrBlank()) {
-                                            SubcomposeAsyncImage(
-                                                model = mediaUrl,
-                                                contentDescription = "Comment attachment: ${attachment.fileName}",
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(max = 220.dp)
-                                                    .clip(RoundedCornerShape(NexoRadii.medium)),
-                                                contentScale = ContentScale.Fit
-                                            )
-                                        } else if (attachment.mediaType == "video" && !mediaUrl.isNullOrBlank()) {
-                                            NexoInlineVideoPreview(
-                                                source = mediaUrl,
-                                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                                contentScale = ContentScale.Fit,
-                                                description = "Comment video: ${attachment.fileName}"
-                                            )
-                                        } else {
-                                            Text(
-                                                "Attachment temporarily unavailable",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        comment.createdAt.replace("T", " ").take(16),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-                                    ) {
-                                        Box {
-                                            val selectedReaction = NexoCommentReactions.find(comment.viewerReaction)
-                                            NexoTextButton(
-                                                onClick = { commentReactionMenuId = comment.commentId },
-                                                enabled = comment.commentId !in reactingCommentIds
-                                            ) {
-                                                Text(
-                                                    selectedReaction?.let { "${it.emoji} ${it.label}" } ?: "React",
-                                                    color = if (selectedReaction != null) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
-                                            }
-                                            NexoReactionPicker(
-                                                visible = commentReactionMenuId == comment.commentId,
-                                                selectedReaction = comment.viewerReaction,
-                                                onDismiss = { commentReactionMenuId = null },
-                                                onSelect = { reaction ->
-                                                    commentReactionMenuId = null
-                                                    updateCommentReaction(comment.commentId, reaction)
-                                                }
-                                            )
-                                        }
-                                        if (comment.reactionCount > 0) {
-                                            Text(
-                                                comment.reactionCount.toString(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Spacer(Modifier.weight(1f))
-                                        if (comment.parentCommentId == null) {
-                                            NexoTextButton(
-                                                onClick = { replyingToComment = comment },
-                                                enabled = !submittingComment
-                                            ) {
-                                                Text("Reply", style = MaterialTheme.typography.labelMedium)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            item(key = "comment-cursor-more") {
-                                if (commentHasMore) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        NexoOutlinedActionButton(
-                                            text = if (commentsLoadingMore) "Loading comments…" else "Load older comments",
-                                            onClick = { loadMoreComments() },
-                                            enabled = !commentsLoadingMore,
-                                            loading = commentsLoadingMore
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    replyingToComment?.let { parent ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Replying to ${parent.authorName.ifBlank { "NEXO member" }}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            NexoTextButton(
-                                onClick = { replyingToComment = null },
-                                enabled = !submittingComment
-                            ) { Text("Cancel") }
-                        }
-                    }
-                    selectedCommentMedia.forEachIndexed { index, media ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
-                        ) {
-                            if (media.mimeType.startsWith("image/")) {
-                                SubcomposeAsyncImage(
-                                    model = media.uri,
-                                    contentDescription = "Selected comment image preview ${index + 1}",
-                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(NexoRadii.small)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.PlayCircleOutline,
-                                    contentDescription = "Selected video ${index + 1}",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                            Text(
-                                media.fileName,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 2,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            NexoIconActionButton(
-                                image = Icons.Default.Close,
-                                contentDescription = "Remove selected comment media ${index + 1}",
-                                onClick = {
-                                    selectedCommentMedia = selectedCommentMedia.filterIndexed { itemIndex, _ ->
-                                        itemIndex != index
-                                    }
-                                },
-                                enabled = !submittingComment && !loadingCommentMedia
-                            )
-                        }
-                    }
-                    NexoOutlinedActionButton(
-                        text = "Attach media (${selectedCommentMedia.size}/${NexoCommentMediaRules.MAX_ATTACHMENTS})",
-                        onClick = {
-                            commentMediaPicker.launch(
-                                PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                                )
-                            )
-                        },
-                        enabled = !submittingComment &&
-                            !loadingCommentMedia &&
-                            selectedCommentMedia.size < NexoCommentMediaRules.MAX_ATTACHMENTS,
-                        leadingIcon = {
-                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                        }
-                    )
-                    Text(
-                        "Up to four photos, GIFs or videos · 25 MB combined",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (loadingCommentMedia) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            NexoInlineProgressIndicator(description = "Preparing comment attachment", size = 16.dp)
-                            Spacer(Modifier.width(NexoSpacing.xs))
-                            Text("Preparing attachment…", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    NexoOutlinedTextField(
-                        value = commentDraft,
-                        onValueChange = { commentDraft = it.take(2000) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(if (replyingToComment == null) "Write a comment…" else "Write a reply…") },
-                        minLines = 2,
-                        maxLines = 4,
-                        enabled = !submittingComment && !loadingCommentMedia
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            "${commentDraft.length}/2000",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (commentDraft.length >= 1900) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                NexoTextButton(
-                    enabled = commentDraft.isNotBlank() && !submittingComment && !loadingCommentMedia,
-                    onClick = {
-                        val body = commentDraft
-                        scope.launch {
-                            submittingComment = true
-                            commentsError = null
-                            val replyTarget = replyingToComment
-                            val uploads = selectedCommentMedia.map { media ->
-                                NexoCommentMediaUpload(
-                                    fileName = media.fileName,
-                                    mimeType = media.mimeType,
-                                    bytes = media.bytes
-                                )
-                            }
-                            val result = onComment(body, replyTarget?.commentId, uploads)
-                            if (result.isSuccess) {
-                                commentDraft = ""
-                                selectedCommentMedia = emptyList()
-                                replyingToComment = null
-                                commentNextCursorCreatedAt = null
-                                commentNextCursorId = null
-                                val refreshed = PostsRepository.loadCommentPage(post.postId, limit = 20)
-                                if (refreshed.isSuccess) {
-                                    val page = refreshed.getOrThrow()
-                                    comments = page.comments
-                                    commentHasMore = page.hasMore
-                                    commentNextCursorCreatedAt = page.nextCursorCreatedAt
-                                    commentNextCursorId = page.nextCursorCommentId
-                                } else {
-                                    commentsError = refreshed.exceptionOrNull()?.message
-                                        ?: "Comment was added, but the list could not refresh."
-                                }
-                            } else {
-                                commentsError = result.exceptionOrNull()?.message ?: "Comment could not be added."
-                            }
-                            submittingComment = false
-                        }
-                    }
-                ) {
-                    if (submittingComment) NexoInlineProgressIndicator(description = "Submitting comment", size = 16.dp)
-                    else Text(if (replyingToComment == null) "Comment" else "Reply")
-                }
-            },
-            dismissButton = {
-                NexoTextButton(
-                    onClick = {
-                        commentDialog = false
-                        replyingToComment = null
-                        selectedCommentMedia = emptyList()
-                    },
-                    enabled = !submittingComment
-                ) { Text("Close") }
             }
         )
     }
