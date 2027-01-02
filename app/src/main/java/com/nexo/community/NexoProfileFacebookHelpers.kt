@@ -133,3 +133,61 @@ fun resolvePrimaryProfileActionMode(preferences: NexoProfilePreferences): String
     preferences.actionButtonLabel.isNotBlank() -> "action_button"
     else -> "standard"
 }
+
+enum class NexoOtherProfileSectionTab(val key: String, val label: String) {
+    ALL("all", "All"),
+    REELS("reels", "Reels"),
+    PHOTOS("photos", "Photos"),
+    VIDEOS("videos", "Videos"),
+    FRIENDS("friends", "Friends"),
+    ABOUT("about", "About")
+}
+
+fun resolveVisibleOtherProfileTabs(canViewFriendList: Boolean): List<NexoOtherProfileSectionTab> =
+    if (canViewFriendList) {
+        NexoOtherProfileSectionTab.entries
+    } else {
+        NexoOtherProfileSectionTab.entries.filterNot { it == NexoOtherProfileSectionTab.FRIENDS }
+    }
+
+/**
+ * Ensures blocked or restricted profiles never display an active green online indicator.
+ */
+fun resolveOtherProfilePresenceDisplay(
+    isBlockedByMe: Boolean,
+    isRestrictedByMe: Boolean,
+    isMemberOnline: Boolean,
+    formattedLastSeen: String
+): Pair<Boolean, String> {
+    if (isBlockedByMe) return false to "Blocked"
+    if (isRestrictedByMe) return false to "Restricted"
+    return if (isMemberOnline) {
+        true to "Online"
+    } else {
+        false to formattedLastSeen.ifBlank { "Last seen unavailable" }
+    }
+}
+
+fun NexoOtherMemberProfile.toDisplayProfile(): NexoProfile = NexoProfile(
+    id = userId,
+    memberId = memberId,
+    username = username.orEmpty(),
+    firstName = firstName.orEmpty(),
+    lastName = lastName.orEmpty(),
+    profilePhotoUrl = profilePhotoUrl,
+    coverPhotoUrl = coverPhotoUrl,
+    bio = bio,
+    city = city,
+    hometown = hometown,
+    accountStatus = "active",
+    emailVerified = false,
+    phoneVerified = false
+)
+
+fun NexoOtherMemberProfile.toDisplayPrivateInfo(): NexoPrivateInfo = NexoPrivateInfo(
+    userId = userId,
+    dateOfBirth = dateOfBirth,
+    education = education,
+    workplace = workplace
+)
+

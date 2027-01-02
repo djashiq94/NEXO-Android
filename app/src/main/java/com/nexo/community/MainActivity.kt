@@ -1758,6 +1758,14 @@ private fun NexoApp(
                                     selectedConversationIsGroup = false
                                     selectedConversationIsChannel = false
                                     selectedMemberUserId = null
+                                },
+                                onOpenMemberProfile = { memberId ->
+                                    selectedMemberUserId = memberId
+                                },
+                                onOpenPost = { postId ->
+                                    selectedMemberUserId = null
+                                    postNotificationTargetId = postId
+                                    selected = NexoTab.Home
                                 }
                             )
 

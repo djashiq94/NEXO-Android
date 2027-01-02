@@ -1,48 +1,100 @@
 package com.nexo.community
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
-import java.net.URL
-import java.util.Locale
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val FbMemberBlue = Color(0xFF0866FF)
+private val FbMemberBlueSoft = Color(0xFFE7F3FF)
+private val FbMemberBlueSoftDark = Color(0xFF263951)
+private val FbMemberOnlineGreen = Color(0xFF31A24C)
 
 internal class NexoOtherMemberProfileTransientState {
     val isActionLoading = mutableStateOf(false)
@@ -66,148 +118,108 @@ internal fun rememberNexoOtherMemberProfileTransientState(
 fun OtherUserProfileScreen(
     userId: String,
     onBack: () -> Unit,
-    onOpenConversation: (String, String) -> Unit = { _, _ -> }
+    onOpenConversation: (String, String) -> Unit = { _, _ -> },
+    onOpenMemberProfile: (String) -> Unit = {},
+    onOpenPost: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+
     var profile by remember(userId) {
         mutableStateOf<NexoOtherMemberProfile?>(null)
     }
-
-    var profilePhoto by remember(userId) {
-        mutableStateOf<Bitmap?>(null)
+    var extendedDetails by remember(userId) {
+        mutableStateOf(NexoProfileExtendedDetails())
+    }
+    var previewFriends by remember(userId) {
+        mutableStateOf<List<NexoFriendListMember>>(emptyList())
     }
 
-    var coverPhoto by remember(userId) {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    var isLoading by remember(userId) {
-        mutableStateOf(true)
-    }
-
+    var isLoading by remember(userId) { mutableStateOf(true) }
     val transientState = rememberNexoOtherMemberProfileTransientState(userId)
     var isActionLoading by transientState.isActionLoading
     var isMessagingLoading by transientState.isMessagingLoading
     var errorMessage by transientState.errorMessage
     var successMessage by transientState.successMessage
 
-    var showMemberFriendsDialog by remember(userId) {
-        mutableStateOf(false)
-    }
-    var memberFriends by remember(userId) {
-        mutableStateOf<List<NexoFriendListMember>>(emptyList())
-    }
-    var memberFriendsLoading by remember(userId) {
-        mutableStateOf(false)
-    }
-    var memberFriendsLoadingMore by remember(userId) {
-        mutableStateOf(false)
-    }
-    var memberFriendsError by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
-    var memberFriendsHasMore by remember(userId) {
-        mutableStateOf(true)
-    }
-    var memberRelationshipListType by rememberSaveable(userId) {
-        mutableStateOf("friends")
-    }
-    var memberFriendsSearchQuery by rememberSaveable(userId) {
-        mutableStateOf("")
-    }
+    var showMemberFriendsDialog by rememberSaveable(userId) { mutableStateOf(false) }
+    var memberFriends by remember(userId) { mutableStateOf<List<NexoFriendListMember>>(emptyList()) }
+    var memberFriendsLoading by remember(userId) { mutableStateOf(false) }
+    var memberFriendsLoadingMore by remember(userId) { mutableStateOf(false) }
+    var memberFriendsError by remember(userId) { mutableStateOf<String?>(null) }
+    var memberFriendsHasMore by remember(userId) { mutableStateOf(true) }
+    var memberRelationshipListType by rememberSaveable(userId) { mutableStateOf("friends") }
+    var memberFriendsSearchQuery by rememberSaveable(userId) { mutableStateOf("") }
 
     var incomingRequestId by transientState.incomingRequestId
     var outgoingRequestId by transientState.outgoingRequestId
-
     var showUnfriendDialog by transientState.showUnfriendDialog
 
-    var isBlockedByMe by remember(userId) {
-        mutableStateOf(false)
-    }
-
-    var isRestrictedByMe by remember(userId) {
-        mutableStateOf(false)
-    }
-
+    var isBlockedByMe by remember(userId) { mutableStateOf(false) }
+    var isRestrictedByMe by remember(userId) { mutableStateOf(false) }
     var showBlockDialog by transientState.showBlockDialog
+    var showOptionsDialog by remember(userId) { mutableStateOf(false) }
+    var showSeeMoreDetailsDialog by remember(userId) { mutableStateOf(false) }
+    var viewerMedia by remember(userId) { mutableStateOf<NexoPostAttachment?>(null) }
 
     var selectedProfileSection by rememberSaveable(userId) {
-        mutableStateOf("posts")
+        mutableStateOf(NexoOtherProfileSectionTab.ALL.key)
+    }
+    var photosFilter by rememberSaveable(userId) {
+        mutableStateOf(NexoProfilePhotosFilter.ALL)
     }
 
-    // Online status and last-seen state
-    var isMemberOnline by remember(userId) {
-        mutableStateOf(false)
-    }
-
-    var lastActiveAt by remember(userId) {
-        mutableStateOf<String?>(null)
-    }
+    var isMemberOnline by remember(userId) { mutableStateOf(false) }
+    var lastActiveAt by remember(userId) { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
 
-    // Convert technical backend errors into safe messages.
-    fun friendlyError(
-        rawMessage: String?,
-        fallback: String
-    ): String {
+    fun friendlyError(rawMessage: String?, fallback: String): String {
         val raw = rawMessage.orEmpty()
         val normalized = raw.lowercase(Locale.ROOT)
-
         return when {
             normalized.contains("not accepting private messages") ||
-            normalized.contains("cannot send private messages") ||
-            normalized.contains("friends only") -> {
+                normalized.contains("cannot send private messages") ||
+                normalized.contains("friends only") -> {
                 "This member isn't accepting private messages from you. You can send a friend request or check back later."
             }
-
-            normalized.contains("recipient") &&
-            normalized.contains("privacy") -> {
+            normalized.contains("recipient") && normalized.contains("privacy") -> {
                 "This member's messaging privacy settings don't allow this conversation."
             }
-
-            normalized.contains("blocked") -> {
-                "This conversation isn't available."
-            }
-
+            normalized.contains("blocked") -> "This conversation isn't available."
             normalized.contains("permission denied") ||
-            normalized.contains("row-level security") ||
-            normalized.contains("unauthorized") ||
-            normalized.contains("forbidden") -> {
+                normalized.contains("row-level security") ||
+                normalized.contains("unauthorized") ||
+                normalized.contains("forbidden") -> {
                 "You don't currently have permission to start this conversation."
             }
-
             normalized.contains("network") ||
-            normalized.contains("timeout") ||
-            normalized.contains("connection") -> {
+                normalized.contains("timeout") ||
+                normalized.contains("connection") -> {
                 "Unable to connect. Please check your internet connection and try again."
             }
-
             normalized.contains("jwt") ||
-            normalized.contains("token") ||
-            normalized.contains("authorization") ||
-            normalized.contains("bearer") ||
-            normalized.contains("http method") ||
-            normalized.contains("headers") ||
-            normalized.contains("postgrest") ||
-            normalized.contains("supabase") ||
-            normalized.contains("https://") ||
-            normalized.contains("http://") -> {
-                fallback
-            }
-
+                normalized.contains("token") ||
+                normalized.contains("authorization") ||
+                normalized.contains("bearer") ||
+                normalized.contains("http method") ||
+                normalized.contains("headers") ||
+                normalized.contains("postgrest") ||
+                normalized.contains("supabase") ||
+                normalized.contains("https://") ||
+                normalized.contains("http://") -> fallback
             raw.isBlank() -> fallback
-
             else -> fallback
         }
     }
-
 
     fun loadMemberFriends(
         refresh: Boolean,
         listType: String = memberRelationshipListType
     ) {
         if (memberFriendsLoading || memberFriendsLoadingMore) return
-
         if (refresh) {
             memberFriendsLoading = true
             memberFriendsError = null
@@ -237,11 +249,7 @@ fun OtherUserProfileScreen(
                 }
 
                 if (result.success) {
-                    memberFriends = if (refresh) {
-                        result.friends
-                    } else {
-                        memberFriends + result.friends
-                    }
+                    memberFriends = if (refresh) result.friends else memberFriends + result.friends
                     memberFriendsHasMore = result.friends.size == 30
                     memberFriendsError = null
                 } else {
@@ -275,9 +283,7 @@ fun OtherUserProfileScreen(
             errorMessage = null
 
             try {
-                val loadedProfile =
-                    ProfileRepository.loadOtherMemberProfile(userId)
-
+                val loadedProfile = ProfileRepository.loadOtherMemberProfile(userId)
                 profile = loadedProfile
 
                 isBlockedByMe = try {
@@ -295,22 +301,13 @@ fun OtherUserProfileScreen(
                     false
                 }
 
-                profilePhoto = null
-                coverPhoto = null
-
                 incomingRequestId = null
                 outgoingRequestId = null
 
                 if (loadedProfile.incomingRequestPending) {
                     try {
-                        val requests =
-                            ProfileRepository.loadIncomingFriendRequests()
-
-                        incomingRequestId = requests
-                            .firstOrNull {
-                                it.senderUserId == userId
-                            }
-                            ?.requestId
+                        val requests = ProfileRepository.loadIncomingFriendRequests()
+                        incomingRequestId = requests.firstOrNull { it.senderUserId == userId }?.requestId
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -320,68 +317,35 @@ fun OtherUserProfileScreen(
 
                 if (loadedProfile.outgoingRequestPending) {
                     try {
-                        outgoingRequestId =
-                            ProfileRepository.getOutgoingFriendRequestId(
-                                receiverId = userId
-                            )
+                        outgoingRequestId = ProfileRepository.getOutgoingFriendRequestId(receiverId = userId)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         outgoingRequestId = null
-                        errorMessage =
-                            "Unable to load the pending friend request."
+                        errorMessage = "Unable to load the pending friend request."
                     }
                 }
 
-                if (loadedProfile.canViewProfileDetails) {
-
-                    loadedProfile.profilePhotoUrl
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { path ->
-                            try {
-                                val signedUrl =
-                                    ProfileRepository.getOtherMemberPhotoSignedUrl(
-                                        memberUserId = userId,
-                                        path = path
-                                    )
-
-                                profilePhoto =
-                                    downloadMemberPhoto(signedUrl)
-
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                profilePhoto = null
-                            }
-                        }
-
-                    loadedProfile.coverPhotoUrl
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { path ->
-                            try {
-                                val signedUrl =
-                                    ProfileRepository.getOtherMemberPhotoSignedUrl(
-                                        memberUserId = userId,
-                                        path = path
-                                    )
-
-                                coverPhoto =
-                                    downloadMemberPhoto(signedUrl)
-
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                coverPhoto = null
-                            }
-                        }
+                extendedDetails = if (loadedProfile.canViewProfileDetails && !isBlockedByMe) {
+                    ProfileRepository.loadExtendedProfileDetails(userId)
+                        .getOrDefault(NexoProfileExtendedDetails())
+                } else {
+                    NexoProfileExtendedDetails()
                 }
 
+                previewFriends = if (loadedProfile.canViewProfileDetails && loadedProfile.canViewFriendList && !isBlockedByMe) {
+                    runCatching {
+                        val res = FriendsRepository.loadMemberFriends(targetUserId = userId, limit = 6, offset = 0)
+                        if (res.success) res.friends else emptyList()
+                    }.getOrElse { emptyList() }
+                } else {
+                    emptyList()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 profile = null
-                errorMessage =
-                    "Unable to load this member's profile. Please try again."
+                errorMessage = "Unable to load this member's profile. Please try again."
             } finally {
                 isLoading = false
             }
@@ -395,31 +359,15 @@ fun OtherUserProfileScreen(
 
     fun openMessageConversation() {
         if (isMessagingLoading || isActionLoading) return
-
         scope.launch {
             isMessagingLoading = true
             errorMessage = null
             successMessage = null
-
             try {
-                val result =
-                    MessagingRepository.startDirectConversation(
-                        recipientId = userId
-                    )
-
+                val result = MessagingRepository.startDirectConversation(recipientId = userId)
                 if (result.success && !result.data.isNullOrBlank()) {
                     val member = profile
-
-                    val otherUserName = listOf(
-                        member?.firstName.orEmpty(),
-                        member?.lastName.orEmpty()
-                    )
-                        .filter { it.isNotBlank() }
-                        .joinToString(" ")
-                        .ifBlank {
-                            member?.username ?: "NEXO Member"
-                        }
-
+                    val otherUserName = fullDisplayName(member?.firstName, member?.lastName, member?.username)
                     val requestResult = MessagingRepository.loadMyMessageRequests()
                     val pendingRequest = requestResult.data.orEmpty().firstOrNull {
                         it.conversationId == result.data && it.direction == "outgoing" && it.status == "pending"
@@ -427,10 +375,7 @@ fun OtherUserProfileScreen(
                     if (pendingRequest != null) {
                         successMessage = "Message request sent. You can chat after this member accepts."
                     } else {
-                        onOpenConversation(
-                            result.data!!,
-                            otherUserName
-                        )
+                        onOpenConversation(result.data, otherUserName)
                     }
                 } else {
                     errorMessage = friendlyError(
@@ -438,7 +383,6 @@ fun OtherUserProfileScreen(
                         "Unable to start this conversation. Please try again later."
                     )
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -454,23 +398,18 @@ fun OtherUserProfileScreen(
 
     fun sendRequest() {
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
-                val result =
-                    ProfileRepository.sendFriendRequest(userId)
-
+                val result = ProfileRepository.sendFriendRequest(userId)
                 if (result.success) {
                     outgoingRequestId = result.requestId
                     refreshAfterAction("Friend request sent.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -484,23 +423,18 @@ fun OtherUserProfileScreen(
     fun cancelRequest() {
         val requestId = outgoingRequestId ?: return
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
-                val result =
-                    ProfileRepository.cancelFriendRequest(requestId)
-
+                val result = ProfileRepository.cancelFriendRequest(requestId)
                 if (result.success) {
                     outgoingRequestId = null
                     refreshAfterAction("Friend request cancelled.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -514,33 +448,22 @@ fun OtherUserProfileScreen(
     fun respondToRequest(accept: Boolean) {
         val requestId = incomingRequestId ?: return
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
                 val result = if (accept) {
                     ProfileRepository.acceptFriendRequest(requestId)
                 } else {
                     ProfileRepository.rejectFriendRequest(requestId)
                 }
-
                 if (result.success) {
                     incomingRequestId = null
-
-                    refreshAfterAction(
-                        if (accept) {
-                            "Friend request accepted."
-                        } else {
-                            "Friend request rejected."
-                        }
-                    )
+                    refreshAfterAction(if (accept) "Friend request accepted." else "Friend request rejected.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -553,22 +476,17 @@ fun OtherUserProfileScreen(
 
     fun followMember() {
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
-                val result =
-                    ProfileRepository.followUser(userId)
-
+                val result = ProfileRepository.followUser(userId)
                 if (result.success) {
                     refreshAfterAction("You are now following this member.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -581,22 +499,17 @@ fun OtherUserProfileScreen(
 
     fun unfollowMember() {
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
-                val result =
-                    ProfileRepository.unfollowUser(userId)
-
+                val result = ProfileRepository.unfollowUser(userId)
                 if (result.success) {
                     refreshAfterAction("You have unfollowed this member.")
                 } else {
                     errorMessage = result.status
                 }
-
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -609,12 +522,10 @@ fun OtherUserProfileScreen(
 
     fun unfriendMember() {
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
                 val result = ProfileRepository.unfriendUser(userId)
                 showUnfriendDialog = false
@@ -634,22 +545,18 @@ fun OtherUserProfileScreen(
         }
     }
 
-
     fun updateMemberBlockStatus(shouldBlock: Boolean) {
         if (isActionLoading) return
-
         scope.launch {
             isActionLoading = true
             errorMessage = null
             successMessage = null
-
             try {
                 val result = if (shouldBlock) {
                     ProfileRepository.blockUser(userId)
                 } else {
                     ProfileRepository.unblockUser(userId)
                 }
-
                 if (result) {
                     isBlockedByMe = shouldBlock
                     if (shouldBlock) {
@@ -715,33 +622,20 @@ fun OtherUserProfileScreen(
         }
     }
 
-    // Load the member profile.
     LaunchedEffect(userId) {
         loadProfile()
     }
 
-    // Observe live online presence and retrieve last-seen
-    // information when the member is offline.
     LaunchedEffect(userId) {
-        // Load last-seen immediately instead of waiting for the first
-        // Realtime presence event to arrive.
         lastActiveAt = PresenceRepository.getLastActive(userId)
-
         try {
             PresenceRepository.observeOnlineStatus(userId).collect { online ->
                 isMemberOnline = online
-
-                lastActiveAt = if (online) {
-                    null
-                } else {
-                    PresenceRepository.getLastActive(userId)
-                }
+                lastActiveAt = if (online) null else PresenceRepository.getLastActive(userId)
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            // Realtime can fail independently of the last-seen RPC.
-            // Keep the timestamp visible when the privacy rules allow it.
+        } catch (_: Exception) {
             isMemberOnline = false
             lastActiveAt = PresenceRepository.getLastActive(userId)
         }
@@ -751,45 +645,36 @@ fun OtherUserProfileScreen(
         onBack()
     }
 
+    val surfaceBg = MaterialTheme.colorScheme.surface
+    val dark = isSystemInDarkTheme()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .nexoResponsiveWidth(maxWidth = 1080.dp)
     ) {
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NexoIconActionButton(
-                image = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                onClick = onBack
-            )
-
-            NexoHeadingText(
-                "Member Profile",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            NexoIconActionButton(
-                image = Icons.Default.Refresh,
-                contentDescription = "Refresh profile",
-                onClick = { loadProfile() },
-                enabled = !isLoading
-            )
-        }
-
         when {
-
             isLoading && profile == null -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(surfaceBg)
+                        .statusBarsPadding()
+                        .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexoIconActionButton(
+                        image = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack
+                    )
+                    NexoHeadingText(
+                        "Member Profile",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 NexoLoadingState(
                     message = "Loading member profile…",
                     modifier = Modifier.fillMaxSize()
@@ -797,6 +682,32 @@ fun OtherUserProfileScreen(
             }
 
             profile == null -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(surfaceBg)
+                        .statusBarsPadding()
+                        .padding(horizontal = NexoSpacing.xs, vertical = NexoSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexoIconActionButton(
+                        image = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack
+                    )
+                    NexoHeadingText(
+                        "Member Profile",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.weight(1f))
+                    NexoIconActionButton(
+                        image = Icons.Default.Refresh,
+                        contentDescription = "Refresh profile",
+                        onClick = { loadProfile() },
+                        enabled = !isLoading
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -821,395 +732,860 @@ fun OtherUserProfileScreen(
 
             else -> {
                 val member = profile!!
+                val displayName = fullDisplayName(member.firstName, member.lastName, member.username)
+                val visibleCoverPath = if (member.canViewProfileDetails && !isBlockedByMe) member.coverPhotoUrl else null
+                val visibleAvatarPath = if (member.canViewProfileDetails && !isBlockedByMe) member.profilePhotoUrl else null
+                val resolvedCoverUrl = rememberResolvedProfilePhotoUrl(member.userId, visibleCoverPath)
+                val resolvedAvatarUrl = rememberResolvedProfilePhotoUrl(member.userId, visibleAvatarPath)
+                val (effectiveOnline, presenceText) = remember(
+                    isBlockedByMe,
+                    isRestrictedByMe,
+                    isMemberOnline,
+                    lastActiveAt
+                ) {
+                    resolveOtherProfilePresenceDisplay(
+                        isBlockedByMe = isBlockedByMe,
+                        isRestrictedByMe = isRestrictedByMe,
+                        isMemberOnline = isMemberOnline,
+                        formattedLastSeen = formatNexoLastSeen(lastActiveAt)
+                    )
+                }
+                val hasActiveNote = member.canViewProfileDetails &&
+                    !isBlockedByMe &&
+                    isProfileNoteActive(extendedDetails.note)
+                val displayProfile = remember(member) { member.toDisplayProfile() }
+                val displayPrivateInfo = remember(member) { member.toDisplayPrivateInfo() }
+                val experienceInlineEntries = remember(
+                    extendedDetails.experienceItems,
+                    member.workplace,
+                    member.education
+                ) {
+                    buildProfileExperienceInlineEntries(
+                        experienceItems = extendedDetails.experienceItems,
+                        legacyWorkplace = member.workplace,
+                        legacyEducation = member.education
+                    )
+                }
+                val visibleTabs = remember(member.canViewFriendList) {
+                    resolveVisibleOtherProfileTabs(member.canViewFriendList)
+                }
+                val activeTab = visibleTabs.firstOrNull { it.key == selectedProfileSection }
+                    ?: NexoOtherProfileSectionTab.ALL
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                 ) {
-
-                    // Match the signed-in profile's familiar cover/avatar layout.
-                    Box(
+                    // 1. Facebook Cover Photo + Overlapping Avatar + Note + Translucent Top Header
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(222.dp)
+                            .background(surfaceBg)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(190.dp)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF356AE6),
-                                            NexoColors.Purple,
-                                            NexoColors.Teal
+                                .height(276.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(228.dp)
+                                    .align(Alignment.TopCenter)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color(0xFF1D4ED8),
+                                                Color(0xFF2563EB),
+                                                Color(0xFF0F172A)
+                                            )
                                         )
                                     )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            coverPhoto?.let { bitmap ->
-                                Image(
-                                    bitmap = bitmap.asImageBitmap(),
-                                    contentDescription = "Cover photo",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                                    .clickable(
+                                        enabled = !resolvedCoverUrl.isNullOrBlank(),
+                                        onClickLabel = "View cover photo",
+                                        role = Role.Button
+                                    ) {
+                                        resolvedCoverUrl?.let { signed ->
+                                            viewerMedia = NexoPostAttachment(
+                                                attachmentId = "cover-${member.userId}",
+                                                postId = "cover-${member.userId}",
+                                                mediaType = "image",
+                                                mimeType = "image/jpeg",
+                                                storageBucket = "nexo-profile-media",
+                                                storagePath = visibleCoverPath.orEmpty(),
+                                                fileName = "$displayName cover photo",
+                                                fileSizeBytes = 0L,
+                                                sortOrder = 0,
+                                                createdAt = "",
+                                                signedUrl = signed
+                                            )
+                                        }
+                                    }
+                            ) {
+                                if (!resolvedCoverUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = resolvedCoverUrl,
+                                        contentDescription = "Cover photo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(96.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Black.copy(alpha = 0.55f),
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
                                 )
+
+                                // Translucent top overlay header: ←  |  Name  |  Refresh  |  •••
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .statusBarsPadding()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OtherHeroFrostedIconButton(
+                                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        onClick = onBack
+                                    )
+                                    Surface(
+                                        color = Color.Black.copy(alpha = 0.42f),
+                                        shape = CircleShape,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    ) {
+                                        Text(
+                                            text = displayName,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    OtherHeroFrostedIconButton(
+                                        icon = Icons.Default.Refresh,
+                                        contentDescription = "Refresh profile",
+                                        enabled = !isLoading,
+                                        onClick = { loadProfile() }
+                                    )
+                                    OtherHeroFrostedIconButton(
+                                        icon = Icons.Default.MoreHoriz,
+                                        contentDescription = "Profile options",
+                                        onClick = { showOptionsDialog = true }
+                                    )
+                                }
+                            }
+
+                            // Overlapping 118dp circular avatar bottom-left
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 16.dp)
+                                    .size(122.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(118.dp)
+                                        .align(Alignment.Center)
+                                        .clip(CircleShape)
+                                        .background(surfaceBg)
+                                        .padding(4.dp)
+                                        .then(
+                                            if (effectiveOnline) {
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .border(2.5.dp, FbMemberOnlineGreen, CircleShape)
+                                                    .padding(3.dp)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clickable(
+                                            enabled = !resolvedAvatarUrl.isNullOrBlank(),
+                                            onClickLabel = "View profile picture",
+                                            role = Role.Button
+                                        ) {
+                                            resolvedAvatarUrl?.let { signed ->
+                                                viewerMedia = NexoPostAttachment(
+                                                    attachmentId = "avatar-${member.userId}",
+                                                    postId = "avatar-${member.userId}",
+                                                    mediaType = "image",
+                                                    mimeType = "image/jpeg",
+                                                    storageBucket = "nexo-profile-media",
+                                                    storagePath = visibleAvatarPath.orEmpty(),
+                                                    fileName = "$displayName profile picture",
+                                                    fileSizeBytes = 0L,
+                                                    sortOrder = 0,
+                                                    createdAt = "",
+                                                    signedUrl = signed
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    NexoMessengerMemberAvatar(
+                                        userId = member.userId,
+                                        displayName = displayName,
+                                        rawPhotoPath = visibleAvatarPath,
+                                        size = if (effectiveOnline) 104.dp else 110.dp,
+                                        isGroup = false,
+                                        presenceStatus = if (effectiveOnline) NexoPresenceVisualStatus.ACTIVE else null,
+                                        ringBackgroundColor = surfaceBg
+                                    )
+                                }
+                            }
+
+                            // Floating 24h Note bubble overlapping avatar when visible
+                            if (hasActiveNote) {
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 96.dp, bottom = 92.dp, end = 16.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = surfaceBg,
+                                        shadowElevation = 6.dp,
+                                        border = BorderStroke(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        ),
+                                        modifier = Modifier.widthIn(max = 216.dp)
+                                    ) {
+                                        Text(
+                                            text = extendedDetails.note?.noteText.orEmpty(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 18.dp, top = 2.dp)
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(surfaceBg)
+                                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                                    )
+                                }
                             }
                         }
 
-                        Box(
+                        // 2. Identity Block: Name, Verified, Badges, Presence, Stats, Bio, Work/Edu Summary
+                        Column(
                             modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 18.dp)
-                                .size(126.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(5.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 8.dp, bottom = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            if (profilePhoto != null) {
-                                Image(
-                                    bitmap = profilePhoto!!.asImageBitmap(),
-                                    contentDescription = "Profile photo",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                NexoHeadingText(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                            } else {
-                                val initials = listOfNotNull(
-                                    member.firstName?.firstOrNull()?.uppercaseChar(),
-                                    member.lastName?.firstOrNull()?.uppercaseChar()
-                                ).joinToString("").ifBlank { "N" }
+                                if (member.canViewProfileDetails && !isBlockedByMe && extendedDetails.preferences.verifiedBadgeVisible) {
+                                    Icon(
+                                        imageVector = Icons.Default.Verified,
+                                        contentDescription = "Verified profile",
+                                        tint = FbMemberBlue,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                if (!member.canViewProfileDetails) {
+                                    Surface(
+                                        color = if (dark) FbMemberBlueSoftDark else FbMemberBlueSoft,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Lock,
+                                                contentDescription = null,
+                                                tint = if (dark) NexoColors.BrandBlueDark else FbMemberBlue,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "Locked",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (dark) NexoColors.BrandBlueDark else FbMemberBlue
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.horizontalScroll(rememberScrollState())
+                            ) {
+                                member.username?.takeIf { it.isNotBlank() }?.let { handle ->
+                                    Text(
+                                        text = "@$handle",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    initials,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold
+                                    text = "Member #${member.memberId}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (member.isFollowedBy) {
+                                    Surface(
+                                        color = if (dark) FbMemberBlueSoftDark else FbMemberBlueSoft,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Follows you",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (dark) NexoColors.BrandBlueDark else FbMemberBlue,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (member.canViewProfileDetails && !isBlockedByMe && extendedDetails.preferences.proModeEnabled) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Creator",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Live Online Status / Last Seen Row
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (effectiveOnline) FbMemberOnlineGreen
+                                            else MaterialTheme.colorScheme.outline
+                                        )
+                                )
+                                Text(
+                                    text = presenceText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (effectiveOnline) FbMemberOnlineGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Tappable Friends / Followers / Following inline summary
+                            if (member.canViewFriendList && !isBlockedByMe) {
+                                Text(
+                                    text = buildAnnotatedString {
+                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) {
+                                            append(formatCompactProfileCount(member.friendsCount))
+                                        }
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            append(" friends")
+                                        }
+                                        append("  ·  ")
+                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) {
+                                            append(formatCompactProfileCount(member.followersCount))
+                                        }
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            append(" followers")
+                                        }
+                                        append("  ·  ")
+                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) {
+                                            append(formatCompactProfileCount(member.followingCount))
+                                        }
+                                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            append(" following")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.clickable(
+                                        onClickLabel = "View friends and followers",
+                                        role = Role.Button
+                                    ) { openMemberRelationshipList("friends") }
+                                )
+                            }
+
+                            if (member.canViewProfileDetails && !isBlockedByMe) {
+                                member.bio?.takeIf { it.isNotBlank() }?.let { bioText ->
+                                    Text(
+                                        text = bioText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                                experienceInlineEntries.take(2).forEach { (type, org) ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (type == "education") Icons.Default.School else Icons.Default.Work,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = buildAnnotatedString {
+                                                append(if (type == "education") "Studied at " else "Works at ")
+                                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                                                    append(org)
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. Facebook Member Action Row
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            NexoOtherMemberProfileActions(
+                                member = member,
+                                isBlockedByMe = isBlockedByMe,
+                                isRestrictedByMe = isRestrictedByMe,
+                                isActionLoading = isActionLoading,
+                                isMessagingLoading = isMessagingLoading,
+                                hasIncomingRequestId = incomingRequestId != null,
+                                hasOutgoingRequestId = outgoingRequestId != null,
+                                onFriendButton = { showUnfriendDialog = true },
+                                onRespondToRequest = { accept -> respondToRequest(accept) },
+                                onCancelRequest = { cancelRequest() },
+                                onSendFriendRequest = { sendRequest() },
+                                onMessage = { openMessageConversation() },
+                                onToggleFollow = {
+                                    if (member.isFollowing) unfollowMember() else followMember()
+                                },
+                                onToggleBlock = {
+                                    if (isBlockedByMe) updateMemberBlockStatus(false)
+                                    else showBlockDialog = true
+                                },
+                                onToggleRestriction = {
+                                    updateMemberRestrictionStatus(!isRestrictedByMe)
+                                }
+                            )
+
+                            val customUrl = validateHttpProfileUrl(extendedDetails.preferences.actionButtonUrl)
+                            val customLabel = extendedDetails.preferences.actionButtonLabel.trim()
+                            if (member.canViewProfileDetails && !isBlockedByMe && customLabel.isNotBlank() && customUrl != null) {
+                                Spacer(Modifier.height(8.dp))
+                                val pillBg = if (dark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB)
+                                val pillFg = if (dark) Color(0xFFE4E6EB) else Color(0xFF050505)
+                                Surface(
+                                    color = pillBg,
+                                    contentColor = pillFg,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                        .clickable(
+                                            onClickLabel = customLabel,
+                                            role = Role.Button
+                                        ) { runCatching { uriHandler.openUri(customUrl) } }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = customLabel,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (isActionLoading) {
+                                Spacer(Modifier.height(NexoSpacing.sm))
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    NexoInlineProgressIndicator(
+                                        description = "Updating profile relationship",
+                                        size = 24.dp
+                                    )
+                                }
+                            }
+
+                            errorMessage?.let { msg ->
+                                Spacer(Modifier.height(NexoSpacing.sm))
+                                ProfileMessageCard(
+                                    message = msg,
+                                    isError = true,
+                                    onDismiss = { errorMessage = null }
+                                )
+                            }
+
+                            successMessage?.let { msg ->
+                                Spacer(Modifier.height(NexoSpacing.sm))
+                                ProfileMessageCard(
+                                    message = msg,
+                                    isError = false,
+                                    onDismiss = { successMessage = null }
                                 )
                             }
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp)
+                    Spacer(Modifier.height(8.dp))
+
+                    // 4. Privacy-gated Content & Facebook Tabs
+                    NexoMemberProfilePrivacyGate(
+                        canViewProfileDetails = member.canViewProfileDetails
                     ) {
-                        Spacer(Modifier.height(10.dp))
-                        val fullName = listOfNotNull(
-                            member.firstName?.takeIf { it.isNotBlank() },
-                            member.lastName?.takeIf { it.isNotBlank() }
-                        ).joinToString(" ").ifBlank {
-                            member.username ?: "NEXO Member"
-                        }
-
-                        NexoHeadingText(
-                            fullName,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-
-                        member.username?.let {
-                            Text(
-                                "@$it",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            OtherProfileTabsRow(
+                                tabs = visibleTabs,
+                                selectedTab = activeTab,
+                                onSelectTab = { selectedProfileSection = it.key }
                             )
-                        }
 
-                        Text(
-                            "Member ID: ${member.memberId}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                            Spacer(Modifier.height(8.dp))
 
-                        // ONLINE STATUS / LAST SEEN
-                        Spacer(Modifier.height(7.dp))
+                            when (activeTab) {
+                                NexoOtherProfileSectionTab.ALL -> {
+                                    NexoAdaptiveTwoPane(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        primary = {
+                                            NexoFacebookProfileDetailsSection(
+                                                profile = displayProfile,
+                                                privateInfo = displayPrivateInfo,
+                                                privacy = null,
+                                                links = extendedDetails.links,
+                                                experienceItems = extendedDetails.experienceItems,
+                                                onEditProfile = {},
+                                                onOpenSeeMoreDetails = { showSeeMoreDetailsDialog = true },
+                                                onOpenLink = { safeUrl ->
+                                                    runCatching { uriHandler.openUri(safeUrl) }
+                                                },
+                                                onAddOrEditLink = {},
+                                                onAddOrEditExperience = { _, _ -> },
+                                                isOwnProfile = false
+                                            )
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isMemberOnline) {
-                                            Color(0xFF22C55E)
-                                        } else {
-                                            MaterialTheme.colorScheme.outline
+                                            if (member.canViewFriendList) {
+                                                Spacer(Modifier.height(8.dp))
+                                                NexoFacebookProfileFriendsStrip(
+                                                    friends = previewFriends,
+                                                    totalFriendsCount = member.friendsCount ?: 0L,
+                                                    onlineFriendIds = emptySet(),
+                                                    onOpenFriends = { openMemberRelationshipList("friends") },
+                                                    onOpenMemberProfile = onOpenMemberProfile,
+                                                    actionLabel = "See all"
+                                                )
+                                            }
+
+                                            Spacer(Modifier.height(8.dp))
+                                            NexoProfileTimeline(
+                                                memberUserId = member.userId,
+                                                isOwnProfile = false
+                                            )
+                                        },
+                                        secondary = {
+                                            Surface(
+                                                color = surfaceBg,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Box(Modifier.padding(16.dp)) {
+                                                    NexoProfileFeaturedSection(
+                                                        memberUserId = member.userId,
+                                                        isOwnProfile = false
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(8.dp))
                                         }
                                     )
-                            )
-
-                            Spacer(Modifier.width(7.dp))
-
-                            Text(
-                                text = if (isMemberOnline) {
-                                    "Online"
-                                } else {
-                                    formatNexoLastSeen(lastActiveAt)
-                                },
-                                color = if (isMemberOnline) {
-                                    Color(0xFF16A34A)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-
-                        if (member.isFollowedBy) {
-                            Spacer(Modifier.height(5.dp))
-
-                            Text(
-                                "Follows you",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Spacer(Modifier.height(NexoSpacing.md))
-
-                        NexoOtherMemberProfileActions(
-                            member = member,
-                            isBlockedByMe = isBlockedByMe,
-                            isRestrictedByMe = isRestrictedByMe,
-                            isActionLoading = isActionLoading,
-                            isMessagingLoading = isMessagingLoading,
-                            hasIncomingRequestId = incomingRequestId != null,
-                            hasOutgoingRequestId = outgoingRequestId != null,
-                            onFriendButton = { showUnfriendDialog = true },
-                            onRespondToRequest = { accept -> respondToRequest(accept) },
-                            onCancelRequest = { cancelRequest() },
-                            onSendFriendRequest = { sendRequest() },
-                            onMessage = { openMessageConversation() },
-                            onToggleFollow = {
-                                if (member.isFollowing) unfollowMember() else followMember()
-                            },
-                            onToggleBlock = {
-                                if (isBlockedByMe) updateMemberBlockStatus(false)
-                                else showBlockDialog = true
-                            },
-                            onToggleRestriction = {
-                                updateMemberRestrictionStatus(!isRestrictedByMe)
-                            }
-                        )
-
-                        if (isActionLoading) {
-                            Spacer(Modifier.height(NexoSpacing.sm))
-                            NexoInlineProgressIndicator(
-                                description = "Updating profile relationship",
-                                size = 24.dp
-                            )
-                        }
-
-                        if (errorMessage != null) {
-                            Spacer(Modifier.height(NexoSpacing.sm))
-
-                            ProfileMessageCard(
-                                message = errorMessage!!,
-                                isError = true,
-                                onDismiss = {
-                                    errorMessage = null
                                 }
-                            )
-                        }
 
-                        if (successMessage != null) {
-                            Spacer(Modifier.height(NexoSpacing.sm))
-
-                            ProfileMessageCard(
-                                message = successMessage!!,
-                                isError = false,
-                                onDismiss = {
-                                    successMessage = null
-                                }
-                            )
-                        }
-
-                        Spacer(Modifier.height(18.dp))
-
-                        NexoMemberProfilePrivacyGate(
-                            canViewProfileDetails = member.canViewProfileDetails
-                        ) {
-                            if (member.canViewFriendList) {
-                                NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp),
-                                        horizontalArrangement = Arrangement.SpaceEvenly
-                                    ) {
-                                        NexoProfileCount(
-                                            value = member.friendsCount,
-                                            label = "Friends",
-                                            onClick = { openMemberRelationshipList("friends") }
-                                        )
-                                        NexoProfileCount(
-                                            value = member.followersCount,
-                                            label = "Followers",
-                                            onClick = { openMemberRelationshipList("followers") }
-                                        )
-                                        NexoProfileCount(
-                                            value = member.followingCount,
-                                            label = "Following",
-                                            onClick = { openMemberRelationshipList("following") }
+                                NexoOtherProfileSectionTab.REELS -> {
+                                    Surface(color = surfaceBg, modifier = Modifier.fillMaxWidth()) {
+                                        NexoProfileReelsSection(
+                                            memberUserId = member.userId,
+                                            isOwnProfile = false,
+                                            onOpenMemberProfile = onOpenMemberProfile,
+                                            onOpenPost = onOpenPost
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(14.dp))
-                            }
 
-                            NexoAdaptiveTwoPane(
-                                modifier = Modifier.fillMaxWidth(),
-                                primary = {
-                            val profileSections = buildList {
-                                add("posts" to "Posts")
-                                add("photos" to "Photos")
-                                add("videos" to "Videos")
-                                add("reels" to "Reels")
-                                add("albums" to "Albums")
-                                if (member.canViewFriendList) add("friends" to "Friends")
-                                add("about" to "About")
-                            }
-                            val activeProfileSection =
-                                if (selectedProfileSection == "friends" && !member.canViewFriendList) "posts"
-                                else selectedProfileSection
-                            ScrollableTabRow(
-                                selectedTabIndex = profileSections.indexOfFirst {
-                                    it.first == activeProfileSection
-                                }.coerceAtLeast(0),
-                                edgePadding = 0.dp
-                            ) {
-                                profileSections.forEach { (section, label) ->
-                                    Tab(
-                                        selected = activeProfileSection == section,
-                                        onClick = { selectedProfileSection = section },
-                                        text = { Text(label) }
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(14.dp))
-
-                            when (activeProfileSection) {
-                                "posts" -> NexoProfileTimeline(
-                                    memberUserId = member.userId,
-                                    isOwnProfile = false
-                                )
-                                "photos" -> NexoProfileMediaGallery(
-                                    memberUserId = member.userId,
-                                    isOwnProfile = false,
-                                    mediaTypeFilter = "image"
-                                )
-                                "videos" -> NexoProfileMediaGallery(
-                                    memberUserId = member.userId,
-                                    isOwnProfile = false,
-                                    mediaTypeFilter = "video"
-                                )
-                                "reels" -> NexoProfileReelsSection(
-                                    memberUserId = member.userId,
-                                    isOwnProfile = false
-                                )
-                                "albums" -> NexoProfileAlbumsScreen(
-                                    memberUserId = member.userId,
-                                    isOwnProfile = false
-                                )
-                                "friends" -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
-                                    ) {
-                                        NexoHeadingText(
-                                            "Friends",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            "View this member's friends and shared connections. This section is shown only when their friend-list privacy settings allow it.",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            "${member.friendsCount ?: 0} friends",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        NexoPrimaryButton(
-                                            text = "View friends",
-                                            onClick = { openMemberRelationshipList("friends") },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                                else -> NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                                    Column(modifier = Modifier.padding(NexoSpacing.md)) {
-                                        NexoHeadingText(
-                                            "About",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Spacer(Modifier.height(NexoSpacing.sm))
-                                        if (!member.bio.isNullOrBlank()) {
-                                            ProfileDetailRow("Bio", member.bio)
-                                        }
-                                        if (!member.city.isNullOrBlank()) {
-                                            ProfileDetailRow("Current city", member.city)
-                                        }
-                                        if (!member.hometown.isNullOrBlank()) {
-                                            ProfileDetailRow("Hometown", member.hometown)
-                                        }
-                                        if (!member.workplace.isNullOrBlank()) {
-                                            ProfileDetailRow("Workplace", member.workplace)
-                                        }
-                                        if (!member.education.isNullOrBlank()) {
-                                            ProfileDetailRow("Education", member.education)
-                                        }
-                                        if (!member.dateOfBirth.isNullOrBlank()) {
-                                            ProfileDetailRow("Date of birth", member.dateOfBirth)
-                                        }
-                                        if (!member.canViewProfileDetails) {
-                                            Text(
-                                                "This member's profile details are hidden by their privacy settings.",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        } else if (
-                                            member.bio.isNullOrBlank() &&
-                                            member.city.isNullOrBlank() &&
-                                            member.hometown.isNullOrBlank() &&
-                                            member.workplace.isNullOrBlank() &&
-                                            member.education.isNullOrBlank() &&
-                                            member.dateOfBirth.isNullOrBlank()
-                                        ) {
-                                            Text(
-                                                "This member hasn't added any additional profile information yet.",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                                },
-                                secondary = {
-                                    NexoProfileFeaturedSection(
-                                        memberUserId = member.userId,
+                                NexoOtherProfileSectionTab.PHOTOS -> {
+                                    NexoFacebookProfilePhotosTab(
+                                        userId = member.userId,
+                                        profile = displayProfile,
+                                        selectedFilter = photosFilter,
+                                        onSelectFilter = { photosFilter = it },
+                                        onEditProfilePhoto = {},
+                                        onEditCoverPhoto = {},
                                         isOwnProfile = false
                                     )
-                                    Spacer(Modifier.height(14.dp))
                                 }
-                            )
-                        Spacer(Modifier.height(30.dp))
+
+                                NexoOtherProfileSectionTab.VIDEOS -> {
+                                    Surface(color = surfaceBg, modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Text(
+                                                text = "Videos",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            NexoProfileMediaGallery(
+                                                memberUserId = member.userId,
+                                                isOwnProfile = false,
+                                                mediaTypeFilter = "video"
+                                            )
+                                        }
+                                    }
+                                }
+
+                                NexoOtherProfileSectionTab.FRIENDS -> {
+                                    Surface(color = surfaceBg, modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            NexoHeadingText(
+                                                "Connections",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                "Explore ${displayName}'s friends, followers, and following lists according to their privacy settings.",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceEvenly
+                                            ) {
+                                                NexoProfileCount(
+                                                    value = member.friendsCount,
+                                                    label = "Friends",
+                                                    onClick = { openMemberRelationshipList("friends") }
+                                                )
+                                                NexoProfileCount(
+                                                    value = member.followersCount,
+                                                    label = "Followers",
+                                                    onClick = { openMemberRelationshipList("followers") }
+                                                )
+                                                NexoProfileCount(
+                                                    value = member.followingCount,
+                                                    label = "Following",
+                                                    onClick = { openMemberRelationshipList("following") }
+                                                )
+                                            }
+                                            if (previewFriends.isNotEmpty()) {
+                                                NexoFacebookProfileFriendsStrip(
+                                                    friends = previewFriends,
+                                                    totalFriendsCount = member.friendsCount ?: 0L,
+                                                    onlineFriendIds = emptySet(),
+                                                    onOpenFriends = { openMemberRelationshipList("friends") },
+                                                    onOpenMemberProfile = onOpenMemberProfile,
+                                                    actionLabel = "See all"
+                                                )
+                                            } else {
+                                                NexoPrimaryButton(
+                                                    text = "View friends",
+                                                    onClick = { openMemberRelationshipList("friends") },
+                                                    containerColor = FbMemberBlue,
+                                                    contentColor = Color.White,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                NexoOtherProfileSectionTab.ABOUT -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        NexoFacebookProfileDetailsSection(
+                                            profile = displayProfile,
+                                            privateInfo = displayPrivateInfo,
+                                            privacy = null,
+                                            links = extendedDetails.links,
+                                            experienceItems = extendedDetails.experienceItems,
+                                            onEditProfile = {},
+                                            onOpenSeeMoreDetails = { showSeeMoreDetailsDialog = true },
+                                            onOpenLink = { safeUrl ->
+                                                runCatching { uriHandler.openUri(safeUrl) }
+                                            },
+                                            onAddOrEditLink = {},
+                                            onAddOrEditExperience = { _, _ -> },
+                                            isOwnProfile = false
+                                        )
+
+                                        Surface(color = surfaceBg, modifier = Modifier.fillMaxWidth()) {
+                                            Column(
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Member transparency",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                ProfileDetailRow("Member ID", "#${member.memberId}")
+                                                member.username?.takeIf { it.isNotBlank() }?.let { handle ->
+                                                    ProfileDetailRow("Username", "@$handle")
+                                                }
+                                                member.bio?.takeIf { it.isNotBlank() }?.let { bio ->
+                                                    ProfileDetailRow("Bio", bio)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(30.dp))
+                        }
                     }
                 }
             }
         }
     }
 
+    if (showOptionsDialog && profile != null) {
+        val member = profile!!
+        val memberName = fullDisplayName(member.firstName, member.lastName, member.username)
+        val shareUrl = buildNexoProfileShareUrl(member.username, member.userId)
+        NexoAlertDialog(
+            onDismissRequest = { showOptionsDialog = false },
+            title = { Text("$memberName's profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ProfileOptionDialogItem(
+                        icon = Icons.Default.ContentCopy,
+                        label = "Copy profile link"
+                    ) {
+                        clipboardManager.setText(AnnotatedString(shareUrl))
+                        showOptionsDialog = false
+                        successMessage = "Profile link copied to clipboard."
+                    }
+                    ProfileOptionDialogItem(
+                        icon = Icons.Default.Share,
+                        label = "Share profile"
+                    ) {
+                        showOptionsDialog = false
+                        runCatching {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "$memberName on NEXO: $shareUrl")
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Share profile"))
+                        }
+                    }
+                    if (member.canViewFriendList && !isBlockedByMe) {
+                        ProfileOptionDialogItem(
+                            icon = Icons.Default.People,
+                            label = "View friends & followers"
+                        ) {
+                            showOptionsDialog = false
+                            openMemberRelationshipList("friends")
+                        }
+                    }
+                    HorizontalDivider()
+                    ProfileOptionDialogItem(
+                        icon = Icons.Default.Shield,
+                        label = if (isRestrictedByMe) "Remove restriction" else "Restrict profile",
+                        enabled = !isBlockedByMe && !isActionLoading
+                    ) {
+                        showOptionsDialog = false
+                        updateMemberRestrictionStatus(!isRestrictedByMe)
+                    }
+                    ProfileOptionDialogItem(
+                        icon = Icons.Default.Block,
+                        label = if (isBlockedByMe) "Unblock member" else "Block member",
+                        destructive = !isBlockedByMe,
+                        enabled = !isActionLoading
+                    ) {
+                        showOptionsDialog = false
+                        if (isBlockedByMe) updateMemberBlockStatus(false)
+                        else showBlockDialog = true
+                    }
+                }
+            },
+            confirmButton = {
+                NexoTextButton(onClick = { showOptionsDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showSeeMoreDetailsDialog && profile != null) {
+        val member = profile!!
+        NexoProfileSeeMoreDetailsDialog(
+            profile = member.toDisplayProfile(),
+            privateInfo = member.toDisplayPrivateInfo(),
+            links = extendedDetails.links,
+            experienceItems = extendedDetails.experienceItems,
+            onEditProfile = {},
+            onDismiss = { showSeeMoreDetailsDialog = false },
+            isOwnProfile = false
+        )
+    }
+
+    viewerMedia?.let { media ->
+        NexoMediaViewer(media = media, onDismiss = { viewerMedia = null })
+    }
 
     if (showMemberFriendsDialog) {
         NexoMemberRelationshipListDialog(
@@ -1234,13 +1610,7 @@ fun OtherUserProfileScreen(
     }
 
     if (showUnfriendDialog) {
-        val memberName = listOfNotNull(
-            profile?.firstName?.takeIf { it.isNotBlank() },
-            profile?.lastName?.takeIf { it.isNotBlank() }
-        ).joinToString(" ").ifBlank {
-            profile?.username ?: "this member"
-        }
-
+        val memberName = memberNameForRelationshipDialog(profile)
         NexoConfirmationDialog(
             visible = true,
             onDismiss = { if (!isActionLoading) showUnfriendDialog = false },
@@ -1254,15 +1624,8 @@ fun OtherUserProfileScreen(
         )
     }
 
-
     if (showBlockDialog) {
-        val memberName = listOfNotNull(
-            profile?.firstName?.takeIf { it.isNotBlank() },
-            profile?.lastName?.takeIf { it.isNotBlank() }
-        ).joinToString(" ").ifBlank {
-            profile?.username ?: "this member"
-        }
-
+        val memberName = memberNameForRelationshipDialog(profile)
         NexoConfirmationDialog(
             visible = true,
             onDismiss = { if (!isActionLoading) showBlockDialog = false },
@@ -1277,14 +1640,135 @@ fun OtherUserProfileScreen(
             onConfirm = { updateMemberBlockStatus(true) }
         )
     }
+}
+
+@Composable
+private fun OtherHeroFrostedIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = Color.Black.copy(alpha = 0.42f),
+        shape = CircleShape,
+        modifier = Modifier
+            .size(38.dp)
+            .clickable(
+                enabled = enabled,
+                onClickLabel = contentDescription,
+                role = Role.Button,
+                onClick = onClick
+            )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun OtherProfileTabsRow(
+    tabs: List<NexoOtherProfileSectionTab>,
+    selectedTab: NexoOtherProfileSectionTab,
+    onSelectTab: (NexoOtherProfileSectionTab) -> Unit
+) {
+    val dark = isSystemInDarkTheme()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val isSelected = tab == selectedTab
+                val bg = when {
+                    isSelected && dark -> FbMemberBlueSoftDark
+                    isSelected -> FbMemberBlueSoft
+                    else -> Color.Transparent
+                }
+                val fg = when {
+                    isSelected && dark -> NexoColors.BrandBlueDark
+                    isSelected -> FbMemberBlue
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(
+                    color = bg,
+                    contentColor = fg,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            onClickLabel = "Show ${tab.label} tab",
+                            role = Role.Tab,
+                            onClick = { onSelectTab(tab) }
+                        )
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    }
+}
+
+@Composable
+private fun ProfileOptionDialogItem(
+    icon: ImageVector,
+    label: String,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val tint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        destructive -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(
+                enabled = enabled,
+                onClickLabel = label,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = tint
+        )
     }
 }
 
 private fun formatNexoLastSeen(timestamp: String?): String {
-    if (timestamp.isNullOrBlank()) {
-        return "Last seen unavailable"
-    }
-
+    if (timestamp.isNullOrBlank()) return "Last seen unavailable"
     return try {
         val instant = try {
             Instant.parse(timestamp)
@@ -1293,16 +1777,8 @@ private fun formatNexoLastSeen(timestamp: String?): String {
         } catch (_: Exception) {
             java.time.OffsetDateTime.parse(timestamp).toInstant()
         }
-
-        val formatter = DateTimeFormatter.ofPattern(
-            "dd MMM yyyy, hh:mm a",
-            Locale.getDefault()
-        )
-
-        "Last seen " + instant
-            .atZone(ZoneId.systemDefault())
-            .format(formatter)
-
+        val formatter = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", Locale.getDefault())
+        "Last seen " + instant.atZone(ZoneId.systemDefault()).format(formatter)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
@@ -1310,29 +1786,13 @@ private fun formatNexoLastSeen(timestamp: String?): String {
     }
 }
 
-private suspend fun downloadMemberPhoto(
-    signedUrl: String
-): Bitmap? {
-    return withContext(Dispatchers.IO) {
-        try {
-            URL(signedUrl).openStream().use { stream ->
-                BitmapFactory.decodeStream(stream)
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-    }
-}
-
-
-
 @Composable
 internal fun NexoMemberProfileRoute(
     userId: String?,
     onBack: () -> Unit,
     onOpenConversation: (String, String) -> Unit,
+    onOpenMemberProfile: (String) -> Unit = {},
+    onOpenPost: (String) -> Unit = {},
     profileContent: @Composable (
         String,
         () -> Unit,
@@ -1341,7 +1801,9 @@ internal fun NexoMemberProfileRoute(
         OtherUserProfileScreen(
             userId = memberId,
             onBack = back,
-            onOpenConversation = openConversation
+            onOpenConversation = openConversation,
+            onOpenMemberProfile = onOpenMemberProfile,
+            onOpenPost = onOpenPost
         )
     }
 ) {
@@ -1368,110 +1830,200 @@ internal fun NexoOtherMemberProfileActions(
     onToggleBlock: () -> Unit,
     onToggleRestriction: () -> Unit
 ) {
+    val dark = isSystemInDarkTheme()
+    val neutralBg = if (dark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB)
+    val neutralFg = if (dark) Color(0xFFE4E6EB) else Color(0xFF050505)
+    val softBlueBg = if (dark) FbMemberBlueSoftDark else FbMemberBlueSoft
+    val softBlueFg = if (dark) NexoColors.BrandBlueDark else FbMemberBlue
     val relationshipActionsEnabled = !isBlockedByMe && !isActionLoading && !isMessagingLoading
-    if (member.isFriend) {
-        NexoPrimaryButton(
-            text = "Friends",
-            onClick = onFriendButton,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = relationshipActionsEnabled
-        )
-    } else if (member.incomingRequestPending) {
-        if (hasIncomingRequestId) {
+
+    // Primary Facebook Action Row: Friendship Status + Message
+    when {
+        member.isFriend -> {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 NexoPrimaryButton(
-                    text = "Accept",
-                    onClick = { onRespondToRequest(true) },
-                    modifier = Modifier.weight(1f),
-                    enabled = relationshipActionsEnabled
+                    text = "Friends",
+                    onClick = onFriendButton,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    enabled = relationshipActionsEnabled,
+                    containerColor = neutralBg,
+                    contentColor = neutralFg,
+                    leadingIcon = { Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                 )
-                NexoOutlinedActionButton(
-                    text = "Reject",
-                    onClick = { onRespondToRequest(false) },
-                    modifier = Modifier.weight(1f),
-                    enabled = relationshipActionsEnabled
+                NexoPrimaryButton(
+                    text = "Message",
+                    onClick = onMessage,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    enabled = !isBlockedByMe && !isActionLoading,
+                    loading = isMessagingLoading,
+                    containerColor = FbMemberBlue,
+                    contentColor = Color.White,
+                    leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                 )
             }
-        } else {
-            NexoOutlinedActionButton(
-                text = "Friend request received",
-                onClick = {},
-                modifier = Modifier.fillMaxWidth(),
-                enabled = false
+        }
+
+        member.incomingRequestPending -> {
+            if (hasIncomingRequestId) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexoPrimaryButton(
+                        text = "Accept",
+                        onClick = { onRespondToRequest(true) },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        enabled = relationshipActionsEnabled,
+                        containerColor = FbMemberBlue,
+                        contentColor = Color.White,
+                        leadingIcon = { Icon(Icons.Default.HowToReg, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    )
+                    NexoOutlinedActionButton(
+                        text = "Reject",
+                        onClick = { onRespondToRequest(false) },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        enabled = relationshipActionsEnabled
+                    )
+                }
+            } else {
+                NexoOutlinedActionButton(
+                    text = "Friend request received",
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    enabled = false
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            NexoPrimaryButton(
+                text = "Message",
+                onClick = onMessage,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                enabled = !isBlockedByMe && !isActionLoading,
+                loading = isMessagingLoading,
+                containerColor = neutralBg,
+                contentColor = neutralFg,
+                leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
             )
         }
-    } else if (member.outgoingRequestPending) {
-        if (hasOutgoingRequestId) {
-            NexoOutlinedActionButton(
-                text = "Cancel Request",
-                onClick = onCancelRequest,
+
+        member.outgoingRequestPending -> {
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = relationshipActionsEnabled
-            )
-        } else {
-            NexoOutlinedActionButton(
-                text = "Request Pending",
-                onClick = {},
-                modifier = Modifier.fillMaxWidth(),
-                enabled = false
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (hasOutgoingRequestId) {
+                    NexoOutlinedActionButton(
+                        text = "Cancel Request",
+                        onClick = onCancelRequest,
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        enabled = relationshipActionsEnabled
+                    )
+                } else {
+                    NexoOutlinedActionButton(
+                        text = "Request Pending",
+                        onClick = {},
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        enabled = false
+                    )
+                }
+                NexoPrimaryButton(
+                    text = "Message",
+                    onClick = onMessage,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    enabled = !isBlockedByMe && !isActionLoading,
+                    loading = isMessagingLoading,
+                    containerColor = FbMemberBlue,
+                    contentColor = Color.White,
+                    leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                )
+            }
         }
-    } else {
-        NexoPrimaryButton(
-            text = "Add Friend",
-            onClick = onSendFriendRequest,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = relationshipActionsEnabled
-        )
+
+        else -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NexoPrimaryButton(
+                    text = "Add Friend",
+                    onClick = onSendFriendRequest,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    enabled = relationshipActionsEnabled,
+                    containerColor = FbMemberBlue,
+                    contentColor = Color.White,
+                    leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                )
+                NexoPrimaryButton(
+                    text = "Message",
+                    onClick = onMessage,
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    enabled = !isBlockedByMe && !isActionLoading,
+                    loading = isMessagingLoading,
+                    containerColor = neutralBg,
+                    contentColor = neutralFg,
+                    leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                )
+            }
+        }
     }
 
-    Spacer(Modifier.height(9.dp))
+    Spacer(Modifier.height(8.dp))
+
+    // Secondary Facebook Action Row: Follow/Following + Restrict + Block
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         NexoPrimaryButton(
-            text = "Message",
-            onClick = onMessage,
-            modifier = Modifier.weight(1f),
-            enabled = !isBlockedByMe && !isActionLoading,
-            loading = isMessagingLoading,
-            leadingIcon = { Icon(Icons.Default.Chat, contentDescription = null) },
-            containerColor = NexoColors.TealAction,
-            contentColor = Color.White
-        )
-        NexoOutlinedActionButton(
             text = if (member.isFollowing) "Following" else "Follow",
             onClick = onToggleFollow,
-            modifier = Modifier.weight(1f),
-            enabled = relationshipActionsEnabled
+            modifier = Modifier.weight(1f).height(38.dp),
+            enabled = relationshipActionsEnabled,
+            containerColor = if (member.isFollowing) softBlueBg else neutralBg,
+            contentColor = if (member.isFollowing) softBlueFg else neutralFg,
+            leadingIcon = {
+                Icon(
+                    imageVector = if (member.isFollowing) Icons.Default.Check else Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
         )
-    }
-
-    Spacer(Modifier.height(NexoSpacing.xxs))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+        NexoTextButton(
+            onClick = onToggleRestriction,
+            enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
+        ) {
+            Text(
+                text = if (isRestrictedByMe) "Remove restriction" else "Restrict",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         NexoTextButton(
             onClick = onToggleBlock,
             enabled = !isActionLoading && !isMessagingLoading
         ) {
             Text(
-                if (isBlockedByMe) "Unblock" else "Block",
-                color = MaterialTheme.colorScheme.error
+                text = if (isBlockedByMe) "Unblock" else "Block",
+                color = MaterialTheme.colorScheme.error,
+                maxLines = 1
             )
-        }
-        NexoTextButton(
-            onClick = onToggleRestriction,
-            enabled = !isActionLoading && !isMessagingLoading && !isBlockedByMe
-        ) {
-            Text(if (isRestrictedByMe) "Remove restriction" else "Restrict")
         }
     }
 
@@ -1501,28 +2053,41 @@ internal fun NexoMemberProfilePrivacyGate(
     if (canViewProfileDetails) {
         content()
     } else {
-        NexoSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        val dark = isSystemInDarkTheme()
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(38.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(NexoSpacing.sm))
+                Surface(
+                    shape = CircleShape,
+                    color = if (dark) FbMemberBlueSoftDark else FbMemberBlueSoft,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = if (dark) NexoColors.BrandBlueDark else FbMemberBlue
+                        )
+                    }
+                }
                 Text(
-                    "This profile is locked or private",
+                    text = "This profile is locked or private",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them.",
+                    text = "Only approved viewers can see this member’s full profile information, posts and media. Send a friend request to connect if you know them.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -1536,21 +2101,23 @@ internal fun NexoProfileCount(
     onClick: (() -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.clickable(
-            enabled = onClick != null,
-            onClickLabel = onClick?.let { "Open $label list" },
-            role = if (onClick != null) Role.Button else null,
-            onClick = { onClick?.invoke() }
-        ),
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(
+                enabled = onClick != null,
+                onClickLabel = onClick?.let { "Open $label list" },
+                role = if (onClick != null) Role.Button else null,
+                onClick = { onClick?.invoke() }
+            )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            value?.toString() ?: "0",
+            formatCompactProfileCount(value),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = FbMemberBlue
         )
-
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
@@ -1567,17 +2134,15 @@ private fun ProfileDetailRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp)
+            .padding(vertical = 5.dp)
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = FbMemberBlue,
             fontWeight = FontWeight.SemiBold
         )
-
-        Spacer(Modifier.height(3.dp))
-
+        Spacer(Modifier.height(2.dp))
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium
@@ -1596,13 +2161,11 @@ private fun ProfileMessageCard(
     } else {
         MaterialTheme.colorScheme.secondaryContainer
     }
-
     val contentColor = if (isError) {
         MaterialTheme.colorScheme.onErrorContainer
     } else {
         MaterialTheme.colorScheme.onSecondaryContainer
     }
-
     NexoSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = containerColor
@@ -1617,12 +2180,9 @@ private fun ProfileMessageCard(
                 color = contentColor,
                 style = MaterialTheme.typography.bodySmall
             )
-
             NexoTextButton(onClick = onDismiss) {
                 Text("OK", color = contentColor)
             }
         }
     }
-
-
 }
