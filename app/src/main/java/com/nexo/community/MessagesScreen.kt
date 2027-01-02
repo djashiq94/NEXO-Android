@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -147,6 +148,11 @@ fun MessagesScreen(
     var showMissedCallsOnly by rememberSaveable { mutableStateOf(false) }
     val callHistoryItems = remember { mutableStateListOf<NexoCallHistoryItem>() }
     val currentUserId = remember { MessagingRepository.currentUserId() }
+    val context = LocalContext.current
+    val accountSlot = remember { NexoSupabase.activeAccountSlotId() }
+    var myAvailability by remember(accountSlot) {
+        mutableStateOf(NexoAvailabilityPrefs.getMyStatus(context, accountSlot))
+    }
     val scope = rememberCoroutineScope()
     val pageSize = 30
     val callHistoryPageSize = 30
@@ -518,16 +524,52 @@ fun MessagesScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = when {
-                    showArchived -> "Archived chats"
-                    activeHubSection == NexoMessengerHubSection.PEOPLE -> "People"
-                    else -> "Chats"
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        showArchived -> "Archived chats"
+                        activeHubSection == NexoMessengerHubSection.PEOPLE -> "People"
+                        else -> "Chats"
+                    },
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val next = when (myAvailability) {
+                                NexoPresenceVisualStatus.ACTIVE -> NexoPresenceVisualStatus.BUSY
+                                NexoPresenceVisualStatus.BUSY -> NexoPresenceVisualStatus.OFFLINE
+                                NexoPresenceVisualStatus.OFFLINE -> NexoPresenceVisualStatus.ACTIVE
+                            }
+                            myAvailability = next
+                            NexoAvailabilityPrefs.setMyStatus(context, accountSlot, next)
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(myAvailability.dotColor)
+                        )
+                        Text(
+                            text = myAvailability.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             Surface(
                 modifier = Modifier.size(38.dp),
                 shape = CircleShape,
@@ -606,6 +648,7 @@ fun MessagesScreen(
                         val friendName = listOfNotNull(friend.firstName, friend.lastName)
                             .joinToString(" ")
                             .ifBlank { friend.username ?: "NEXO member" }
+                        val friendPresence = rememberObservedPresenceStatus(friend.userId)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -615,42 +658,28 @@ fun MessagesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Box(modifier = Modifier.size(48.dp)) {
-                                Surface(
-                                    modifier = Modifier.fillMaxSize(),
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (!friend.profilePhotoUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = friend.profilePhotoUrl,
-                                                contentDescription = friendName,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                            )
-                                        } else {
-                                            Icon(Icons.Default.Person, contentDescription = null)
-                                        }
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .size(13.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.background)
-                                        .padding(2.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF31A24C))
-                                )
-                            }
+                            NexoMessengerMemberAvatar(
+                                userId = friend.userId,
+                                displayName = friendName,
+                                rawPhotoPath = friend.profilePhotoUrl,
+                                size = 48.dp,
+                                isGroup = false,
+                                presenceStatus = friendPresence,
+                                ringBackgroundColor = MaterialTheme.colorScheme.background
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(friendName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    friend.username?.let { "@$it" } ?: "Tap to chat",
+                                    buildString {
+                                        append(friendPresence.label)
+                                        friend.username?.takeIf { it.isNotBlank() }?.let { append(" · @$it") }
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (friendPresence == NexoPresenceVisualStatus.ACTIVE) {
+                                        friendPresence.dotColor
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -671,7 +700,7 @@ fun MessagesScreen(
                 }
             }
         } else {
-        NexoOutlinedTextField(
+        TextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier
@@ -680,13 +709,27 @@ fun MessagesScreen(
                 .testTag("messages-search"),
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search") },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            placeholder = { Text("Search", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     NexoTextButton(onClick = { searchQuery = "" }) { Text("Clear") }
                 }
-            }
+            },
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent
+            )
         )
 
         NexoMessengerFilterChipsRow(
@@ -736,6 +779,7 @@ fun MessagesScreen(
                     else -> peopleSearchResults.forEach { member ->
                         val displayName = listOfNotNull(member.firstName, member.lastName)
                             .joinToString(" ").ifBlank { member.username ?: "NEXO member" }
+                        val memberPresence = rememberObservedPresenceStatus(member.userId)
                         NexoSurfaceCard(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 openPersonConversation(member.userId)
@@ -746,10 +790,13 @@ fun MessagesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(NexoSpacing.sm)
                             ) {
-                                AsyncImage(
-                                    model = member.profilePhotoUrl,
-                                    contentDescription = displayName,
-                                    modifier = Modifier.size(42.dp).clip(CircleShape)
+                                NexoMessengerMemberAvatar(
+                                    userId = member.userId,
+                                    displayName = displayName,
+                                    rawPhotoPath = member.profilePhotoUrl,
+                                    size = 42.dp,
+                                    isGroup = false,
+                                    presenceStatus = memberPresence
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(displayName, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -1177,28 +1224,18 @@ fun MessagesScreen(
                             .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            modifier = Modifier.size(56.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (!isGroup && !conversation.otherUserPhoto.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = conversation.otherUserPhoto,
-                                        contentDescription = conversation.otherUserName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                    )
-                                } else {
-                                    Icon(
-                                        if (isGroup) Icons.Default.Groups else Icons.Default.Person,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-                        }
+                        val peerPresence = if (!isGroup) {
+                            rememberObservedPresenceStatus(conversation.otherUserId, enabled = true)
+                        } else null
+                        NexoMessengerMemberAvatar(
+                            userId = conversation.otherUserId,
+                            displayName = conversation.otherUserName,
+                            rawPhotoPath = conversation.otherUserPhoto,
+                            size = 56.dp,
+                            isGroup = isGroup,
+                            presenceStatus = peerPresence,
+                            ringBackgroundColor = MaterialTheme.colorScheme.background
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(

@@ -14,28 +14,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Forward
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -49,14 +56,19 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,21 +81,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Facebook Messenger-grade visual theme spec with vertical gradient outgoing bubbles,
- * accent tint for top-bar/composer icons, incoming bubble fill, and canvas surface.
+ * high-contrast incoming bubble surfaces, accent tint, and clean canvas surfaces.
  */
 data class NexoMessengerThemeSpec(
     val key: String,
@@ -104,19 +115,19 @@ val NEXO_MESSENGER_THEMES: List<NexoMessengerThemeSpec> = listOf(
         label = "Classic Messenger",
         gradientColors = listOf(Color(0xFF0084FF), Color(0xFF6B5BFF), Color(0xFFA033FF)),
         accentColor = Color(0xFF0084FF),
-        incomingLight = Color(0xFFF0F2F5),
+        incomingLight = Color(0xFFE4E6EB),
         incomingDark = Color(0xFF303030),
-        canvasLight = Color.Transparent,
-        canvasDark = Color.Transparent
+        canvasLight = Color(0xFFFFFFFF),
+        canvasDark = Color(0xFF121316)
     ),
     NexoMessengerThemeSpec(
         key = "ocean",
         label = "Ocean",
         gradientColors = listOf(Color(0xFF00C6FF), Color(0xFF0072FF)),
         accentColor = Color(0xFF0088E8),
-        incomingLight = Color(0xFFE3F4FA),
+        incomingLight = Color(0xFFD9EEF8),
         incomingDark = Color(0xFF1A3342),
-        canvasLight = Color(0xFFF2FAFD),
+        canvasLight = Color(0xFFF5FBFE),
         canvasDark = Color(0xFF0C1A24)
     ),
     NexoMessengerThemeSpec(
@@ -124,9 +135,9 @@ val NEXO_MESSENGER_THEMES: List<NexoMessengerThemeSpec> = listOf(
         label = "Forest",
         gradientColors = listOf(Color(0xFF11998E), Color(0xFF2ECC71)),
         accentColor = Color(0xFF11998E),
-        incomingLight = Color(0xFFE5F4EB),
+        incomingLight = Color(0xFFDCEEE2),
         incomingDark = Color(0xFF1A3327),
-        canvasLight = Color(0xFFF3FAF5),
+        canvasLight = Color(0xFFF4FBF6),
         canvasDark = Color(0xFF0C1E16)
     ),
     NexoMessengerThemeSpec(
@@ -134,9 +145,9 @@ val NEXO_MESSENGER_THEMES: List<NexoMessengerThemeSpec> = listOf(
         label = "Love & Sunset",
         gradientColors = listOf(Color(0xFFFF512F), Color(0xFFDD2476)),
         accentColor = Color(0xFFE63962),
-        incomingLight = Color(0xFFFCEBE8),
+        incomingLight = Color(0xFFF8E0DC),
         incomingDark = Color(0xFF3B1E28),
-        canvasLight = Color(0xFFFFF6F4),
+        canvasLight = Color(0xFFFFF7F6),
         canvasDark = Color(0xFF1F0E15)
     ),
     NexoMessengerThemeSpec(
@@ -144,9 +155,9 @@ val NEXO_MESSENGER_THEMES: List<NexoMessengerThemeSpec> = listOf(
         label = "Berry",
         gradientColors = listOf(Color(0xFF7F00FF), Color(0xFFE100FF)),
         accentColor = Color(0xFF9333EA),
-        incomingLight = Color(0xFFF2E8FF),
+        incomingLight = Color(0xFFEBDCFF),
         incomingDark = Color(0xFF2F1D47),
-        canvasLight = Color(0xFFFAF5FF),
+        canvasLight = Color(0xFFFAF6FF),
         canvasDark = Color(0xFF160E24)
     ),
     NexoMessengerThemeSpec(
@@ -170,24 +181,33 @@ val NEXO_QUICK_REACTION_EMOJIS: List<String> = listOf(
     "👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "🙏", "💯"
 )
 
+val NEXO_MESSENGER_LONG_PRESS_REACTIONS: List<String> = listOf(
+    "❤️", "😂", "😮", "😢", "😡", "👍"
+)
+
 fun sanitizeNexoQuickEmoji(raw: String?): String {
     val trimmed = raw?.trim().orEmpty()
     return if (trimmed in NEXO_QUICK_REACTION_EMOJIS) trimmed else "👍"
 }
 
-/**
- * Resolves the reaction emoji dropped when double-tapping a message bubble.
- * Uses ❤️ by default (matching Messenger's classic double-tap heart), or the chat's
- * customized quick emoji if the user changed it away from 👍.
- */
 fun resolveDoubleTapReactionEmoji(quickEmoji: String): String {
     val sanitized = sanitizeNexoQuickEmoji(quickEmoji)
     return if (sanitized == "👍") "❤️" else sanitized
 }
 
-/**
- * Account-isolated local preference store for per-conversation Messenger quick-reaction emojis.
- */
+fun shouldShowJumpToNewestButton(lastVisibleIndex: Int, totalItemsCount: Int): Boolean {
+    if (totalItemsCount <= 0) return false
+    return lastVisibleIndex < totalItemsCount - 2
+}
+
+fun formatVanishModeStatusLabel(timerSeconds: Int): String = when {
+    timerSeconds <= 0 -> "Off"
+    timerSeconds == 86400 -> "24h"
+    timerSeconds > 86400 -> "${timerSeconds / 86400}d"
+    timerSeconds >= 3600 -> "${timerSeconds / 3600}h"
+    else -> "${(timerSeconds / 60).coerceAtLeast(1)}m"
+}
+
 object NexoMessengerQuickEmojiStore {
     private fun prefsName(accountSlotId: String): String {
         val safeSlot = accountSlotId.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -210,10 +230,6 @@ object NexoMessengerQuickEmojiStore {
     }
 }
 
-/**
- * Deterministic 24-bar audio waveform heights in [0.22f, 1.0f] seeded from attachment ID,
- * matching Messenger's voice-note waveform visual signature.
- */
 fun generateNexoVoiceWaveformBars(seed: String, barCount: Int = 24): List<Float> {
     val count = barCount.coerceIn(8, 48)
     var hash = seed.hashCode().toLong() * 2654435761L + 0x9E3779B9L
@@ -281,16 +297,17 @@ fun NexoVoiceWaveformBarStrip(
 }
 
 /**
- * Authentic Facebook Messenger Chat top bar: Back, peer avatar + live green dot,
+ * Authentic Facebook Messenger Chat top bar with signed member avatar, Active/Busy/Offline dot,
  * display name + live status subtitle, and 3 theme-tinted actions (Audio Call, Video Call, Info).
  */
 @Composable
 fun NexoMessengerChatHeader(
+    peerUserId: String?,
     displayName: String,
     subtitle: String,
     subtitleColor: Color,
-    avatarUrl: String?,
-    isOnline: Boolean,
+    rawPhotoPath: String?,
+    presenceStatus: NexoPresenceVisualStatus?,
     isGroupConversation: Boolean,
     isBroadcastChannel: Boolean,
     isE2eeActive: Boolean,
@@ -333,43 +350,15 @@ fun NexoMessengerChatHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(modifier = Modifier.size(38.dp)) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (!isGroupConversation && !avatarUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = avatarUrl,
-                                    contentDescription = displayName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = if (isGroupConversation) Icons.Default.Groups else Icons.Default.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                    if (!isGroupConversation && !isBroadcastChannel && isOnline) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(2.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF31A24C))
-                        )
-                    }
-                }
+                NexoMessengerMemberAvatar(
+                    userId = peerUserId,
+                    displayName = displayName,
+                    rawPhotoPath = rawPhotoPath,
+                    size = 40.dp,
+                    isGroup = isGroupConversation,
+                    presenceStatus = if (!isGroupConversation && !isBroadcastChannel) presenceStatus else null,
+                    ringBackgroundColor = MaterialTheme.colorScheme.surface
+                )
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
@@ -448,9 +437,6 @@ fun NexoMessengerChatHeader(
     }
 }
 
-/**
- * Messenger-style Vanish Mode / Disappearing Messages banner shown below the chat header.
- */
 @Composable
 fun NexoMessengerVanishBanner(
     disappearingTimerSeconds: Int,
@@ -458,11 +444,7 @@ fun NexoMessengerVanishBanner(
     modifier: Modifier = Modifier
 ) {
     if (disappearingTimerSeconds <= 0) return
-    val durationLabel = when {
-        disappearingTimerSeconds >= 86400 -> "${disappearingTimerSeconds / 86400}d"
-        disappearingTimerSeconds >= 3600 -> "${disappearingTimerSeconds / 3600}h"
-        else -> "${(disappearingTimerSeconds / 60).coerceAtLeast(1)}m"
-    }
+    val durationLabel = formatVanishModeStatusLabel(disappearingTimerSeconds)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -506,18 +488,23 @@ fun NexoMessengerVanishBanner(
 }
 
 /**
- * Facebook Messenger Chat Info & Customization hub dialog (uses NexoAlertDialog for CI dialog contract).
+ * Clean, zero-duplicate Facebook Messenger Chat Info & Settings hub (merges Vanish Mode & Disappearing
+ * into a single Vanish Mode control and replaces the old bloated 22-item dropdown menu).
  */
 @Composable
 fun NexoMessengerChatInfoDialog(
+    peerUserId: String?,
     displayName: String,
     subtitle: String,
-    avatarUrl: String?,
+    rawPhotoPath: String?,
+    presenceStatus: NexoPresenceVisualStatus?,
     isGroupConversation: Boolean,
     isBroadcastChannel: Boolean,
     isMuted: Boolean,
     isE2eeActive: Boolean,
-    isVanishModeOn: Boolean,
+    vanishModeLabel: String,
+    pinnedCount: Int,
+    starredCount: Int,
     currentTheme: NexoMessengerThemeSpec,
     quickEmoji: String,
     onDismiss: () -> Unit,
@@ -528,14 +515,22 @@ fun NexoMessengerChatInfoDialog(
     onOpenThemePicker: () -> Unit,
     onOpenQuickEmojiPicker: () -> Unit,
     onOpenNicknames: () -> Unit,
+    onOpenVanishMode: () -> Unit,
     onOpenE2ee: (() -> Unit)?,
-    onToggleVanishMode: () -> Unit,
-    onOpenDisappearingTimer: () -> Unit,
     onOpenPinnedMessages: () -> Unit,
     onOpenStarredMessages: () -> Unit,
     onOpenSharedAlbum: () -> Unit,
-    onOpenGroupManagement: (() -> Unit)?,
-    onOpenMoreOptions: () -> Unit
+    onOpenReadReceipts: () -> Unit,
+    onOpenMessagePermissions: () -> Unit,
+    onOpenNotificationsSettings: () -> Unit,
+    onCreateGroupWithPeer: (() -> Unit)?,
+    onShareContact: (() -> Unit)?,
+    onMarkUnread: () -> Unit,
+    onArchiveConversation: () -> Unit,
+    onRestrictPeer: (() -> Unit)?,
+    onBlockPeer: (() -> Unit)?,
+    onReportPeer: (() -> Unit)?,
+    onDeleteConversation: () -> Unit
 ) {
     NexoAlertDialog(
         onDismissRequest = onDismiss,
@@ -545,28 +540,15 @@ fun NexoMessengerChatInfoDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
-                    modifier = Modifier.size(64.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (!isGroupConversation && !avatarUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = avatarUrl,
-                                contentDescription = displayName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (isGroupConversation) Icons.Default.Groups else Icons.Default.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                    }
-                }
+                NexoMessengerMemberAvatar(
+                    userId = peerUserId,
+                    displayName = displayName,
+                    rawPhotoPath = rawPhotoPath,
+                    size = 68.dp,
+                    isGroup = isGroupConversation,
+                    presenceStatus = if (!isGroupConversation && !isBroadcastChannel) presenceStatus else null,
+                    ringBackgroundColor = MaterialTheme.colorScheme.surface
+                )
                 Text(
                     text = displayName,
                     style = MaterialTheme.typography.titleMedium,
@@ -586,10 +568,10 @@ fun NexoMessengerChatInfoDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     if (onOpenProfile != null) {
@@ -617,13 +599,7 @@ fun NexoMessengerChatInfoDialog(
                 }
 
                 HorizontalDivider()
-                Text(
-                    "Customization",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
+                MessengerSectionLabel("Customization")
                 MessengerInfoRow(
                     icon = Icons.Default.Palette,
                     title = "Theme",
@@ -646,13 +622,61 @@ fun NexoMessengerChatInfoDialog(
                 }
 
                 HorizontalDivider()
-                Text(
-                    "Privacy & support",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                MessengerSectionLabel("More actions")
+                MessengerInfoRow(
+                    icon = Icons.Default.PushPin,
+                    title = "Pinned messages",
+                    trailingText = if (pinnedCount > 0) "$pinnedCount" else null,
+                    onClick = { onDismiss(); onOpenPinnedMessages() }
+                )
+                MessengerInfoRow(
+                    icon = Icons.Default.Star,
+                    title = "Starred messages",
+                    trailingText = if (starredCount > 0) "$starredCount" else null,
+                    onClick = { onDismiss(); onOpenStarredMessages() }
+                )
+                if (!isBroadcastChannel) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Collections,
+                        title = "Shared albums",
+                        onClick = { onDismiss(); onOpenSharedAlbum() }
+                    )
+                }
+                if (onCreateGroupWithPeer != null) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.GroupAdd,
+                        title = "Create group chat",
+                        onClick = { onDismiss(); onCreateGroupWithPeer() }
+                    )
+                }
+                if (onShareContact != null) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Share,
+                        title = "Share contact",
+                        onClick = { onDismiss(); onShareContact() }
+                    )
+                }
+                MessengerInfoRow(
+                    icon = Icons.Default.MarkChatUnread,
+                    title = "Mark as unread",
+                    onClick = { onDismiss(); onMarkUnread() }
+                )
+                MessengerInfoRow(
+                    icon = Icons.Default.Archive,
+                    title = "Archive conversation",
+                    onClick = { onDismiss(); onArchiveConversation() }
                 )
 
+                HorizontalDivider()
+                MessengerSectionLabel("Privacy & support")
+                if (!isBroadcastChannel) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.AutoAwesome,
+                        title = "Vanish Mode",
+                        trailingText = vanishModeLabel,
+                        onClick = { onDismiss(); onOpenVanishMode() }
+                    )
+                }
                 if (onOpenE2ee != null) {
                     MessengerInfoRow(
                         icon = if (isE2eeActive) Icons.Default.Lock else Icons.Default.LockOpen,
@@ -661,53 +685,66 @@ fun NexoMessengerChatInfoDialog(
                         onClick = { onDismiss(); onOpenE2ee() }
                     )
                 }
-                if (!isBroadcastChannel) {
-                    MessengerInfoRow(
-                        icon = Icons.Default.AutoAwesome,
-                        title = "Vanish Mode",
-                        trailingText = if (isVanishModeOn) "On" else "Off",
-                        onClick = { onDismiss(); onToggleVanishMode() }
-                    )
-                    MessengerInfoRow(
-                        icon = Icons.Default.Timer,
-                        title = "Disappearing messages",
-                        onClick = { onDismiss(); onOpenDisappearingTimer() }
-                    )
-                }
                 MessengerInfoRow(
-                    icon = Icons.Default.PushPin,
-                    title = "Pinned messages",
-                    onClick = { onDismiss(); onOpenPinnedMessages() }
+                    icon = Icons.Default.Notifications,
+                    title = "Notifications & sounds",
+                    onClick = { onDismiss(); onOpenNotificationsSettings() }
                 )
                 MessengerInfoRow(
-                    icon = Icons.Default.Star,
-                    title = "Starred messages",
-                    onClick = { onDismiss(); onOpenStarredMessages() }
+                    icon = Icons.Default.DoneAll,
+                    title = "Read receipts",
+                    onClick = { onDismiss(); onOpenReadReceipts() }
                 )
-                if (!isBroadcastChannel) {
+                MessengerInfoRow(
+                    icon = Icons.Default.Security,
+                    title = "Message permissions",
+                    onClick = { onDismiss(); onOpenMessagePermissions() }
+                )
+                if (onRestrictPeer != null) {
                     MessengerInfoRow(
-                        icon = Icons.Default.Collections,
-                        title = "Shared album",
-                        onClick = { onDismiss(); onOpenSharedAlbum() }
+                        icon = Icons.Default.Shield,
+                        title = "Restrict",
+                        onClick = { onDismiss(); onRestrictPeer() }
                     )
                 }
-                if (onOpenGroupManagement != null) {
+                if (onBlockPeer != null) {
                     MessengerInfoRow(
-                        icon = Icons.Default.Groups,
-                        title = "Manage group",
-                        onClick = { onDismiss(); onOpenGroupManagement() }
+                        icon = Icons.Default.Block,
+                        title = "Block",
+                        destructive = true,
+                        onClick = { onDismiss(); onBlockPeer() }
+                    )
+                }
+                if (onReportPeer != null) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Report,
+                        title = "Report",
+                        destructive = true,
+                        onClick = { onDismiss(); onReportPeer() }
                     )
                 }
                 MessengerInfoRow(
-                    icon = Icons.Default.Block,
-                    title = "More options (Block, Report, Clear)",
-                    onClick = { onDismiss(); onOpenMoreOptions() }
+                    icon = Icons.Default.DeleteSweep,
+                    title = "Delete conversation",
+                    destructive = true,
+                    onClick = { onDismiss(); onDeleteConversation() }
                 )
             }
         },
         confirmButton = {
             NexoTextButton(onClick = onDismiss) { Text("Done") }
         }
+    )
+}
+
+@Composable
+private fun MessengerSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 4.dp)
     )
 }
 
@@ -726,7 +763,7 @@ private fun MessengerQuickCircleAction(
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Surface(
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(40.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
@@ -744,8 +781,11 @@ private fun MessengerInfoRow(
     title: String,
     trailingText: String? = null,
     swatchBrush: Brush? = null,
+    destructive: Boolean = false,
     onClick: () -> Unit
 ) {
+    val contentColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val iconColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -755,8 +795,14 @@ private fun MessengerInfoRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = iconColor)
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor,
+            fontWeight = if (destructive) FontWeight.Medium else FontWeight.Normal
+        )
         if (swatchBrush != null) {
             Box(
                 modifier = Modifier
@@ -776,9 +822,157 @@ private fun MessengerInfoRow(
             Icons.Default.ChevronRight,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = iconColor
         )
     }
+}
+
+/**
+ * Authentic Facebook Messenger Long-Press Message Overlay:
+ * Top 6-emoji reaction pill + message snippet + 4 core Messenger circular icons (Reply, Copy, Forward, Pin)
+ * + clean compact secondary list (Star, Edit, Translate, Unsend/Delete). Zero horizontal cutoff.
+ */
+@Composable
+fun NexoMessengerMessageActionDialog(
+    messageSnippet: String,
+    canReply: Boolean,
+    canCopy: Boolean,
+    canForward: Boolean,
+    canPin: Boolean,
+    isPinned: Boolean,
+    isStarred: Boolean,
+    canEdit: Boolean,
+    canTranslate: Boolean,
+    canDelete: Boolean,
+    isMine: Boolean,
+    onDismiss: () -> Unit,
+    onQuickReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onCopy: () -> Unit,
+    onForward: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleStar: () -> Unit,
+    onEdit: () -> Unit,
+    onTranslate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    NexoAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NEXO_MESSENGER_LONG_PRESS_REACTIONS.forEach { emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onDismiss()
+                                        onQuickReact(emoji)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(emoji, fontSize = 23.sp)
+                            }
+                        }
+                    }
+                }
+                if (messageSnippet.isNotBlank()) {
+                    Text(
+                        text = messageSnippet,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    if (canReply) {
+                        MessengerQuickCircleAction(
+                            icon = Icons.AutoMirrored.Filled.Reply,
+                            label = "Reply",
+                            onClick = { onDismiss(); onReply() }
+                        )
+                    }
+                    if (canCopy) {
+                        MessengerQuickCircleAction(
+                            icon = Icons.Default.ContentCopy,
+                            label = "Copy",
+                            onClick = { onDismiss(); onCopy() }
+                        )
+                    }
+                    if (canForward) {
+                        MessengerQuickCircleAction(
+                            icon = Icons.AutoMirrored.Filled.Forward,
+                            label = "Forward",
+                            onClick = { onDismiss(); onForward() }
+                        )
+                    }
+                    if (canPin) {
+                        MessengerQuickCircleAction(
+                            icon = Icons.Default.PushPin,
+                            label = if (isPinned) "Unpin" else "Pin",
+                            onClick = { onDismiss(); onTogglePin() }
+                        )
+                    }
+                }
+
+                HorizontalDivider()
+
+                MessengerInfoRow(
+                    icon = if (isStarred) Icons.Default.Star else Icons.Default.StarOutline,
+                    title = if (isStarred) "Remove star" else "Star message",
+                    onClick = { onDismiss(); onToggleStar() }
+                )
+                if (canEdit) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Edit,
+                        title = "Edit message",
+                        onClick = { onDismiss(); onEdit() }
+                    )
+                }
+                if (canTranslate) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Translate,
+                        title = "Translate",
+                        onClick = { onDismiss(); onTranslate() }
+                    )
+                }
+                if (canDelete) {
+                    MessengerInfoRow(
+                        icon = Icons.Default.Delete,
+                        title = if (isMine) "Unsend / Delete" else "Remove for you",
+                        destructive = true,
+                        onClick = { onDismiss(); onDelete() }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            NexoTextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
@@ -836,9 +1030,6 @@ fun NexoQuickEmojiPickerDialog(
     )
 }
 
-/**
- * Messenger-style swipe-left inbox conversation row revealing Mute, Mark Unread, and Archive pills.
- */
 @Composable
 fun NexoSwipeableInboxRow(
     isMuted: Boolean,
@@ -855,7 +1046,6 @@ fun NexoSwipeableInboxRow(
     val offsetX = remember { Animatable(0f) }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Revealed right-side Messenger quick actions when swiping left
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -958,4 +1148,237 @@ fun NexoSwipeableInboxRow(
             content()
         }
     }
+}
+
+data class NexoSavedMessageEntry(
+    val messageId: String,
+    val displayText: String,
+    val formattedTime: String
+)
+
+@Composable
+fun NexoSavedMessagesListDialog(
+    title: String,
+    emptyMessage: String,
+    loadingMessage: String,
+    removeActionLabel: String?,
+    isLoading: Boolean,
+    errorMessage: String?,
+    entries: List<NexoSavedMessageEntry>,
+    onRetry: () -> Unit,
+    onJumpToMessage: (String) -> Unit,
+    onRemove: ((String) -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    NexoAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            when {
+                isLoading && entries.isEmpty() -> NexoLoadingState(
+                    message = loadingMessage,
+                    modifier = Modifier.fillMaxWidth().height(100.dp)
+                )
+                errorMessage != null && entries.isEmpty() -> NexoErrorState(
+                    message = errorMessage,
+                    onRetry = onRetry
+                )
+                entries.isEmpty() -> Text(
+                    emptyMessage,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    entries.forEach { entry ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onJumpToMessage(entry.messageId)
+                                    onDismiss()
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = entry.displayText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = entry.formattedTime,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (removeActionLabel != null && onRemove != null) {
+                                    NexoTextButton(onClick = { onRemove(entry.messageId) }) {
+                                        Text(removeActionLabel)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            NexoTextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun NexoVanishModeTimerDialog(
+    selectedSeconds: Int,
+    isUpdating: Boolean,
+    onSelectSeconds: (Int) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    NexoAlertDialog(
+        onDismissRequest = { if (!isUpdating) onDismiss() },
+        title = { Text("Vanish Mode") },
+        text = {
+            Column {
+                Text(
+                    "Turn on Vanish Mode so messages automatically disappear after they are read. " +
+                        "Changing this timer applies to new and unread messages."
+                )
+                Spacer(Modifier.height(10.dp))
+                listOf(
+                    0 to "Off",
+                    86400 to "24 hours",
+                    604800 to "7 days",
+                    7776000 to "90 days"
+                ).forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = selectedSeconds == option.first,
+                                enabled = !isUpdating,
+                                role = Role.RadioButton,
+                                onClick = { onSelectSeconds(option.first) }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedSeconds == option.first,
+                            onClick = null,
+                            enabled = !isUpdating
+                        )
+                        Text(option.second)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            NexoTextButton(enabled = !isUpdating, onClick = onSave) {
+                if (isUpdating) {
+                    NexoInlineProgressIndicator(
+                        description = "Saving Vanish Mode timer",
+                        size = 16.dp
+                    )
+                } else {
+                    Text("Save")
+                }
+            }
+        },
+        dismissButton = {
+            NexoTextButton(enabled = !isUpdating, onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun NexoChatThemePickerDialog(
+    selectedThemeKey: String,
+    isUpdating: Boolean,
+    onSelectThemeKey: (String) -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    NexoAlertDialog(
+        onDismissRequest = { if (!isUpdating) onDismiss() },
+        title = { Text("Chat theme") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
+                Text(
+                    "Pick a Messenger gradient theme for this chat.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NEXO_MESSENGER_THEMES.forEach { spec ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(NexoRadii.medium),
+                        color = if (selectedThemeKey == spec.key) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selectedThemeKey == spec.key,
+                                    enabled = !isUpdating,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelectThemeKey(spec.key) }
+                                )
+                                .padding(horizontal = 10.dp, vertical = NexoSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(spec.outgoingBrush())
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(spec.label, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            RadioButton(
+                                selected = selectedThemeKey == spec.key,
+                                onClick = null,
+                                enabled = !isUpdating
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            NexoTextButton(enabled = !isUpdating, onClick = onApply) {
+                if (isUpdating) {
+                    NexoInlineProgressIndicator(
+                        description = "Updating chat theme",
+                        size = 16.dp
+                    )
+                } else {
+                    Text("Apply")
+                }
+            }
+        },
+        dismissButton = {
+            NexoTextButton(enabled = !isUpdating, onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

@@ -49,6 +49,11 @@ private fun NexoMessengerFriendNoteItem(
         PresenceRepository.observeOnlineStatus(friend.userId)
     }.collectAsState(initial = false)
 
+    val presenceStatus = resolvePresenceVisualStatus(isOnline = isOnline)
+    val friendDisplayName = listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank {
+        friend.username ?: "Friend"
+    }
+
     Column(
         modifier = Modifier
             .size(width = 76.dp, height = 104.dp)
@@ -73,29 +78,17 @@ private fun NexoMessengerFriendNoteItem(
         } else {
             Spacer(Modifier.height(28.dp))
         }
-        Box {
-            Surface(
-                modifier = Modifier.size(52.dp).clip(CircleShape),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                AsyncImage(
-                    model = friend.profilePhotoUrl,
-                    contentDescription = friend.username ?: "NEXO member",
-                    modifier = Modifier.size(52.dp).clip(CircleShape)
-                )
-            }
-            if (isOnline) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).size(14.dp),
-                    shape = CircleShape,
-                    color = Color(0xFF31A24C),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.background)
-                ) {}
-            }
-        }
+        NexoMessengerMemberAvatar(
+            userId = friend.userId,
+            displayName = friendDisplayName,
+            rawPhotoPath = friend.profilePhotoUrl,
+            size = 52.dp,
+            isGroup = false,
+            presenceStatus = presenceStatus,
+            ringBackgroundColor = MaterialTheme.colorScheme.background
+        )
         Text(
-            listOfNotNull(friend.firstName, friend.lastName).joinToString(" ").ifBlank { "Friend" },
+            friendDisplayName,
             maxLines = 1,
             style = MaterialTheme.typography.labelSmall
         )
