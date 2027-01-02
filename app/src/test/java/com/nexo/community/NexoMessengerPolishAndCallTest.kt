@@ -1,11 +1,16 @@
 package com.nexo.community
 
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NexoMessengerPolishAndCallTest {
+
+    private val testJson = Json { ignoreUnknownKeys = true }
 
     @Test
     fun `presence visual status maps active, busy, and offline accurately`() {
@@ -49,5 +54,37 @@ class NexoMessengerPolishAndCallTest {
         assertEquals("24h", formatVanishModeStatusLabel(86400))
         assertEquals("7d", formatVanishModeStatusLabel(604800))
         assertEquals("90d", formatVanishModeStatusLabel(7776000))
+    }
+
+    @Test
+    fun `pinned and starred message rows decode SQL null message_body without failing`() {
+        val pinnedJson = """
+            {
+              "message_id": "msg-1",
+              "conversation_id": "conv-1",
+              "sender_id": "user-1",
+              "message_body": null,
+              "message_created_at": "2027-01-01T10:00:00Z",
+              "pinned_by": "user-2",
+              "pinned_at": "2027-01-01T10:05:00Z"
+            }
+        """.trimIndent()
+        val starredJson = """
+            {
+              "message_id": "msg-2",
+              "conversation_id": "conv-1",
+              "sender_id": "user-2",
+              "message_body": null,
+              "message_created_at": "2027-01-01T10:10:00Z",
+              "starred_at": "2027-01-01T10:15:00Z"
+            }
+        """.trimIndent()
+
+        val pinned = testJson.decodeFromString<NexoPinnedMessageRow>(pinnedJson)
+        val starred = testJson.decodeFromString<NexoStarredMessageRow>(starredJson)
+        assertEquals("msg-1", pinned.messageId)
+        assertNull(pinned.messageBody)
+        assertEquals("msg-2", starred.messageId)
+        assertNull(starred.messageBody)
     }
 }

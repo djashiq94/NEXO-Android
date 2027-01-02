@@ -142,6 +142,14 @@ fun NexoMessengerCallOverlay(
     var videoRefreshTick by remember(session.callId) { mutableIntStateOf(0) }
     var isEnding by remember(session.callId) { mutableStateOf(false) }
 
+    val clientReleased = remember(session.callId) { AtomicBoolean(false) }
+
+    fun releaseClientOnce(client: RealtimeKitClient?) {
+        if (client != null && clientReleased.compareAndSet(false, true)) {
+            runCatching { client.release({}, {}) }
+        }
+    }
+
     val finishGate = remember(session.callId) {
         NexoCallFinishGate {
             CallDiagnostics.record("messenger_call_cleanup_completed", "call_id=${session.callId}")
@@ -159,20 +167,23 @@ fun NexoMessengerCallOverlay(
             runCatching {
                 client.leaveRoom(
                     onSuccess = {
-                        runCatching { client.release({}, {}) }
+                        releaseClientOnce(client)
                         finishGate.finish()
                     },
                     onFailure = {
-                        runCatching { client.release({}, {}) }
+                        releaseClientOnce(client)
                         finishGate.finish()
                     }
                 )
             }.onFailure {
-                runCatching { client.release({}, {}) }
+                releaseClientOnce(client)
                 finishGate.finish()
             }
             // Safety fallback in case leaveRoom callback stalls
-            Handler(Looper.getMainLooper()).postDelayed({ finishGate.finish() }, 1500L)
+            Handler(Looper.getMainLooper()).postDelayed({
+                releaseClientOnce(client)
+                finishGate.finish()
+            }, 1500L)
         } else {
             finishGate.finish()
         }
@@ -364,7 +375,7 @@ fun NexoMessengerCallOverlay(
             runCatching { client.removeMeetingRoomEventListener(roomListener) }
             if (!finishGate.isFinished) {
                 runCatching { client.leaveRoom({}, {}) }
-                runCatching { client.release({}, {}) }
+                releaseClientOnce(client)
                 finishGate.finish()
             }
         }

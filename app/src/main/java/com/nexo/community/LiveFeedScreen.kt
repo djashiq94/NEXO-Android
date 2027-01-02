@@ -165,6 +165,10 @@ fun LiveFeedScreen(
     onOpenMemberProfile: (String) -> Unit = {},
     highlightPostId: String? = null,
     onNotificationPostHandled: () -> Unit = {},
+    openPostComposerRequested: Boolean = false,
+    onPostComposerRequestHandled: () -> Unit = {},
+    openStoryCreatorRequested: Boolean = false,
+    onStoryCreatorRequestHandled: () -> Unit = {},
     onOpenPost: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -174,11 +178,11 @@ fun LiveFeedScreen(
     var reactingPostIds by remember { mutableStateOf(emptySet<String>()) }
     var commentingPostIds by remember { mutableStateOf(emptySet<String>()) }
     var highlightedPostId by remember { mutableStateOf<String?>(null) }
-    var draft by remember { mutableStateOf("") }
-    var backgroundStyle by remember { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var backgroundStyle by rememberSaveable { mutableStateOf<String?>(null) }
     var composerFeeling by rememberSaveable { mutableStateOf<String?>(null) }
     var composerLocation by rememberSaveable { mutableStateOf<String?>(null) }
-    var visibility by remember { mutableStateOf("friends") }
+    var visibility by rememberSaveable { mutableStateOf("friends") }
     var defaultPostVisibility by remember { mutableStateOf("friends") }
     var defaultStoryVisibility by remember { mutableStateOf("friends") }
     var visibilityMenu by remember { mutableStateOf(false) }
@@ -200,6 +204,7 @@ fun LiveFeedScreen(
     var feedRequestToken by remember { mutableIntStateOf(0) }
     var posting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var composerError by remember { mutableStateOf<String?>(null) }
     var composerExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMediaUris by remember { mutableStateOf(emptyList<Uri>()) }
     var friends by remember { mutableStateOf(emptyList<NexoFriendListMember>()) }
@@ -219,6 +224,19 @@ fun LiveFeedScreen(
     var showNewPostOverlay by rememberSaveable { mutableStateOf(false) }
     var savedPostDraft by remember(accountSlotId) {
         mutableStateOf(NexoPostDraftStore.load(context, accountSlotId))
+    }
+    LaunchedEffect(openPostComposerRequested) {
+        if (openPostComposerRequested) {
+            composerError = null
+            showNewPostOverlay = true
+            onPostComposerRequestHandled()
+        }
+    }
+    LaunchedEffect(openStoryCreatorRequested) {
+        if (openStoryCreatorRequested) {
+            showStoryCreator = true
+            onStoryCreatorRequestHandled()
+        }
     }
     LaunchedEffect(currentUserId) {
         if (!currentUserId.isNullOrBlank()) {
@@ -279,8 +297,33 @@ fun LiveFeedScreen(
     val mediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { uris ->
-        selectedMediaUris = uris.take(10)
-        if (uris.isNotEmpty()) backgroundStyle = null
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        var unsupportedCount = 0
+        val validUris = uris.filter { uri ->
+            val mime = context.contentResolver.getType(uri)?.lowercase()
+            if (isSupportedNexoPostMediaMime(mime)) {
+                true
+            } else {
+                unsupportedCount += 1
+                false
+            }
+        }
+        val (merged, droppedForLimit) = mergeSelectedPostMedia(
+            existing = selectedMediaUris,
+            newlySelected = validUris,
+            maxItems = 10
+        )
+        selectedMediaUris = merged
+        if (merged.isNotEmpty()) backgroundStyle = null
+        composerError = when {
+            unsupportedCount > 0 && droppedForLimit > 0 ->
+                "Only JPG, PNG, WebP images and MP4 videos up to 10 attachments are supported."
+            unsupportedCount > 0 ->
+                "GIFs and unsupported file formats cannot be attached. Only JPG, PNG, WebP images and MP4 videos are supported."
+            droppedForLimit > 0 ->
+                "You can attach up to 10 photos or videos per post."
+            else -> null
+        }
     }
 
     suspend fun loadFeedPage(refresh: Boolean) {
@@ -462,7 +505,9 @@ fun LiveFeedScreen(
             val privacyDefaults = ProfileRepository.loadPrivacySettings()
             defaultPostVisibility = privacyDefaults.defaultPostVisibility
             defaultStoryVisibility = privacyDefaults.defaultStoryVisibility
-            visibility = privacyDefaults.defaultPostVisibility
+            if (!showNewPostOverlay && draft.isBlank() && selectedMediaUris.isEmpty()) {
+                visibility = privacyDefaults.defaultPostVisibility
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -516,7 +561,10 @@ fun LiveFeedScreen(
         delay(180)
         val postIndex = posts.indexOfFirst { it.postId == requestedPostId }
         if (postIndex >= 0) {
-            val precedingItems = 5 + if (storiesError != null) 1 else 0
+            val precedingItems = computeNexoFeedPrecedingItemCount(
+                networkAvailable = networkAvailable,
+                hasStoriesError = storiesError != null
+            )
             listState.animateScrollToItem(precedingItems + postIndex)
             highlightedPostId = requestedPostId
             delay(4500)
@@ -567,7 +615,7 @@ fun LiveFeedScreen(
         val selectedCustomAudience = customPostAudienceIds.toSet()
         scope.launch {
             posting = true
-            error = null
+            composerError = null
             try {
                 if (mediaToUpload.isEmpty()) {
                     if (visibility == "custom") {
@@ -657,6 +705,7 @@ fun LiveFeedScreen(
                 selectedMediaUris = emptyList()
                 customPostAudienceIds = emptySet()
                 visibility = defaultPostVisibility
+                composerError = null
                 NexoPostDraftStore.clear(context, accountSlotId)
                 savedPostDraft = null
                 showNewPostOverlay = false
@@ -672,7 +721,7 @@ fun LiveFeedScreen(
                     ),
                     e
                 )
-                error = e.message ?: "Your post could not be published."
+                composerError = e.message ?: "Your post could not be published."
             } finally {
                 posting = false
             }
@@ -735,14 +784,23 @@ fun LiveFeedScreen(
                 displayName = myDisplayName,
                 rawPhotoPath = myProfile?.profilePhotoUrl,
                 hasSavedDraft = savedPostDraft != null,
-                onOpenComposer = { showNewPostOverlay = true },
-                onOpenGalleryDirect = {
+                onOpenComposer = {
+                    composerError = null
                     showNewPostOverlay = true
-                    mediaPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                    )
+                },
+                onOpenGalleryDirect = {
+                    composerError = null
+                    showNewPostOverlay = true
+                    if (selectedMediaUris.size >= 10) {
+                        composerError = "You can attach up to 10 photos or videos per post."
+                    } else {
+                        mediaPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    }
                 },
                 onResumeDraft = {
+                    composerError = null
                     savedPostDraft?.let { saved ->
                         draft = saved.text
                         composerFeeling = saved.feeling
@@ -1183,20 +1241,54 @@ fun LiveFeedScreen(
             audienceFriends = audienceFriends,
             customPostAudienceIds = customPostAudienceIds,
             posting = posting,
-            errorMessage = error,
-            onDraftChange = { draft = it },
-            onBackgroundStyleChange = { backgroundStyle = it },
-            onFeelingChange = { composerFeeling = it },
-            onLocationChange = { composerLocation = it },
-            onVisibilityChange = { visibility = it },
-            onCustomAudienceChange = { customPostAudienceIds = it },
+            errorMessage = composerError,
+            onDraftChange = {
+                draft = it
+                composerError = null
+            },
+            onBackgroundStyleChange = {
+                backgroundStyle = it
+                composerError = null
+            },
+            onFeelingChange = {
+                composerFeeling = it
+                composerError = null
+            },
+            onLocationChange = {
+                composerLocation = it
+                composerError = null
+            },
+            onVisibilityChange = {
+                visibility = it
+                composerError = null
+            },
+            onCustomAudienceChange = {
+                customPostAudienceIds = it
+                composerError = null
+            },
             onPickMedia = {
-                mediaPicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                )
+                composerError = null
+                if (selectedMediaUris.size >= 10) {
+                    composerError = "You can attach up to 10 photos or videos per post."
+                } else {
+                    mediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                }
+            },
+            onPickVideo = {
+                composerError = null
+                if (selectedMediaUris.size >= 10) {
+                    composerError = "You can attach up to 10 photos or videos per post."
+                } else {
+                    mediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                    )
+                }
             },
             onRemoveMediaAt = { idx ->
                 selectedMediaUris = selectedMediaUris.filterIndexed { i, _ -> i != idx }
+                composerError = null
             },
             onPublish = { publishCurrentPost() },
             onSaveDraftAndClose = {
@@ -1210,7 +1302,11 @@ fun LiveFeedScreen(
                 if (saved.isNotEmpty) {
                     NexoPostDraftStore.save(context, accountSlotId, saved)
                     savedPostDraft = saved
+                } else {
+                    NexoPostDraftStore.clear(context, accountSlotId)
+                    savedPostDraft = null
                 }
+                composerError = null
                 showNewPostOverlay = false
             },
             onDiscardAndClose = {
@@ -1221,11 +1317,15 @@ fun LiveFeedScreen(
                 selectedMediaUris = emptyList()
                 customPostAudienceIds = emptySet()
                 visibility = defaultPostVisibility
+                composerError = null
                 NexoPostDraftStore.clear(context, accountSlotId)
                 savedPostDraft = null
                 showNewPostOverlay = false
             },
-            onCloseDirectly = { showNewPostOverlay = false }
+            onCloseDirectly = {
+                composerError = null
+                showNewPostOverlay = false
+            }
         )
     }
     }
@@ -1696,6 +1796,9 @@ fun LivePostCard(
                                 onClick = {
                                     storyShareCaption = ""
                                     storyShareVisibility = "friends"
+                                    storyShareCustomAudienceIds = emptySet()
+                                    storyShareCustomAudienceFriends = emptyList()
+                                    storyShareAudienceLoading = false
                                     storyShareError = null
                                     storyShareDialog = true
                                     deleteMenu = false
@@ -2209,8 +2312,7 @@ fun LivePostCard(
                                 "public" to "Public",
                                 "friends" to "Friends",
                                 "followers" to "Followers",
-                                "only_me" to "Only me",
-                                "custom" to "Custom"
+                                "only_me" to "Only me"
                             ).forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.second) },
@@ -2418,6 +2520,7 @@ fun LivePostCard(
                                 "public" -> "Public"
                                 "followers" -> "Followers"
                                 "only_me" -> "Only me"
+                                "custom" -> "Custom"
                                 else -> "Friends"
                             },
                             onClick = { editVisibilityMenu = true },
@@ -2431,7 +2534,8 @@ fun LivePostCard(
                                 "public" to "Public",
                                 "friends" to "Friends",
                                 "followers" to "Followers",
-                                "only_me" to "Only me"
+                                "only_me" to "Only me",
+                                "custom" to "Custom"
                             ).forEach { option ->
                                 DropdownMenuItem(
                                     text = { Text(option.second) },

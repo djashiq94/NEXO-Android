@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import coil.ImageLoader
@@ -1610,11 +1611,41 @@ fun ChatScreen(
         }
     }
     val listState = rememberLazyListState()
+    val currentImeBottomPx by rememberUpdatedState(WindowInsets.ime.getBottom(density))
+    var stickToBottomForIme by remember(conversationId) { mutableStateOf(true) }
+    var viewportHeightPx by remember(conversationId) { mutableIntStateOf(0) }
+    var previousViewportHeightPx by remember(conversationId) { mutableIntStateOf(0) }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
+            val totalItems = listState.layoutInfo.totalItemsCount
+            Triple(
+                listState.isScrollInProgress,
+                !shouldShowJumpToNewestButton(lastVisible, totalItems),
+                currentImeBottomPx
+            )
+        }.collect { (scrolling, atBottom, currentIme) ->
+            if (scrolling || currentIme == 0) {
+                stickToBottomForIme = atBottom
+            } else if (atBottom) {
+                stickToBottomForIme = true
+            }
+        }
+    }
+    LaunchedEffect(viewportHeightPx, currentImeBottomPx) {
+        val shrank = previousViewportHeightPx > 0 && viewportHeightPx in 1 until previousViewportHeightPx
+        previousViewportHeightPx = viewportHeightPx
+        if (messages.isNotEmpty() && stickToBottomForIme && (shrank || currentImeBottomPx > 0)) {
+            listState.scrollToItem(messages.lastIndex + if (hasProfileIntro) 1 else 0)
+        }
+    }
     val showJumpToLatest by remember {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
             val totalItems = listState.layoutInfo.totalItemsCount
-            messages.isNotEmpty() && shouldShowJumpToNewestButton(lastVisible, totalItems)
+            messages.isNotEmpty() &&
+                shouldShowJumpToNewestButton(lastVisible, totalItems) &&
+                !(currentImeBottomPx > 0 && stickToBottomForIme)
         }
     }
 
@@ -3446,13 +3477,8 @@ fun ChatScreen(
                             color = MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(NexoRadii.small),
                             onClick = {
-                                val index = messages.indexOfFirst { it.id == item.messageId }
-                                if (index >= 0) {
-                                    scope.launch {
-                                        listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0)
-                                    }
-                                } else {
-                                    errorMessage = "Message found, but it is outside the messages currently loaded. Refresh or load older messages to view it."
+                                scope.launch {
+                                    jumpToReplyTarget(item.messageId)
                                 }
                             }
                         ) {
@@ -3482,13 +3508,8 @@ fun ChatScreen(
                     .padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs)
                     .clip(RoundedCornerShape(NexoRadii.medium))
                     .clickable {
-                        val targetIndex = messages.indexOfFirst { it.id == pinnedPreview.messageId }
-                        if (targetIndex >= 0) {
-                            scope.launch {
-                                listState.animateScrollToItem(targetIndex + if (hasProfileIntro) 1 else 0)
-                            }
-                        } else {
-                            statusMessage = "Pinned message is not in the loaded part of this conversation yet."
+                        scope.launch {
+                            jumpToReplyTarget(pinnedPreview.messageId)
                         }
                     },
                 color = MaterialTheme.colorScheme.primaryContainer
@@ -3502,7 +3523,7 @@ fun ChatScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Pinned message", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            pinnedPreview.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) } ?: "Attachment",
+                            pinnedPreview.messageBody?.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) } ?: "Attachment",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall
@@ -3519,6 +3540,7 @@ fun ChatScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .onSizeChanged { viewportHeightPx = it.height }
         ) {
             when {
                 isLoading && messages.isEmpty() -> {
@@ -4154,9 +4176,12 @@ fun ChatScreen(
                     )
                 }
                 NexoTextButton(onClick = {
+                    val wasEditing = editingMessage != null
                     replyingToMessage = null
                     editingMessage = null
-                    messageDraft = ""
+                    if (wasEditing) {
+                        messageDraft = ""
+                    }
                 }) { Text("Cancel") }
             }
         }
@@ -4217,8 +4242,8 @@ fun ChatScreen(
             }
         }
 
-        fun sendDraftMessage() {
-            val textToSend = messageDraft.trim()
+        fun sendDraftMessage(overrideBody: String? = null) {
+            val textToSend = (overrideBody ?: messageDraft).trim()
             if (textToSend.isEmpty() || isSending || isUploadingAttachment) return
 
             val editingId = editingMessage?.id
@@ -4277,7 +4302,9 @@ fun ChatScreen(
                         if (isIdempotentTextSend) {
                             e2eeWireCache = e2eeWireCache - clientMessageIdForSend
                         }
-                        messageDraft = ""
+                        if (overrideBody == null) {
+                            messageDraft = ""
+                        }
                         draftClientMessageId = UUID.randomUUID().toString()
                         draftClientMessageBody = null
                         textSendErrorMessage = null
@@ -4549,8 +4576,7 @@ fun ChatScreen(
             if (messageDraft.isBlank() && !isSending) {
                 IconButton(
                     onClick = {
-                        messageDraft = quickReactionEmoji
-                        sendDraftMessage()
+                        sendDraftMessage(overrideBody = quickReactionEmoji)
                     },
                     enabled = !isUploadingAttachment && !isRecordingVoice && voiceRecordingFile == null
                 ) {
@@ -5468,7 +5494,7 @@ fun ChatScreen(
             pinnedMessages.map { pinned ->
                 NexoSavedMessageEntry(
                     messageId = pinned.messageId,
-                    displayText = pinned.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                    displayText = pinned.messageBody?.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
                         ?: "Attachment or system message",
                     formattedTime = formatMessageTime(pinned.messageCreatedAt)
                 )
@@ -5506,10 +5532,8 @@ fun ChatScreen(
                 }
             },
             onJumpToMessage = { messageId ->
-                val index = messages.indexOfFirst { it.id == messageId }
-                if (index >= 0) {
-                    scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
-                }
+                showPinnedMessagesDialog = false
+                scope.launch { jumpToReplyTarget(messageId) }
             },
             onRemove = if (!isGroupConversation || canPinGroupMessages) {
                 { messageId ->
@@ -5985,7 +6009,7 @@ fun ChatScreen(
             starredMessages.map { starred ->
                 NexoSavedMessageEntry(
                     messageId = starred.messageId,
-                    displayText = starred.messageBody.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
+                    displayText = starred.messageBody?.takeIf { it.isNotBlank() }?.let { resolveDisplayBody(it) }
                         ?: "Attachment or media message",
                     formattedTime = formatMessageTime(starred.messageCreatedAt)
                 )
@@ -6022,10 +6046,8 @@ fun ChatScreen(
                 }
             },
             onJumpToMessage = { messageId ->
-                val index = messages.indexOfFirst { it.id == messageId }
-                if (index >= 0) {
-                    scope.launch { listState.animateScrollToItem(index + if (hasProfileIntro) 1 else 0) }
-                }
+                showStarredMessagesDialog = false
+                scope.launch { jumpToReplyTarget(messageId) }
             },
             onRemove = { messageId ->
                 scope.launch {
@@ -6122,6 +6144,16 @@ fun ChatScreen(
                         starredMessageIds = if (isStarredTarget) starredMessageIds - target.id else starredMessageIds + target.id
                         if (isStarredTarget) {
                             starredMessages = starredMessages.filterNot { it.messageId == target.id }
+                        } else {
+                            val newStar = NexoStarredMessageRow(
+                                messageId = target.id,
+                                conversationId = conversationId,
+                                senderId = target.senderId,
+                                messageBody = target.body,
+                                messageCreatedAt = target.createdAt ?: Instant.now().toString(),
+                                starredAt = Instant.now().toString()
+                            )
+                            starredMessages = listOf(newStar) + starredMessages.filterNot { it.messageId == target.id }
                         }
                         statusMessage = if (isStarredTarget) "Star removed." else "Message starred."
                     } else {
