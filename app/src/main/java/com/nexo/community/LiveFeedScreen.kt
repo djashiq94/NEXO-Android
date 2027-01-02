@@ -23,6 +23,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1897,7 +1898,30 @@ fun LivePostCard(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    Text(post.content, style = MaterialTheme.typography.bodyMedium)
+                    val primaryAccent = MaterialTheme.colorScheme.primary
+                    val richPostText = remember(post.content, primaryAccent) {
+                        buildRichSocialAnnotatedString(post.content, primaryAccent)
+                    }
+                    val postLinkPreview = remember(post.content) {
+                        extractFirstHttpUrl(post.content)
+                    }
+                    Text(richPostText, style = MaterialTheme.typography.bodyMedium)
+                    if (postLinkPreview != null) {
+                        Spacer(Modifier.height(8.dp))
+                        NexoPostLinkPreviewCard(
+                            preview = postLinkPreview,
+                            onOpenUrl = { targetUrl ->
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(targetUrl)
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                    }
                 }
                 if (postMedia.isNotEmpty()) Spacer(Modifier.height(10.dp))
             }
@@ -2394,7 +2418,7 @@ fun LivePostCard(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (post.sharedPostId == null) {
@@ -2441,6 +2465,16 @@ fun LivePostCard(
                                 }
                             },
                             label = { Text(if (isPostSaved) "Saved" else "Save", maxLines = 1) }
+                        )
+                        AssistChip(
+                            onClick = {
+                                val postUrl = buildNexoPostShareUrl(post.postId)
+                                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NEXO post link", postUrl))
+                                shareStatus = "Post link copied."
+                                shareDialog = false
+                            },
+                            label = { Text("Copy link", maxLines = 1) }
                         )
                     }
                     NexoDivider()
@@ -2673,10 +2707,28 @@ fun LivePostCard(
             },
             title = { Text("Comments (${post.commentCount})") },
             text = {
+                var commentSortOrder by remember(post.postId) { mutableStateOf(NexoCommentSortOrder.MOST_RELEVANT) }
+                val sortedComments = remember(comments, commentSortOrder) {
+                    sortPostComments(comments, commentSortOrder)
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (comments.size > 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            NexoCommentSortOrder.entries.forEach { order ->
+                                FilterChip(
+                                    selected = commentSortOrder == order,
+                                    onClick = { commentSortOrder = order },
+                                    label = { Text(order.label, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
                     when {
                         commentsLoading && comments.isEmpty() -> NexoLoadingState(
                             message = "Loading comments…",
@@ -2700,7 +2752,7 @@ fun LivePostCard(
                                     )
                                 }
                             }
-                            items(comments, key = { it.commentId }) { comment ->
+                            items(sortedComments, key = { it.commentId }) { comment ->
                                 Column(
                                     Modifier.fillMaxWidth().padding(
                                         start = if (comment.parentCommentId != null) 24.dp else 0.dp
@@ -2798,7 +2850,11 @@ fun LivePostCard(
                                             }
                                         }
                                     } else {
-                                        Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                                        val commentAccent = MaterialTheme.colorScheme.primary
+                                        val richCommentBody = remember(comment.body, commentAccent) {
+                                            buildRichSocialAnnotatedString(comment.body, commentAccent)
+                                        }
+                                        Text(richCommentBody, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     comment.attachments.forEach { attachment ->
                                         val mediaUrl = attachment.signedUrl
