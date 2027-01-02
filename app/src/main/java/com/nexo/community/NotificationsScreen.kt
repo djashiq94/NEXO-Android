@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.PersonAddAlt
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -505,6 +506,29 @@ fun NotificationsScreen(
                     onClick = { markAllRead() }
                 )
             }
+            var showNotificationSoundPicker by rememberSaveable { mutableStateOf(false) }
+            Surface(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable { showNotificationSoundPicker = true },
+                shape = CircleShape,
+                color = circleButtonBg
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.MusicNote,
+                        contentDescription = "Choose notification sound",
+                        tint = NexoColors.BrandBlue,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+            NexoStandaloneSoundPickerDialog(
+                visible = showNotificationSoundPicker,
+                initialCategory = NexoSoundCategory.NOTIFICATION,
+                onDismiss = { showNotificationSoundPicker = false }
+            )
             Surface(
                 modifier = Modifier
                     .size(38.dp)

@@ -48,7 +48,8 @@ data class NexoCallActionResponse(
     @SerialName("call_type") val callType: String? = null,
     @SerialName("auth_token") val authToken: String? = null,
     val success: Boolean? = null,
-    val error: String? = null
+    val error: String? = null,
+    @SerialName("error_code") val errorCode: String? = null
 )
 
 @Serializable
@@ -72,7 +73,9 @@ data class NexoCallSessionRow(
     @SerialName("initiated_by") val initiatedBy: String = "",
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("ended_at") val endedAt: String? = null,
-    @SerialName("ended_by") val endedBy: String? = null
+    @SerialName("ended_by") val endedBy: String? = null,
+    @SerialName("callee_ringing_at") val calleeRingingAt: String? = null,
+    @SerialName("ended_reason") val endedReason: String? = null
 )
 
 data class NexoCallHistoryItem(
@@ -92,7 +95,8 @@ data class NexoCallResult(
     val callId: String? = null,
     val callType: String? = null,
     val authToken: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val errorCode: String? = null
 )
 
 object CallRepository {
@@ -101,7 +105,7 @@ object CallRepository {
     // depend on a rememberCoroutineScope owned by that screen.
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun endCallInBackground(callId: String) {
+    fun endCallInBackground(callId: String, reason: String? = null) {
         // Capture the owning client/slot before leaving the UI scope. If the user
         // switches accounts while teardown is running, the cleanup must still
         // mutate the call belonging to the original account rather than the new
@@ -116,7 +120,34 @@ object CallRepository {
                 )
                 return@launch
             }
-            endCall(callId, clientOverride = owningClient)
+            endCall(callId, reason = reason, clientOverride = owningClient)
+        }
+    }
+
+    fun declineCallInBackground(callId: String, reason: String? = null) {
+        val owningClient = NexoSupabase.client
+        val owningSlotId = NexoSupabase.activeAccountSlotId()
+        cleanupScope.launch {
+            if (NexoSupabase.activeAccountSlotId() != owningSlotId) return@launch
+            declineCall(callId, reason = reason, clientOverride = owningClient)
+        }
+    }
+
+    fun cancelCallInBackground(callId: String, reason: String? = null) {
+        val owningClient = NexoSupabase.client
+        val owningSlotId = NexoSupabase.activeAccountSlotId()
+        cleanupScope.launch {
+            if (NexoSupabase.activeAccountSlotId() != owningSlotId) return@launch
+            cancelCall(callId, reason = reason, clientOverride = owningClient)
+        }
+    }
+
+    fun acknowledgeRingingInBackground(callId: String) {
+        val owningClient = NexoSupabase.client
+        val owningSlotId = NexoSupabase.activeAccountSlotId()
+        cleanupScope.launch {
+            if (NexoSupabase.activeAccountSlotId() != owningSlotId) return@launch
+            acknowledgeRinging(callId, clientOverride = owningClient)
         }
     }
 
@@ -125,6 +156,7 @@ object CallRepository {
         callId: String? = null,
         conversationId: String? = null,
         callType: String? = null,
+        reason: String? = null,
         clientOverride: io.github.jan.supabase.SupabaseClient? = null
     ): NexoCallResult {
         val diagnosticActionId = NexoDiagnostics.beginAction("CallRepository", "Supabase call-session $action")
@@ -141,16 +173,17 @@ object CallRepository {
                     callId?.let { put("call_id", it) }
                     conversationId?.let { put("conversation_id", it) }
                     callType?.let { put("call_type", it) }
+                    reason?.let { put("reason", it) }
                 }
             )
             val payload = responseJson.decodeFromString<NexoCallActionResponse>(
                 response.bodyAsText()
             )
             if (!payload.error.isNullOrBlank()) {
-                NexoDiagnostics.received(diagnosticActionId, "backend_response", "success=false; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
-                NexoDiagnostics.actionResult(diagnosticActionId, "rejected", "duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+                NexoDiagnostics.received(diagnosticActionId, "backend_response", "success=false; error_code=${payload.errorCode.orEmpty()}; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
+                NexoDiagnostics.actionResult(diagnosticActionId, "rejected", "error_code=${payload.errorCode.orEmpty()}; duration_ms=${android.os.SystemClock.elapsedRealtime() - operationStartedAt}")
                 CallDiagnostics.record("backend_${action}_rejected", "Server returned a call error: ${payload.error}")
-                NexoCallResult(success = false, error = payload.error)
+                NexoCallResult(success = false, error = payload.error, errorCode = payload.errorCode)
             } else {
                 val tokenPresent = !payload.authToken.isNullOrBlank()
                 val accepted = isNexoCallActionAccepted(
@@ -186,7 +219,8 @@ object CallRepository {
                     callId = payload.callId,
                     callType = payload.callType,
                     authToken = payload.authToken?.takeIf { accepted },
-                    error = rejectionReason.takeUnless { accepted }
+                    error = rejectionReason.takeUnless { accepted },
+                    errorCode = payload.errorCode
                 )
             }
         } catch (error: CancellationException) {
@@ -215,17 +249,63 @@ object CallRepository {
     suspend fun joinCall(callId: String): NexoCallResult =
         invoke(action = "join", callId = callId)
 
-    suspend fun declineCall(callId: String): NexoCallResult =
-        invoke(action = "decline", callId = callId)
+    suspend fun declineCall(
+        callId: String,
+        reason: String? = null,
+        clientOverride: io.github.jan.supabase.SupabaseClient? = null
+    ): NexoCallResult =
+        invoke(action = "decline", callId = callId, reason = reason, clientOverride = clientOverride)
 
-    suspend fun cancelCall(callId: String): NexoCallResult =
-        invoke(action = "cancel", callId = callId)
+    suspend fun cancelCall(
+        callId: String,
+        reason: String? = null,
+        clientOverride: io.github.jan.supabase.SupabaseClient? = null
+    ): NexoCallResult =
+        invoke(action = "cancel", callId = callId, reason = reason, clientOverride = clientOverride)
 
     suspend fun endCall(
         callId: String,
+        reason: String? = null,
         clientOverride: io.github.jan.supabase.SupabaseClient? = null
     ): NexoCallResult =
-        invoke(action = "end", callId = callId, clientOverride = clientOverride)
+        invoke(action = "end", callId = callId, reason = reason, clientOverride = clientOverride)
+
+    suspend fun acknowledgeRinging(
+        callId: String,
+        clientOverride: io.github.jan.supabase.SupabaseClient? = null
+    ): Boolean {
+        val cleanId = callId.trim()
+        if (cleanId.isBlank()) return false
+        val client = clientOverride ?: NexoSupabase.client
+        val rpcSucceeded = runCatching {
+            client.postgrest.rpc(
+                function = "nexo_call_ack_ringing",
+                parameters = buildJsonObject {
+                    put("p_call_id", cleanId)
+                }
+            )
+            true
+        }.getOrDefault(false)
+        if (rpcSucceeded) return true
+        return invoke(action = "ack_ringing", callId = cleanId, clientOverride = clientOverride).success
+    }
+
+    suspend fun loadCallSession(callId: String): NexoCallSessionRow? {
+        val cleanId = callId.trim()
+        if (cleanId.isBlank()) return null
+        return runCatching {
+            NexoSupabase.client.postgrest
+                .from("call_sessions")
+                .select {
+                    filter {
+                        eq("id", cleanId)
+                    }
+                    limit(1L)
+                }
+                .decodeList<NexoCallSessionRow>()
+                .firstOrNull()
+        }.getOrNull()
+    }
 
     suspend fun loadCallHistory(
         limit: Int = 30,
@@ -353,7 +433,113 @@ object CallRepository {
             null
         }
     }
+
+    suspend fun loadIncomingCallInviteById(callId: String): NexoIncomingCallInvite? {
+        val cleanCallId = callId.trim()
+        val userId = MessagingRepository.currentUserId() ?: return null
+        if (cleanCallId.isBlank()) return null
+        return runCatching {
+            val call = loadCallSession(cleanCallId) ?: return null
+            if (call.endedAt != null || call.status !in listOf("ringing", "active")) return null
+            if (call.initiatedBy.equals(userId, ignoreCase = true)) return null
+            val recent = runCatching {
+                java.time.Instant.parse(call.createdAt)
+                    .isAfter(java.time.Instant.now().minusSeconds(90))
+            }.getOrDefault(false)
+            if (!recent) return null
+            hydrateIncomingCallInvite(call)
+        }.getOrNull()
+    }
+
+    suspend fun loadAnyIncomingCallForUser(): NexoIncomingCallInvite? {
+        val userId = MessagingRepository.currentUserId() ?: return null
+        return try {
+            val invitations = NexoSupabase.client.postgrest
+                .from("call_participants")
+                .select {
+                    filter {
+                        eq("user_id", userId)
+                        eq("status", "invited")
+                    }
+                    order("invited_at", Order.DESCENDING)
+                    limit(6L)
+                }
+                .decodeList<NexoCallParticipantRow>()
+
+            val callIds = invitations.map { it.callId }.distinct()
+            if (callIds.isEmpty()) return null
+
+            val candidate = NexoSupabase.client.postgrest
+                .from("call_sessions")
+                .select {
+                    filter {
+                        isIn("id", callIds)
+                        isIn("status", listOf("ringing", "active"))
+                    }
+                    order("created_at", Order.DESCENDING)
+                    limit(3L)
+                }
+                .decodeList<NexoCallSessionRow>()
+                .firstOrNull { call ->
+                    !call.initiatedBy.equals(userId, ignoreCase = true) &&
+                        call.endedAt.isNullOrBlank() &&
+                        runCatching {
+                            java.time.Instant.parse(call.createdAt)
+                                .isAfter(java.time.Instant.now().minusSeconds(90))
+                        }.getOrDefault(false)
+                } ?: return null
+
+            hydrateIncomingCallInvite(candidate)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun hydrateIncomingCallInvite(call: NexoCallSessionRow): NexoIncomingCallInvite {
+        val convRow = runCatching {
+            NexoSupabase.client.postgrest
+                .from("conversations")
+                .select {
+                    filter { eq("id", call.conversationId) }
+                    limit(1L)
+                }
+                .decodeList<NexoConversationRow>()
+                .firstOrNull()
+        }.getOrNull()
+        val isGroup = convRow?.conversationType == "group"
+        val profile = runCatching {
+            if (call.initiatedBy.isNotBlank()) {
+                ProfileRepository.loadOtherMemberProfile(call.initiatedBy)
+            } else {
+                null
+            }
+        }.getOrNull()
+        val personName = listOfNotNull(profile?.firstName, profile?.lastName)
+            .joinToString(" ")
+            .trim()
+            .ifBlank { profile?.username?.takeIf { it.isNotBlank() } ?: "NEXO User" }
+        val displayTitle = if (isGroup && !convRow?.title.isNullOrBlank()) {
+            "$personName · ${convRow?.title}"
+        } else {
+            personName
+        }
+        return NexoIncomingCallInvite(
+            call = call,
+            callerName = displayTitle,
+            callerPhotoPath = profile?.profilePhotoUrl,
+            isGroup = isGroup
+        )
+    }
 }
+
+data class NexoIncomingCallInvite(
+    val call: NexoCallSessionRow,
+    val callerName: String,
+    val callerPhotoPath: String?,
+    val isGroup: Boolean
+)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

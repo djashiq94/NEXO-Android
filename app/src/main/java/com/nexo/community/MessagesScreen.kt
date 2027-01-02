@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -593,6 +594,28 @@ fun MessagesScreen(
                     }
                 }
             }
+            var showSoundPicker by rememberSaveable { mutableStateOf(false) }
+            Surface(
+                modifier = Modifier.size(38.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                IconButton(
+                    onClick = { showSoundPicker = true }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = "Notification and call sounds",
+                        modifier = Modifier.size(20.dp),
+                        tint = NexoColors.BrandBlue
+                    )
+                }
+            }
+            NexoStandaloneSoundPickerDialog(
+                visible = showSoundPicker,
+                initialCategory = NexoSoundCategory.MESSAGE,
+                onDismiss = { showSoundPicker = false }
+            )
             Surface(
                 modifier = Modifier.size(38.dp),
                 shape = CircleShape,

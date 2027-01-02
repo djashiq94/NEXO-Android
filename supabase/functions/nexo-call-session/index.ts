@@ -160,6 +160,7 @@ Deno.serve(async (request: Request) => {
           { data: blocks },
           { data: restrictions },
           { data: pendingRequests },
+          { data: peerCallRows },
         ] = await Promise.all([
           admin.from("friendships")
             .select("id")
@@ -176,11 +177,55 @@ Deno.serve(async (request: Request) => {
             .eq("conversation_id", conversationId)
             .in("status", ["pending", "declined"])
             .limit(1),
+          admin.from("call_participants")
+            .select("status, call_sessions!inner(id, conversation_id, status, created_at, ended_at)")
+            .eq("user_id", peerId)
+            .in("status", ["joined", "invited"])
+            .limit(20),
         ]);
-                if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
+        if (!friendship?.length) return json({ error: "One-to-one calls are available between friends only." }, 403);
         if (blocks?.length) return json({ error: "This conversation is unavailable for calls." }, 403);
         if (restrictions?.length) return json({ error: "Calls are unavailable in this conversation." }, 403);
         if (pendingRequests?.length) return json({ error: "Accept the message request before calling." }, 403);
+
+        const nowMs = Date.now();
+        const isPeerInAnotherCall = (peerCallRows ?? []).some((row: {
+          status?: string;
+          call_sessions?: {
+            conversation_id?: string;
+            status?: string;
+            created_at?: string;
+            ended_at?: string | null;
+          } | Array<{
+            conversation_id?: string;
+            status?: string;
+            created_at?: string;
+            ended_at?: string | null;
+          }>;
+        }) => {
+          const session = Array.isArray(row.call_sessions)
+            ? row.call_sessions[0]
+            : row.call_sessions;
+          if (!session || session.ended_at != null) return false;
+          if (session.conversation_id === conversationId) return false;
+          const createdMs = Date.parse(String(session.created_at ?? ""));
+          if (!Number.isFinite(createdMs)) return false;
+          const ageMs = nowMs - createdMs;
+          if (session.status === "active" && row.status === "joined" && ageMs <= 2 * 60 * 60 * 1000) {
+            return true;
+          }
+          if ((session.status === "ringing" || session.status === "active") && ageMs <= 90_000) {
+            return true;
+          }
+          return false;
+        });
+        if (isPeerInAnotherCall) {
+          return json({
+            success: false,
+            error: "In another call",
+            error_code: "in_another_call",
+          });
+        }
       }
       const [
         { count: recentCalls },
@@ -195,7 +240,7 @@ Deno.serve(async (request: Request) => {
           .eq("id", userId)
           .maybeSingle(),
       ]);
-            if ((recentCalls ?? 0) >= 5) return json({ error: "Please wait before starting another call." }, 429);
+      if ((recentCalls ?? 0) >= 5) return json({ error: "Please wait before starting another call." }, 429);
       if (!profile || profile.account_status !== "active") return json({ error: "This account cannot start calls." }, 403);
       const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").slice(0, 80) || "NEXO member";
 
@@ -213,7 +258,7 @@ Deno.serve(async (request: Request) => {
           summarize_on_end: false,
         },
       );
-            const meetingId = meetingResult?.data?.id;
+      const meetingId = meetingResult?.data?.id;
       if (typeof meetingId !== "string" || !meetingId) throw new Error("Calling service did not create a meeting.");
 
       const { data: call, error: insertCallError } = await admin.from("call_sessions")
@@ -254,10 +299,6 @@ Deno.serve(async (request: Request) => {
 
       try {
         const authToken = await addProviderParticipant(meetingId, userId, displayName, "group_call_host");
-        const { error: activateCallError } = await admin.from("call_sessions")
-          .update({ status: "active", started_at: new Date().toISOString() })
-          .eq("id", call.id);
-        if (activateCallError) throw activateCallError;
 
         // Record the call invitation in the in-app notification feed as well as
         // the push queue. This keeps Notifications and the OS notification path
@@ -317,10 +358,10 @@ Deno.serve(async (request: Request) => {
         if (notificationResults.some((result) => result.error)) {
           console.warn("[nexo-call-session] one or more incoming call notifications could not be recorded or queued.");
         }
-        
+
         return json({ success: true, call_id: call.id, call_type: callType, auth_token: authToken });
       } catch (error) {
-        await admin.from("call_sessions").update({ status: "cancelled", ended_at: new Date().toISOString() }).eq("id", call.id);
+        await admin.from("call_sessions").update({ status: "cancelled", ended_at: new Date().toISOString(), ended_reason: "error" }).eq("id", call.id);
         await admin.from("call_participants").update({ status: "missed", left_at: new Date().toISOString() }).eq("call_id", call.id);
         throw error;
       }
@@ -336,10 +377,31 @@ Deno.serve(async (request: Request) => {
     if (!participant) return json({ error: "You are not invited to this call." }, 403);
 
     const { data: call, error: callError } = await admin.from("call_sessions")
-      .select("id, provider_meeting_id, call_type, status, created_at, initiated_by")
+      .select("id, provider_meeting_id, call_type, status, created_at, initiated_by, callee_ringing_at, ended_at")
       .eq("id", callId)
       .maybeSingle();
     if (callError || !call) return json({ error: "Call not found." }, 404);
+
+    if (action === "ack_ringing") {
+      if (call.initiated_by === userId) {
+        return json({ error: "Caller cannot acknowledge ringing." }, 403);
+      }
+      if (!["ringing", "active"].includes(call.status) || call.ended_at != null) {
+        return json({ error: "This call is no longer active." }, 409);
+      }
+      if (Date.now() - Date.parse(call.created_at) > 90_000) {
+        return json({ error: "This call invitation has expired." }, 410);
+      }
+      const ringingAt = call.callee_ringing_at ?? new Date().toISOString();
+      if (!call.callee_ringing_at) {
+        await admin
+          .from("call_sessions")
+          .update({ callee_ringing_at: ringingAt })
+          .eq("id", callId)
+          .is("callee_ringing_at", null);
+      }
+      return json({ success: true, call_id: callId });
+    }
 
     if (action === "join") {
       const { data: profile } = await admin.from("profiles")
@@ -354,8 +416,8 @@ Deno.serve(async (request: Request) => {
       // Claim the invitation atomically before issuing a provider token. This
       // serializes acceptance against decline/cancel/end and centralizes expiry.
       const { data: transition, error: transitionError } = await admin.rpc(
-        "nexo_call_transition",
-        { p_call_id: callId, p_user_id: userId, p_action: "join" },
+        "nexo_call_transition_v2",
+        { p_call_id: callId, p_user_id: userId, p_action: "join", p_reason: null },
       );
       if (transitionError) throw transitionError;
       if (!transition?.success) {
@@ -379,8 +441,8 @@ Deno.serve(async (request: Request) => {
         // a participant who was already connected before this request.
         if (!transition.already_joined) {
           const { error: rollbackError } = await admin.rpc(
-            "nexo_call_transition",
-            { p_call_id: callId, p_user_id: userId, p_action: "end" },
+            "nexo_call_transition_v2",
+            { p_call_id: callId, p_user_id: userId, p_action: "end", p_reason: "error" },
           );
           if (rollbackError) console.warn("Could not roll back a failed provider join.");
         }
@@ -388,15 +450,19 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    const reasonArg = typeof body.reason === "string" && body.reason.trim().length > 0
+      ? body.reason.trim()
+      : null;
+
     if (action === "decline") {
       const { data: transition, error: transitionError } = await admin.rpc(
-        "nexo_call_transition",
-        { p_call_id: callId, p_user_id: userId, p_action: "decline" },
+        "nexo_call_transition_v2",
+        { p_call_id: callId, p_user_id: userId, p_action: "decline", p_reason: reasonArg },
       );
       if (transitionError) throw transitionError;
       if (!transition?.success) return json({ error: "This invitation is no longer available." }, 409);
       if (transition.provider_cleanup) {
-                try {
+        try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(
@@ -413,8 +479,8 @@ Deno.serve(async (request: Request) => {
 
     if (action === "cancel") {
       const { data: transition, error: transitionError } = await admin.rpc(
-        "nexo_call_transition",
-        { p_call_id: callId, p_user_id: userId, p_action: "cancel" },
+        "nexo_call_transition_v2",
+        { p_call_id: callId, p_user_id: userId, p_action: "cancel", p_reason: reasonArg },
       );
       if (transitionError) throw transitionError;
       if (!transition?.success) {
@@ -425,7 +491,7 @@ Deno.serve(async (request: Request) => {
         return json({ error: message }, status);
       }
       if (transition.provider_cleanup) {
-                try {
+        try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(
@@ -442,15 +508,15 @@ Deno.serve(async (request: Request) => {
 
     if (action === "end") {
       const { data: transition, error: transitionError } = await admin.rpc(
-        "nexo_call_transition",
-        { p_call_id: callId, p_user_id: userId, p_action: "end" },
+        "nexo_call_transition_v2",
+        { p_call_id: callId, p_user_id: userId, p_action: "end", p_reason: reasonArg },
       );
       if (transitionError) throw transitionError;
       if (!transition?.success) {
         return json({ error: "This call is no longer active." }, 409);
       }
       if (transition.provider_cleanup) {
-                try {
+        try {
           const accountId = CLOUDFLARE_ACCOUNT_ID;
           const appId = CLOUDFLARE_REALTIMEKIT_APP_ID;
           await cloudflareRequest(

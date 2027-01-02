@@ -204,6 +204,8 @@ fun SettingsScreen(
 
         SettingsGroupHeading("Notifications")
         NotificationPreferencesSection()
+
+        NexoNotificationSoundSettingsCard()
         SystemAnnouncementAdminSection()
 
         SettingsGroupHeading("Security")
