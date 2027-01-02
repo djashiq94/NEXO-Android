@@ -29,6 +29,7 @@ data class NexoMarketplaceListing(
     val description: String? = null,
     val category: String,
     val price: Double? = null,
+    @SerialName("compare_at_price") val compareAtPrice: Double? = null,
     val currency: String = "BDT",
     @SerialName("location_text") val locationText: String? = null,
     val status: String = "active",
@@ -52,6 +53,22 @@ object MarketplaceRepository {
             }
             .decodeList<NexoMarketplaceListing>()
             .take(limit)
+    }
+
+    suspend fun loadListingsByIds(ids: List<String>): List<NexoMarketplaceListing> {
+        requireUserId()
+        val distinctIds = ids.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(30)
+        if (distinctIds.isEmpty()) return emptyList()
+        val rows = NexoSupabase.client.from("marketplace_listings")
+            .select {
+                filter {
+                    eq("status", "active")
+                    isIn("id", distinctIds)
+                }
+            }
+            .decodeList<NexoMarketplaceListing>()
+        val byId = rows.associateBy { it.id }
+        return distinctIds.mapNotNull { byId[it] }
     }
 
     suspend fun loadListingImageRecords(listingId: String): List<NexoMarketplaceListingImage> {
@@ -180,15 +197,18 @@ object MarketplaceRepository {
         description: String,
         category: String,
         price: Double?,
-        locationText: String?
+        locationText: String?,
+        compareAtPrice: Double? = null
     ): NexoMarketplaceListing {
         val userId = requireUserId()
+        val sanitizedCompareAt = compareAtPrice?.takeIf { it > 0.0 && (price == null || it > price) }
         return NexoSupabase.client.from("marketplace_listings")
             .update(buildJsonObject {
                 put("title", title.trim())
                 put("description", description.trim())
                 put("category", category)
                 if (price != null) put("price", price) else put("price", null as String?)
+                if (sanitizedCompareAt != null) put("compare_at_price", sanitizedCompareAt) else put("compare_at_price", null as String?)
                 put("location_text", locationText?.trim())
             }) {
                 filter {
@@ -212,14 +232,23 @@ object MarketplaceRepository {
             }
     }
 
-    suspend fun createListing(title: String, description: String, category: String, price: Double?, locationText: String?): NexoMarketplaceListing {
+    suspend fun createListing(
+        title: String,
+        description: String,
+        category: String,
+        price: Double?,
+        locationText: String?,
+        compareAtPrice: Double? = null
+    ): NexoMarketplaceListing {
         val userId = requireUserId()
+        val sanitizedCompareAt = compareAtPrice?.takeIf { it > 0.0 && (price == null || it > price) }
         val payload = buildJsonObject {
             put("seller_user_id", userId)
             put("title", title.trim())
             put("description", description.trim())
             put("category", category)
             if (price != null) put("price", price)
+            if (sanitizedCompareAt != null) put("compare_at_price", sanitizedCompareAt)
             put("currency", "BDT")
             put("location_text", locationText?.trim())
             put("status", "active")

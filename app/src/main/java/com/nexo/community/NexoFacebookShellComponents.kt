@@ -309,7 +309,7 @@ internal fun NexoFacebookMenuDrawerContent(
                 IconButton(onClick = onOpenGlobalSearch) {
                     Icon(
                         Icons.Default.Search,
-                        contentDescription = "Search NEXO",
+                        contentDescription = "Discover NEXO",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }

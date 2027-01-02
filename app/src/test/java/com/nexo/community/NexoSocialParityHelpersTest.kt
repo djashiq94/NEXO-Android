@@ -135,4 +135,50 @@ class NexoSocialParityHelpersTest {
         val buckets = groupNotificationsByTimeBucket(merged, nowEpochMs = now)
         assertEquals(3, buckets.sumOf { it.second.size })
     }
+
+    @Test
+    fun `formatCompactNotificationTime formats elapsed intervals cleanly`() {
+        val nowMs = Instant.parse("2027-01-02T12:00:00Z").toEpochMilli()
+        assertEquals("", formatCompactNotificationTime(null, nowMs))
+        assertEquals("Just now", formatCompactNotificationTime("2027-01-02T11:59:45Z", nowMs))
+        assertEquals("26m", formatCompactNotificationTime("2027-01-02T11:34:00Z", nowMs))
+        assertEquals("3h", formatCompactNotificationTime("2027-01-02T09:00:00Z", nowMs))
+        assertEquals("5d", formatCompactNotificationTime("2026-12-28T12:00:00Z", nowMs))
+        assertEquals("2mo", formatCompactNotificationTime("2026-11-01T12:00:00Z", nowMs))
+        assertEquals("1y", formatCompactNotificationTime("2025-12-20T12:00:00Z", nowMs))
+    }
+
+    @Test
+    fun `buildNotificationSummaryAnnotatedText bolds actor and handles grouped events`() {
+        val single = NexoNotificationItem(
+            id = "s1",
+            notificationType = "post_reaction",
+            category = "social",
+            title = "Post reaction",
+            body = "reacted to your photo.",
+            createdAt = "2027-01-02T11:30:00Z",
+            lastEventAt = "2027-01-02T11:30:00Z",
+            actorName = "Amina Rahman",
+            eventCount = 1
+        )
+        val singleAnnotated = buildNotificationSummaryAnnotatedText(single)
+        assertEquals("Amina Rahman reacted to your photo.", singleAnnotated.text)
+        assertEquals(0, singleAnnotated.spanStyles.first().start)
+        assertEquals("Amina Rahman".length, singleAnnotated.spanStyles.first().end)
+
+        val grouped = single.copy(eventCount = 4, body = "liked your reel.")
+        assertEquals(
+            "Amina Rahman and 3 others liked your reel.",
+            buildNotificationSummaryAnnotatedText(grouped).text
+        )
+    }
+
+    @Test
+    fun `resolveNotificationBadgeStyle maps Facebook categories consistently`() {
+        assertEquals(Color(0xFFE11D48), resolveNotificationBadgeStyle("reel_like", "social").backgroundColor)
+        assertEquals(Color(0xFF1877F2), resolveNotificationBadgeStyle("story_reply", "social").backgroundColor)
+        assertEquals(Color(0xFF1877F2), resolveNotificationBadgeStyle("post_reaction", "social").backgroundColor)
+        assertEquals(Color(0xFF22C55E), resolveNotificationBadgeStyle("comment_reply", "social").backgroundColor)
+        assertEquals(Color(0xFFEA580C), resolveNotificationBadgeStyle("page_invite", "social").backgroundColor)
+    }
 }

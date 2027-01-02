@@ -558,6 +558,7 @@ private fun NexoApp(
     var postNotificationTargetId by remember { mutableStateOf<String?>(null) }
     var openPostComposerFromMain by remember { mutableStateOf(false) }
     var openStoryCreatorFromMain by remember { mutableStateOf(false) }
+    var openMarketplaceCreateFromMain by remember { mutableStateOf(false) }
 
     // All transient navigation/selection state below belongs to the active
     // account. Clear it when the saved-account slot changes so a destination
@@ -577,6 +578,7 @@ private fun NexoApp(
         postNotificationTargetId = null
         openPostComposerFromMain = false
         openStoryCreatorFromMain = false
+        openMarketplaceCreateFromMain = false
         focusDiscoverSearch = false
     }
 
@@ -1459,11 +1461,11 @@ private fun NexoApp(
                                 onCreate = { showQuickCreateSheet = true },
                                 onOpenMenu = { coroutineScope.launch { drawerState.open() } },
                                 onSearch = {
-                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Search")
+                                    val actionId = NexoDiagnostics.beginAction("TopBar", "Discover")
                                     NexoDiagnostics.actionResult(
                                         actionId,
                                         "navigated",
-                                        "destination=GlobalSearch"
+                                        "destination=Discover"
                                     )
                                     clearAllModalOverlays()
                                     showGlobalSearch = true
@@ -1585,10 +1587,13 @@ private fun NexoApp(
                                 tab = selected
                             ) {
                         if (showGlobalSearch) {
-                            NexoGlobalSearchScreen(
+                            DiscoverScreen(
                                 currentUserId = saveableUiOwnerId,
+                                initialCategory = NexoSearchScope.ALL.key,
+                                focusSearchInitially = true,
+                                showBackButton = true,
                                 onBack = { showGlobalSearch = false },
-                                onOpenPerson = { memberId ->
+                                onOpenMemberProfile = { memberId ->
                                     showGlobalSearch = false
                                     selectedMemberUserId = memberId
                                 },
@@ -1780,10 +1785,18 @@ private fun NexoApp(
 
                                 NexoTab.Discover -> {
                                     DiscoverScreen(
+                                        currentUserId = saveableUiOwnerId,
                                         focusSearchInitially = focusDiscoverSearch,
                                         onSearchFocusHandled = { focusDiscoverSearch = false },
                                         onOpenMemberProfile = { memberUserId ->
                                             selectedMemberUserId = memberUserId
+                                        },
+                                        onOpenPost = { postId ->
+                                            postNotificationTargetId = postId
+                                            selected = NexoTab.Home
+                                        },
+                                        onOpenMarketplace = {
+                                            selected = NexoTab.Marketplace
                                         },
                                         onOpenChannel = { conversationId, channelTitle ->
                                             selectedConversationId = conversationId
@@ -1862,7 +1875,17 @@ private fun NexoApp(
                                                     selectedMemberUserId = sellerId
                                                 }
                                             }
-                                        }
+                                        },
+                                        onOpenGroups = { selected = NexoTab.Groups },
+                                        onOpenEvents = {
+                                            clearAllModalOverlays()
+                                            showEventsHub = true
+                                        },
+                                        onOpenMessagesInbox = { selected = NexoTab.Messages },
+                                        onOpenNotifications = { selected = NexoTab.Notifications },
+                                        onOpenSettings = { selected = NexoTab.Settings },
+                                        openCreateListingRequested = openMarketplaceCreateFromMain,
+                                        onCreateListingRequestHandled = { openMarketplaceCreateFromMain = false }
                                     )
                                 }
 
@@ -1903,6 +1926,10 @@ private fun NexoApp(
                                 NexoTab.Notifications -> {
                                     NotificationsScreen(
                                         currentUserId = MessagingRepository.currentUserId(),
+                                        onOpenDiscover = {
+                                            clearAllModalOverlays()
+                                            showGlobalSearch = true
+                                        },
                                         onOpenNotification = { notification ->
                                             if (notification.notificationType == "missed_call") {
                                                 onCallHistoryRequested()
@@ -1927,6 +1954,9 @@ private fun NexoApp(
                                                 "post" -> {
                                                     postNotificationTargetId = notification.targetId
                                                     selected = NexoTab.Home
+                                                }
+                                                "marketplace", "listing" -> {
+                                                    selected = NexoTab.Marketplace
                                                 }
                                                 else -> {
                                                     if (notification.notificationType == "friend_request" ||
@@ -2091,7 +2121,10 @@ private fun NexoApp(
                                     editingPrivacySettings = false
                                     selectedMemberUserId = null
                                 }
-                                NexoQuickCreateAction.MARKETPLACE_LISTING -> navigateToTab(NexoTab.Marketplace)
+                                NexoQuickCreateAction.MARKETPLACE_LISTING -> {
+                                    navigateToTab(NexoTab.Marketplace)
+                                    openMarketplaceCreateFromMain = true
+                                }
                                 NexoQuickCreateAction.NEW_CHAT -> navigateToTab(NexoTab.Messages)
                                 NexoQuickCreateAction.GROUP -> navigateToTab(NexoTab.Groups)
                             }
@@ -2453,7 +2486,7 @@ private fun NexoTopBar(
 
             NexoIconActionButton(
                 image = Icons.Default.Search,
-                contentDescription = "Search NEXO",
+                contentDescription = "Discover NEXO",
                 onClick = onSearch
             )
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,11 +25,17 @@ import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PersonAddAlt
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +66,7 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
@@ -95,6 +103,7 @@ private val notificationFilters = listOf(
 fun NotificationsScreen(
     onOpenNotification: (NexoNotificationItem) -> Unit,
     currentUserId: String? = null,
+    onOpenDiscover: () -> Unit = {},
     enableRealtime: Boolean = true,
     loadNotificationsPage: suspend (String?, Int, Int, Boolean) -> NexoNotificationResult<List<NexoNotificationItem>> = {
             category, limit, offset, unreadOnly ->
@@ -459,6 +468,9 @@ fun NotificationsScreen(
         }
     }
 
+    val isDarkSurface = MaterialTheme.colorScheme.background.red < 0.35f
+    val circleButtonBg = if (isDarkSurface) Color(0xFF2B2D31) else Color(0xFFE4E6EB)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -468,33 +480,47 @@ fun NotificationsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = NexoSpacing.sm, top = 14.dp, bottom = NexoSpacing.xs),
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 NexoHeadingText(
                     "Notifications",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 24.sp
+                    )
                 )
-                Text(
-                    if (unreadCount == 1L) "1 unread update" else "$unreadCount unread updates",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (unreadCount > 0L) {
+                    Text(
+                        if (unreadCount == 1L) "1 unread update" else "$unreadCount unread updates",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF0866FF)
+                    )
+                }
             }
             if (unreadCount > 0L) {
                 NexoTextActionButton(
                     text = "Mark all read",
-                    onClick = { markAllRead() },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.TaskAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    onClick = { markAllRead() }
                 )
+            }
+            Surface(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenDiscover),
+                shape = CircleShape,
+                color = circleButtonBg
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Discover NEXO",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
             }
             NexoIconActionButton(
                 image = Icons.Default.Refresh,
@@ -507,7 +533,7 @@ fun NotificationsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
         ) {
             notificationFilters.forEach { filter ->
@@ -531,7 +557,7 @@ fun NotificationsScreen(
         if (realtimeMessage != null) {
             Text(
                 realtimeMessage!!,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = NexoSpacing.xxs),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = NexoSpacing.xxs),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -539,7 +565,7 @@ fun NotificationsScreen(
 
         actionErrorMessage?.let { message ->
             NexoSurfaceCard(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = NexoSpacing.md, vertical = NexoSpacing.xs)
             ) {
                 NexoInlineError(
                     message,
@@ -574,19 +600,17 @@ fun NotificationsScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp
-                )
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
             ) {
                 groupedSections.forEach { (bucket, bucketItems) ->
                     item(key = "section_${bucket.name}") {
                         Text(
                             text = bucket.label,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp, start = 2.dp)
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)
                         )
                     }
                     items(bucketItems, key = { it.id }) { item ->
@@ -686,7 +710,7 @@ fun NotificationsScreen(
                         NexoErrorState(
                             message = loadMoreError.orEmpty(),
                             onRetry = { loadMore() },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = NexoSpacing.xs)
+                            modifier = Modifier.fillMaxWidth().padding(NexoSpacing.md)
                         )
                     }
                 }
@@ -724,6 +748,9 @@ private fun NotificationCard(
     onDelete: () -> Unit
 ) {
     val unread = item.readAt == null
+    val isDark = MaterialTheme.colorScheme.background.red < 0.35f
+    var rowMenuExpanded by remember(item.id) { mutableStateOf(false) }
+
     val badgeStyle = remember(item.notificationType, item.category) {
         resolveNotificationBadgeStyle(item.notificationType, item.category)
     }
@@ -735,34 +762,17 @@ private fun NotificationCard(
         else -> Icons.Default.NotificationsNone
     }
     val actor = item.actorName?.takeIf { it.isNotBlank() }
-    val description = when {
-        item.eventCount > 1 && actor != null -> "$actor and ${item.eventCount - 1} others ${item.body}"
-        item.eventCount > 1 -> "${item.eventCount} new updates"
-        actor != null && item.body.isNotBlank() -> "$actor ${item.body}"
-        else -> item.body
+    val compactTime = remember(item.lastEventAt) {
+        formatCompactNotificationTime(item.lastEventAt)
     }
-    val relativeTime = remember(item.lastEventAt) {
-        try {
-            val instant = try {
-                Instant.parse(item.lastEventAt)
-            } catch (_: Exception) {
-                OffsetDateTime.parse(item.lastEventAt).toInstant()
-            }
-            val elapsed = (System.currentTimeMillis() - instant.toEpochMilli()).coerceAtLeast(0L)
-            when {
-                elapsed < 60_000 -> "Just now"
-                elapsed < 3_600_000 -> "${elapsed / 60_000}m ago"
-                elapsed < 86_400_000 -> "${elapsed / 3_600_000}h ago"
-                elapsed < 604_800_000 -> "${elapsed / 86_400_000}d ago"
-                else -> DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
-                    .withZone(java.time.ZoneId.systemDefault()).format(instant)
-            }
-        } catch (_: Exception) {
-            ""
-        }
+    val rowBackground = when {
+        unread && isDark -> Color(0xFF17273E)
+        unread -> Color(0xFFE7F3FF)
+        else -> MaterialTheme.colorScheme.background
     }
+    val neutralButtonContainer = if (isDark) Color(0xFF3A3B3C) else Color(0xFFE4E6EB)
 
-    NexoSurfaceCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
@@ -773,34 +783,32 @@ private fun NotificationCard(
                 role = Role.Button,
                 onClick = onClick
             ),
-        containerColor = if (unread) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
-        else MaterialTheme.colorScheme.surface,
-        elevation = if (unread) NexoElevation.card else NexoElevation.flat
+        color = rowBackground
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 13.dp, top = NexoSpacing.sm, bottom = NexoSpacing.sm, end = NexoSpacing.xxs),
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.size(52.dp)) {
+                Box(modifier = Modifier.size(60.dp)) {
                     NexoAvatar(
                         imageUrl = avatarUrl,
                         displayName = actor ?: "NEXO",
-                        size = 48.dp,
+                        size = 56.dp,
                         fallbackIcon = icon,
                         contentDescription = "Notification sender"
                     )
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(22.dp)
+                            .size(25.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
+                            .background(rowBackground)
                             .padding(2.dp)
                             .clip(CircleShape)
                             .background(badgeStyle.backgroundColor),
@@ -810,60 +818,108 @@ private fun NotificationCard(
                             imageVector = badgeStyle.icon,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }
+
                 Column(
-                    modifier = Modifier.weight(1f).padding(start = NexoSpacing.sm, end = NexoSpacing.xxs)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (actor != null) {
                         Text(
-                            item.title,
-                            modifier = Modifier.weight(1f, fill = false),
-                            fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
+                            text = buildNotificationSummaryAnnotatedText(item),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.5.sp,
+                                lineHeight = 19.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (item.priority >= 2) {
-                            Spacer(Modifier.size(6.dp))
-                            Badge { Text("Important") }
-                        }
-                    }
-                    if (description.isNotBlank()) {
+                    } else {
                         Text(
-                            description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = item.title,
+                            fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (item.body.isNotBlank()) {
+                            Text(
+                                text = item.body,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Text(
-                        relativeTime,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (unread) Color(0xFF1877F2) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal
-                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (compactTime.isNotBlank()) {
+                            Text(
+                                text = compactTime,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (unread) Color(0xFF0866FF) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                        if (item.priority >= 2) {
+                            Text(
+                                text = "· Important",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF0866FF),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
-                if (unread) {
-                    Box(
-                        modifier = Modifier.size(8.dp).clip(CircleShape)
-                            .background(Color(0xFF1877F2))
-                    )
+
+                Box {
+                    IconButton(onClick = { rowMenuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreHoriz,
+                            contentDescription = "Notification options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = rowMenuExpanded,
+                        onDismissRequest = { rowMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (unread) "Mark as read" else "Mark as unread") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                rowMenuExpanded = false
+                                onToggleRead()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Remove this notification") },
+                            leadingIcon = {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                            },
+                            onClick = {
+                                rowMenuExpanded = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
-                NexoIconActionButton(
-                    image = if (unread) Icons.Default.TaskAlt else Icons.Default.NotificationsNone,
-                    contentDescription = if (unread) "Mark notification as read" else "Mark notification as unread",
-                    onClick = onToggleRead,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                NexoIconActionButton(
-                    image = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete notification",
-                    onClick = onDelete,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             if (friendRequestOutcome != null) {
@@ -871,27 +927,44 @@ private fun NotificationCard(
                     text = friendRequestOutcome,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 60.dp)
+                    color = Color(0xFF0866FF),
+                    modifier = Modifier.padding(start = 72.dp)
                 )
             } else if (onRespondFriendRequest != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 60.dp, end = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 72.dp, end = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    NexoPrimaryButton(
-                        text = "Confirm",
+                    Button(
                         onClick = { onRespondFriendRequest(true) },
                         enabled = !friendRequestBusy,
-                        loading = friendRequestBusy,
-                        modifier = Modifier.weight(1f)
-                    )
-                    NexoOutlinedActionButton(
-                        text = "Delete",
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0866FF),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f).height(38.dp)
+                    ) {
+                        if (friendRequestBusy) {
+                            NexoInlineProgressIndicator(description = "Updating friend request", size = 16.dp)
+                        } else {
+                            Text("Confirm", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Button(
                         onClick = { onRespondFriendRequest(false) },
                         enabled = !friendRequestBusy,
-                        modifier = Modifier.weight(1f)
-                    )
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = neutralButtonContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.weight(1f).height(38.dp)
+                    ) {
+                        Text("Delete", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
