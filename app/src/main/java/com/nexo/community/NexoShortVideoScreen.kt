@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -60,6 +61,8 @@ fun NexoShortVideoScreen(
     onOpenMemberProfile: (String) -> Unit,
     onOpenPost: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val accountSlotId = remember { NexoSupabase.activeAccountSlotId() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val currentUserId = remember { MessagingRepository.currentUserId() }
@@ -89,7 +92,32 @@ fun NexoShortVideoScreen(
     var shareTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var reportTarget by remember { mutableStateOf<NexoShortVideoItem?>(null) }
     var showReelCreator by remember { mutableStateOf(false) }
+    var showLibraryOverlay by rememberSaveable { mutableStateOf(false) }
+    var reelSearchVisible by rememberSaveable { mutableStateOf(false) }
+    var reelSearchQuery by rememberSaveable { mutableStateOf("") }
+    var savedReelIds by remember(accountSlotId) {
+        mutableStateOf(NexoReelsLibraryStore.getSavedIds(context, accountSlotId))
+    }
+    var sharedReelIds by remember(accountSlotId) {
+        mutableStateOf(NexoReelsLibraryStore.getSharedIds(context, accountSlotId))
+    }
+    var watchedReelIds by remember(accountSlotId) {
+        mutableStateOf(NexoReelsLibraryStore.getWatchedIds(context, accountSlotId))
+    }
+    var cellularDataSaverOn by remember(accountSlotId) {
+        mutableStateOf(NexoReelsLibraryStore.isDataSaverOn(context, accountSlotId))
+    }
+    var followedCreatorIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var followingBusyIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var reactingVideoIds by remember { mutableStateOf(emptySet<String>()) }
+
+    LaunchedEffect(activeIndex, videos.size) {
+        videos.getOrNull(activeIndex)?.let { current ->
+            if (current.postId !in watchedReelIds) {
+                watchedReelIds = NexoReelsLibraryStore.recordWatchedId(context, accountSlotId, current.postId)
+            }
+        }
+    }
 
     suspend fun loadPage(reset: Boolean, scrollToTop: Boolean = reset) {
         if (reset) {
@@ -246,18 +274,71 @@ fun NexoShortVideoScreen(
                 )
             }
             else -> {
+                val filteredVideos = remember(videos, reelSearchQuery) {
+                    val q = reelSearchQuery.trim()
+                    if (q.isEmpty()) videos
+                    else videos.filter {
+                        it.authorName.contains(q, ignoreCase = true) ||
+                            it.content.contains(q, ignoreCase = true) ||
+                            it.username.orEmpty().contains(q, ignoreCase = true)
+                    }
+                }
+                if (filteredVideos.isEmpty()) {
+                    NexoEmptyState(
+                        title = "No matching reels",
+                        message = "Try another keyword or clear your search.",
+                        icon = Icons.Default.PlayArrow,
+                        modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp)
+                    )
+                } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = listState,
                     flingBehavior = rememberSnapFlingBehavior(listState),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    itemsIndexed(videos, key = { _, item -> item.videoAttachmentId }) { index, item ->
+                    itemsIndexed(filteredVideos, key = { _, item -> item.videoAttachmentId }) { index, item ->
                         NexoShortVideoPage(
                             item = item,
-                            isActive = index == activeIndex,
+                            isActive = index == activeIndex && !showLibraryOverlay,
                             isMuted = isMuted,
+                            isOwnReel = item.authorId == currentUserId,
+                            isSaved = item.postId in savedReelIds,
+                            isFollowingCreator = item.authorId in followedCreatorIds,
+                            isFollowBusy = item.authorId in followingBusyIds,
                             onToggleMute = { isMuted = !isMuted },
+                            onToggleSave = {
+                                savedReelIds = NexoReelsLibraryStore.toggleSavedId(context, accountSlotId, item.postId)
+                            },
+                            onToggleFollow = {
+                                val creatorId = item.authorId
+                                if (creatorId !in followingBusyIds && creatorId != currentUserId) {
+                                    scope.launch {
+                                        followingBusyIds = followingBusyIds + creatorId
+                                        try {
+                                            val currentlyFollowing = creatorId in followedCreatorIds
+                                            val res = if (currentlyFollowing) {
+                                                ProfileRepository.unfollowUser(creatorId)
+                                            } else {
+                                                ProfileRepository.followUser(creatorId)
+                                            }
+                                            if (res.success) {
+                                                followedCreatorIds = if (currentlyFollowing) {
+                                                    followedCreatorIds - creatorId
+                                                } else {
+                                                    followedCreatorIds + creatorId
+                                                }
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            // Keep previous follow state on transient error.
+                                        } finally {
+                                            followingBusyIds = followingBusyIds - creatorId
+                                        }
+                                    }
+                                }
+                            },
                             onOpenMemberProfile = onOpenMemberProfile,
                             onOpenPost = { onOpenPost(item.postId) },
                             onReact = { reaction ->
@@ -335,7 +416,10 @@ fun NexoShortVideoScreen(
                                 }
                             },
                             onComments = { commentsTarget = item },
-                            onShare = { shareTarget = item },
+                            onShare = {
+                                sharedReelIds = NexoReelsLibraryStore.recordSharedId(context, accountSlotId, item.postId)
+                                shareTarget = item
+                            },
                             onReport = { reportTarget = item },
                             canManage = canManageNexoReel(
                                 currentUserId = currentUserId,
@@ -356,6 +440,7 @@ fun NexoShortVideoScreen(
                         )
                     }
                 }
+                }
                 if (loadMoreError != null || isLoadingMore) {
                     NexoShortVideoPaginationStatus(
                         loadMoreError = loadMoreError,
@@ -370,54 +455,68 @@ fun NexoShortVideoScreen(
             }
         }
 
-        Row(
+        NexoReelsTopBar(
+            feedScope = feedScope,
+            searchVisible = reelSearchVisible,
+            searchQuery = reelSearchQuery,
+            onSelectScope = { if (feedScope != it) feedScope = it },
+            onToggleSearch = {
+                reelSearchVisible = !reelSearchVisible
+                if (!reelSearchVisible) reelSearchQuery = ""
+            },
+            onSearchQueryChange = { reelSearchQuery = it },
+            onCreateReel = { showReelCreator = true },
+            onOpenLibrary = { showLibraryOverlay = true },
             modifier = Modifier.align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.38f))
-                .padding(horizontal = NexoSpacing.xs, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xxs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                listOf("all" to "For You", "friends" to "Friends", "following" to "Following").forEach { (value, label) ->
-                    FilterChip(
-                        selected = feedScope == value,
-                        onClick = { if (feedScope != value) feedScope = value },
-                        label = { Text(label) },
-                        modifier = Modifier.padding(horizontal = 2.dp)
-                    )
-                }
-            }
-            NexoTextActionButton(
-                text = "Create Reel",
-                onClick = { showReelCreator = true },
-                contentColor = Color.White,
-                leadingIcon = { Text("+", color = Color.White) }
-            )
-        }
+        )
     }
 
-    if (tabletopMode) {
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        if (tabletopMode) {
+            Column(Modifier.fillMaxSize().background(Color.Black)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    content = videoContent
+                )
+                Spacer(Modifier.height(maxOf(NexoSpacing.lg, foldLayout.hingeHeight)))
+                NexoTabletopVideoInfo(
+                    item = videos.getOrNull(activeIndex),
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+        } else {
             Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxSize().background(Color.Black),
                 content = videoContent
             )
-            Spacer(Modifier.height(maxOf(NexoSpacing.lg, foldLayout.hingeHeight)))
-            NexoTabletopVideoInfo(
-                item = videos.getOrNull(activeIndex),
-                modifier = Modifier.fillMaxWidth().weight(1f)
+        }
+
+        if (showLibraryOverlay) {
+            NexoReelsLibraryOverlay(
+                allVideos = videos,
+                savedIds = savedReelIds,
+                sharedIds = sharedReelIds,
+                watchedIds = watchedReelIds,
+                dataSaverEnabled = cellularDataSaverOn,
+                currentUserId = currentUserId,
+                onSelectVideo = { selected ->
+                    reelSearchVisible = false
+                    reelSearchQuery = ""
+                    val idx = videos.indexOfFirst { it.videoAttachmentId == selected.videoAttachmentId }
+                    if (idx >= 0) {
+                        scope.launch { listState.scrollToItem(idx) }
+                    }
+                },
+                onOpenOwnProfile = {
+                    currentUserId?.let { onOpenMemberProfile(it) }
+                },
+                onToggleDataSaver = { enabled ->
+                    cellularDataSaverOn = enabled
+                    NexoReelsLibraryStore.setDataSaverOn(context, accountSlotId, enabled)
+                },
+                onDismiss = { showLibraryOverlay = false }
             )
         }
-    } else {
-        Box(
-            modifier = Modifier.fillMaxSize().background(Color.Black),
-            content = videoContent
-        )
     }
 
     commentsTarget?.let { item ->
@@ -657,7 +756,13 @@ private fun NexoShortVideoPage(
     item: NexoShortVideoItem,
     isActive: Boolean,
     isMuted: Boolean,
+    isOwnReel: Boolean = false,
+    isSaved: Boolean = false,
+    isFollowingCreator: Boolean = false,
+    isFollowBusy: Boolean = false,
     onToggleMute: () -> Unit,
+    onToggleSave: () -> Unit = {},
+    onToggleFollow: () -> Unit = {},
     onOpenMemberProfile: (String) -> Unit,
     onOpenPost: () -> Unit,
     onReact: (String) -> Unit,
@@ -673,7 +778,6 @@ private fun NexoShortVideoPage(
     var isReady by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var hasError by remember(item.videoAttachmentId) { mutableStateOf(false) }
     var retryCount by remember(item.videoAttachmentId) { mutableStateOf(0) }
-    var reactionPickerVisible by remember(item.videoAttachmentId) { mutableStateOf(false) }
 
     Box(modifier.background(Color.Black)) {
         val attachment = item.asAttachment()
@@ -711,8 +815,8 @@ private fun NexoShortVideoPage(
             Icon(
                 Icons.Default.PlayArrow,
                 contentDescription = "Play video",
-                tint = Color.White,
-                modifier = Modifier.align(Alignment.Center).size(68.dp)
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.align(Alignment.Center).size(72.dp)
             )
         }
         if (hasError || mediaUnavailable) {
@@ -740,103 +844,47 @@ private fun NexoShortVideoPage(
             }
         }
 
-        Row(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NexoTextButton(onClick = onToggleMute) {
-                Icon(
-                    if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (isMuted) "Unmute" else "Mute",
-                    tint = Color.White
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth(0.76f)
-                .padding(start = NexoSpacing.md, end = NexoSpacing.xs, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            NexoShortVideoAuthorAction(
-                authorName = item.authorName,
-                onOpenProfile = { onOpenMemberProfile(item.authorId) }
-            )
-            if (!item.sharedAuthorName.isNullOrBlank()) {
-                Text(
-                    "Shared from ${item.sharedAuthorName}",
-                    color = Color.White.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-            val caption = item.content.ifBlank { item.sharedContent.orEmpty() }
-            if (caption.isNotBlank()) {
-                Text(
-                    caption,
-                    color = Color.White,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (!item.sharedContent.isNullOrBlank() && item.sharedContent != caption) {
-                Text(
-                    item.sharedContent,
-                    color = Color.White.copy(alpha = 0.78f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            NexoTextButton(onClick = onOpenPost) {
-                Text("Open post", color = Color.White)
-            }
-            if (canManage) {
-                Row(horizontalArrangement = Arrangement.spacedBy(NexoSpacing.xs)) {
-                    NexoTextButton(onClick = onEdit) {
-                        Text("Edit Reel", color = Color.White)
-                    }
-                    NexoTextButton(onClick = onDelete) {
-                        Text("Delete Reel", color = Color.White)
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = NexoSpacing.xs, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(NexoSpacing.xs)
-        ) {
-            Box {
-                val selectedReaction = NexoCommentReactions.find(item.viewerReaction)
-                NexoTextButton(
-                    onClick = { reactionPickerVisible = true }
-                ) {
-                    Text(
-                        (selectedReaction?.emoji ?: "👍") + "\n" + item.reactionCount,
-                        color = if (selectedReaction != null) MaterialTheme.colorScheme.primary else Color.White,
-                        fontWeight = FontWeight.Bold
+        // Bottom dark cinema gradient scrim for crisp legibility over bright footage
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(220.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))
                     )
-                }
-                NexoReactionPicker(
-                    visible = reactionPickerVisible,
-                    selectedReaction = item.viewerReaction,
-                    onDismiss = { reactionPickerVisible = false },
-                    onSelect = { reaction ->
-                        reactionPickerVisible = false
-                        onReact(reaction)
-                    }
                 )
-            }
-            NexoTextButton(onClick = onComments) {
-                Text("Comments\n${item.commentCount}", color = Color.White)
-            }
-            NexoTextButton(onClick = onShare) { Text("Share", color = Color.White) }
-            NexoTextButton(onClick = onReport) { Text("Report", color = Color.White) }
-        }
+        )
 
+        NexoReelBottomCreatorOverlay(
+            item = item,
+            isOwnReel = isOwnReel,
+            isFollowingCreator = isFollowingCreator,
+            isFollowBusy = isFollowBusy,
+            onOpenProfile = { onOpenMemberProfile(item.authorId) },
+            onToggleFollow = onToggleFollow,
+            modifier = Modifier.align(Alignment.BottomStart)
+        )
+
+        NexoReelActionRail(
+            viewerReaction = item.viewerReaction,
+            reactionCount = item.reactionCount,
+            commentCount = item.commentCount,
+            isSaved = isSaved,
+            isMuted = isMuted,
+            canManage = canManage,
+            onQuickReact = onReact,
+            onOpenComments = onComments,
+            onShare = onShare,
+            onToggleSave = onToggleSave,
+            onToggleMute = onToggleMute,
+            onOpenPost = onOpenPost,
+            onReport = onReport,
+            onEdit = onEdit,
+            onDelete = onDelete,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -1017,6 +1065,7 @@ fun NexoProfileReelsSection(
                                 item = item,
                                 isActive = index == activeIndex,
                                 isMuted = isMuted,
+                                isOwnReel = isOwnProfile || item.authorId == currentUserId,
                                 onToggleMute = { isMuted = !isMuted },
                                 onOpenMemberProfile = onOpenMemberProfile,
                                 onOpenPost = { onOpenPost(item.postId) },
